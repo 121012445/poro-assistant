@@ -1590,7 +1590,9 @@ body.live-drawer-open { overflow: hidden; }
    ③ 原画右缘用 var(--bg-card) 收口, 深浅主题各自对得上, 不用给 dark 单独补一条。
    注意: 导出渲染只注入 style/extras/dark/premium/ui-polish, 所以本段不能引用
    v4.css 里的 --tier-* / --data-*, 那些令牌在离屏窗口里不存在。 */
-.bc-card { position: relative; overflow: hidden; width: 460px; box-sizing: border-box;
+/* 1.6.83: 460 → 520。底部 5 人 KDA 那行 grid 均分, 460 时每格 ~51px 装不下
+   "39/11/22"(~58px 含头像), 数字会压到下一格头像上; 520 时每格 ~63px。 */
+.bc-card { position: relative; overflow: hidden; width: 520px; box-sizing: border-box;
   display: flex; background: var(--bg-card); border: 1px solid var(--border);
   border-radius: var(--radius); color: var(--text-primary); }
 /* v4.css 排在 premium.css 之后加载, 里面有一条 .gw-card…,.bc-card 的通用规则

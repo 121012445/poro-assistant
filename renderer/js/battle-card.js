@@ -9,7 +9,10 @@
 (function (root) {
   'use strict';
 
-  const CARD_W = 460;
+  // 1.6.83: 460 → 520。底部 5 人 KDA 用 grid 均分, 460 时右侧每格只有 ~51px,
+  // 而 "39/11/22" + 15px 头像要 ~58px, 数字尾部会压到下一个人的头像上 (实测截图)。
+  // 520 时每格 ~63px, 留足余量; 同时上方 "15,240" 那格也不再挤。
+  const CARD_W = 520;
   // 竖幅原画: 战报卡左侧那条。ddragon 的 loading 图是 308x560 竖构图, 正好铺一条竖栏。
   const SPLASH_CDN = 'https://ddragon.leagueoflegends.com/cdn/img/champion/loading/';
   // 段位色: 与 v4.css §33 的**深色档**同源。原画区永远是深底, 只取深色那套;
@@ -46,7 +49,7 @@
 
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
 
-  // 经济类数字用 k 缩写: 460px 宽的卡上 "15,240" 与 "对位经济" 挤在一格里会换行
+  // 经济类数字用 k 缩写: 窄卡上 "15,240" 与 "对位经济" 挤在一格里会换行
   function kFmt(n) {
     const v = Number(n || 0);
     if (!Number.isFinite(v)) return '—';

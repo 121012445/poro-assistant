@@ -165,6 +165,15 @@ function norm(over) {
   assert.ok(!/height:\s*\d+px/.test(art), '原画条高度必须由 flex 撑开, 写死会在内容变长时露底色');
 }
 
+// 6b. 1.6.83: 卡宽 520 —— 底部 5 人 KDA 行在 460 时会溢出压到下一个头像
+{
+  const src = fs.readFileSync(SRC, 'utf8');
+  assert.ok(/const CARD_W = 520;/.test(src), 'JS 卡宽常量要是 520 (460 时底部 KDA 行重叠)');
+  assert.ok(/\.bc-card \{[^}]*width:\s*520px/.test(css), 'CSS 卡宽要与 JS 常量一致 (520px)');
+  assert.ok(!/const CARD_W = 460;/.test(src) && !/\.bc-card \{[^}]*width:\s*460px/.test(css),
+    '不能再回到 460px (5 人 KDA 会重叠)');
+}
+
 // 6. 样式: 名字要右对齐、能收缩、超长省略
 {
   const i = css.indexOf('.bc-owner');
