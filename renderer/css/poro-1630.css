@@ -30,10 +30,10 @@
 .sr-focus-l { font-size: 10px; color: var(--text-muted); }
 .sr-focus i { font-style: normal; color: var(--text-muted); font-size: 11px; }
 .sr-why { color: var(--text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sr-bans { display: flex; gap: 6px; flex-wrap: wrap; }
-.sr-ban { font-size: 11px; padding: 2px 8px; border-radius: 7px; background: var(--surface-2); }
-.sr-ban b { color: var(--negative); margin-right: 4px; }
-.sr-ban i { font-style: normal; color: var(--text-muted); }
+/* 1.6.85: 「最该盯」改为行内标记, 不再单独出卡 / 不再有 ban 建议区 */
+.sr-enemy.is-watch { border-left: 3px solid var(--negative); padding-left: 6px; border-radius: 4px; }
+.sr-watch-tag { font-size: 10px; padding: 0 6px; border-radius: 6px; color: var(--negative);
+  background: color-mix(in srgb, var(--negative) 12%, transparent); white-space: nowrap; }
 
 /* ---------- 分工表 (选人趣味三档评级) ---------- */
 .fd-card { margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); overflow: hidden; }

@@ -157,22 +157,23 @@
       else if (diff <= -0.4) verdict = '略吃亏';
       else verdict = '基本持平';
     }
-    // 敌方最该盯: 威胁分最高, 同分看样本
+    // 敌方最该盯: 威胁分最高, 同分看样本。
+    // 1.6.85: 直接给这名敌人打 isWatch 标记, 由 rows 那一行自己显示, 不再单独出一张卡 ——
+    // 旧版 watch 独立卡 + rows 第一行是同一个人, 一屏里重复出现两次。
     const ranked = enemies.filter(e => e.threat != null).sort((a, b) => b.threat - a.threat || b.games - a.games);
     const watch = ranked[0] || null;
+    if (watch) watch.isWatch = true;
     // 我方最稳: 强度分最高
     const allyRanked = mates.filter(m => m.score != null).sort((a, b) => b.score - a.score);
     const protect = allyRanked[0] || null;
+    // 1.6.85: 不再输出 bans —— 载入阶段 ban 早已结束, 而且它取历史常用英雄(pool[0]),
+    // 与 rows 的本局英雄(championId) 撞名, 同一个玩家在相邻两行显示两个英雄名, 看着像数据错乱。
     return {
       ready: true,
       allyScore, enemyScore, diff, verdict,
       mates, enemies,
       watch: watch ? { name: watch.name, threat: watch.threat, reasons: watch.reasons, champName: watch.champName } : null,
-      protect: protect ? { name: protect.name, score: protect.score, reasons: protect.reasons } : null,
-      bans: ranked.slice(0, 2).map(e => ({
-        name: e.pool.length ? e.pool[0].name : '',
-        reason: `${e.name} ${e.wr == null ? '' : e.wr + '% '}威胁 ${e.threat}/10`
-      })).filter(b => b.name)
+      protect: protect ? { name: protect.name, score: protect.score, reasons: protect.reasons } : null
     };
   }
 
@@ -182,22 +183,19 @@
     const collapsed = o.collapsed ? ' collapsed' : '';
     const diffText = report.diff == null ? '样本不足' : (report.diff > 0 ? '+' : '') + report.diff.toFixed(2);
     const diffCls = report.diff == null ? 'flat' : report.diff >= 0.4 ? 'up' : report.diff <= -0.4 ? 'down' : 'flat';
+    // 1.6.85: 威胁最高的那名敌人就在自己那一行挂「最该盯」标记,
+    // 不再单独出一张卡 —— 旧版 watch 卡和 rows 第一行是同一个人, 白占两行。
     const rows = report.enemies
       .slice().sort((a, b) => (b.threat || 0) - (a.threat || 0))
-      .map(e => `<div class="sr-enemy">
+      .map(e => `<div class="sr-enemy${e.isWatch ? ' is-watch' : ''}">
         ${e.champName ? `<span class="sr-champ">${esc(e.champName)}</span>` : ''}
         <b class="sr-name">${esc(e.name)}</b>
+        ${e.isWatch ? '<span class="sr-watch-tag">最该盯</span>' : ''}
         <span class="sr-threat t${e.threat == null ? 'x' : Math.min(10, Math.max(1, Math.round(e.threat / 2)))}">${e.threat == null ? '样本少' : '威胁 ' + e.threat + '/10'}</span>
         <span class="sr-why">${esc(e.reasons.join(' · '))}</span>
       </div>`).join('');
-    const watch = report.watch
-      ? `<div class="sr-focus"><span class="sr-focus-l">最该盯</span><b>${esc(report.watch.name)}</b>${report.watch.champName ? `<i>${esc(report.watch.champName)}</i>` : ''}<span class="sr-why">${esc(report.watch.reasons.join(' · '))}</span></div>`
-      : '';
     const protect = report.protect
       ? `<div class="sr-focus safe"><span class="sr-focus-l">我方最稳</span><b>${esc(report.protect.name)}</b><span class="sr-why">${esc(report.protect.reasons.join(' · '))}</span></div>`
-      : '';
-    const bans = report.bans.length
-      ? `<div class="sr-bans">${report.bans.map(b => `<span class="sr-ban"><b>${esc(b.name)}</b><i>${esc(b.reason)}</i></span>`).join('')}</div>`
       : '';
     return `<section class="sr-card${collapsed}">
       <div class="sr-head" onclick="toggleScoutReport(this)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){toggleScoutReport(this)}">
@@ -206,7 +204,7 @@
         <span class="sr-verdict">${esc(report.verdict)}</span>
         <span class="sr-toggle">收起</span>
       </div>
-      <div class="sr-body">${watch}${protect}${bans}<div class="sr-list">${rows}</div>
+      <div class="sr-body">${protect}<div class="sr-list">${rows}</div>
         <p class="sr-foot">分数由近 ${MIN_GAMES}+ 场的胜率 / KDA / 连胜连败 / 段位加权得出，只说明“这人近期打得怎样”，不是胜率预测。</p>
       </div>
     </section>`;
