@@ -1320,10 +1320,15 @@ function renderOpggGameDetail(norm, container, options) {
   const ownerPuuid = (profileOverride && profileOverride.puuid) || myPuuid || null;
 
   // ---- 1.6.91: 概览页按参考图重排 ----
-  // 全队总和: 数据条右侧的百分比按「占全队」算, 条长按「全场最高」算。
+  // 全队总和: 数值右侧的百分比按「占全队」算, 条长按「全场最高」算。
   const teamSum = key => norm.participants.reduce((s, p) => s + (Number(p[key]) || 0), 0);
+  const teamMax = key => Math.max(...norm.participants.map(p => Number(p[key]) || 0), 1);
   const sumDmg = teamSum('dmg'), sumTaken = teamSum('dmgTaken'), sumHeal = teamSum('healing');
   const maxHeal = Math.max(...norm.participants.map(p => p.healing || 0), 1);
+  // 1.6.96: 六项数据条 (伤害/承伤/治疗/视野/补刀/经济) 统一走同一列, 后三项也各有自己的
+  //         「全场最高」与「全队总和」, 才能像参考图那样每条都有条长 + 占队比。
+  const sumVision = teamSum('visionScore'), sumCs = teamSum('cs'), sumGold = teamSum('gold');
+  const maxVision = teamMax('visionScore'), maxCs = teamMax('cs'), maxGold = teamMax('gold');
   // 强化词条: 只在该局真有强化时才出现整列 (大乱斗/海斗), 常规匹配不占位。
   const hasAugs = norm.participants.some(p => Array.isArray(p.augmentIds) && p.augmentIds.filter(Number).length);
   // 面板属性列: 数据只在 SGP DETAILS 时间轴里, LCU 战绩 / 实时对局浮窗不渲染该列, 避免空占位。
@@ -1345,18 +1350,21 @@ function renderOpggGameDetail(norm, container, options) {
       return `<div class="ak-aug"${rar ? ` data-r="${escapeHtml(String(rar))}"` : ''}>${icon}<span>${escapeHtml(name)}</span></div>`;
     }).join('');
   };
-  // 参考图式数据条: 数值 + 单色条 + 占全队比。三态物理/魔法/真实分段条留在「数据」页。
-  // 1.6.94: 右侧并进一列「视野 / 补刀 / 经济」—— 参考图本来就把它们和三条数据条排在同一格里,
-  //         之前单独占一列 + 列间距, 白吃掉 100px 宽。
-  const statBar = (label, total, max, teamTotal, kind, extra) => {
+  // 参考图式数据条: 一行 = 标签 | 数值 | 占全队比, 下面一条整宽细条。六项纵向排成一列。
+  // 1.6.96: 1.6.94 把「视野/补刀/经济」塞进前三行右侧, 数值被挤成「21,000 6% 视野 31」两段、
+  //         条长只剩半格。用户要求照参考图改成六行竖排 —— 每项独占一行, 各有条长和占队比。
+  const statBar = (label, total, max, teamTotal, kind, fmt, note) => {
     const v = Number(total) || 0;
     const w = Math.max(0, Math.min(100, v / (max || 1) * 100));
     const pctv = teamTotal ? Math.round(v / teamTotal * 100) : 0;
-    return `<div class="ak-sbar ak-sbar-${kind}"><span class="ak-sbar-l">${label}</span><b class="ak-sbar-v">${fmtNum(v)}</b><div class="ak-sbar-t"><em style="width:${w.toFixed(1)}%"></em></div><i class="ak-sbar-p">${pctv}%</i>${extra || ''}</div>`;
+    const text = fmt ? fmt(v) : fmtNum(v);
+    const tip = `${label} ${text} · 占全队 ${pctv}%${note ? ' · ' + note : ''}`;
+    return `<div class="ak-sbar ak-sbar-${kind}" title="${tip}">`
+      + `<div class="ak-sbar-top"><span class="ak-sbar-l">${label}</span>`
+      + `<b class="ak-sbar-v">${text}</b><i class="ak-sbar-p">${pctv}%</i></div>`
+      + `<div class="ak-sbar-t"><em style="width:${w.toFixed(1)}%"></em></div></div>`;
   };
-  // 数据条右侧的「视野 / 补刀 / 经济」小格 (i 是标签, b 是值, em 是每分速率)
-  const statExtra = (label, val, per) =>
-    `<span class="ak-sbar-x"><i>${label}</i><b>${val}</b>${per ? `<em>${per}</em>` : ''}</span>`;
+  const kFmt = v => (v / 1000).toFixed(1) + 'k';
   // ---- 1.6.92: 补齐参考图里靠真实数据就能做的部分 ----
   // (a) 六边形雷达: 伤害/承伤/治疗/经济/补刀/视野 六维, 全部按「占全场最高」归一。
   //     1.6.93: 画布 136px, 六角外侧留足空间放中文能力名 (之前 40px 无标签, 116px 又裁字)。
@@ -1560,9 +1568,12 @@ function renderOpggGameDetail(norm, container, options) {
         <div class="ak-items">${itemHtml}</div>
       </div>
       <div class="ak-bars">
-        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg', statExtra('视野', p.visionScore || 0))}
-        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken', statExtra('补刀', p.cs || 0, csMin + '/分'))}
-        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal', statExtra('经济', ((p.gold || 0) / 1000).toFixed(1) + 'k', goldMin + '/分'))}
+        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg')}
+        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken')}
+        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal')}
+        ${statBar('视野', p.visionScore || 0, maxVision, sumVision, 'vision')}
+        ${statBar('补刀', p.cs || 0, maxCs, sumCs, 'cs', null, csMin + '/分')}
+        ${statBar('经济', p.gold || 0, maxGold, sumGold, 'gold', kFmt, goldMin + '/分')}
       </div>
       ${hasCasts ? `<div class="ak-castslot">${castsHtml(p, idx)}</div>` : ''}
       ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}
@@ -1596,7 +1607,7 @@ function renderOpggGameDetail(norm, container, options) {
         <span class="ak-c-player">玩家</span>
         ${hasAugs ? '<span class="ak-c-augs">强化</span>' : ''}
         <span class="ak-c-mid">技能 / 装备</span>
-        <span class="ak-c-bars">伤害 / 承伤 / 治疗<i>视野 / 补刀 / 经济</i></span>
+        <span class="ak-c-bars" title="伤害 / 承伤 / 治疗 / 视野 / 补刀 / 经济，右侧百分比为占全队比">六项数据<i>占比</i></span>
         ${hasCasts ? '<span class="ak-c-casts">技能释放</span>' : ''}
         ${hasPings ? '<span class="ak-c-pings">信号</span>' : ''}
         <span class="ak-c-radar">能力 / 占比</span>

@@ -818,14 +818,14 @@ body {
 
 /* 列头: 列宽与 .ak-rowmain 一一对应 */
 .ak-team { overflow-x: auto; }
-/* 1.6.94: 「视野/补刀/经济」并进数据条列; 1.6.95 再加 96px 属性面板列 (单列六行), 合计约 1254px */
-.ak-row, .ak-colhead { min-width: 1254px; }
+/* 1.6.96: 六项数据竖排一列 (148px), 比 1.6.94 的「三条 + 右侧小格」(252px) 窄 104px */
+.ak-row, .ak-colhead { min-width: 1150px; }
 .ak-colhead { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--text-muted); border-bottom: 1px solid var(--border); box-sizing: border-box; }
 .ak-c-player { flex: 1 1 190px; min-width: 165px; }
 .ak-c-augs { flex: 1 1 172px; min-width: 0; }
 .ak-c-mid { flex: 0 0 112px; }
-.ak-c-bars { flex: 0 0 252px; }
-/* 列头两段: 左「伤害/承伤/治疗」右「视野/补刀/经济」, 中间一条细分割线对应行内的竖线 */
+.ak-c-bars { flex: 0 0 148px; }
+/* 列头两段: 左「六项数据」右「占比」, 细分割线对应行内每条右侧百分比的含义 */
 .ak-c-bars i { font-style: normal; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--border); }
 .ak-c-casts { flex: 0 0 80px; }
 .ak-c-pings { flex: 0 0 80px; }
@@ -905,23 +905,39 @@ body {
 .ak-item { width: 20px; height: 20px; border-radius: var(--radius-xs); background: var(--bg-secondary); display: block; }
 .ak-item.ak-trinket { border-radius: 50%; }
 
-/* 三条占比条: 标签 | 数值 | 条(按全场最高) | 占全队比 | 视野/补刀/经济
-   1.6.94: 后三格并进同一列 —— 每行右侧各带一项, 省掉原来的独立列。 */
-.ak-bars { flex: 0 0 252px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ak-sbar { display: flex; align-items: center; gap: 4px; height: 13px; font-size: var(--fs-2xs); }
-.ak-sbar-l { flex: 0 0 26px; color: var(--text-muted); }
-.ak-sbar-v { flex: 0 0 40px; text-align: right; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.ak-sbar-t { flex: 1 1 auto; min-width: 18px; height: 6px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
-.ak-sbar-t em { display: block; height: 100%; border-radius: var(--radius-2xs); }
-.ak-sbar-dmg .ak-sbar-t em { background: linear-gradient(90deg, #c0693f, #e08c5a); }
-.ak-sbar-taken .ak-sbar-t em { background: linear-gradient(90deg, #3f6fb8, #5b9fd7); }
-.ak-sbar-heal .ak-sbar-t em { background: linear-gradient(90deg, #3f8a6f, #5fc79a); }
-.ak-sbar-p { flex: 0 0 30px; text-align: right; font-style: normal; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-/* 右侧「视野 / 补刀 / 经济」小格: 竖线与条区分开, 标签灰、数值亮、速率更淡 */
-.ak-sbar-x { flex: 0 0 96px; display: flex; align-items: baseline; gap: 3px; margin-left: 2px; padding-left: 7px; border-left: 1px solid var(--border); white-space: nowrap; }
-.ak-sbar-x i { font-style: normal; color: var(--text-muted); }
-.ak-sbar-x b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.ak-sbar-x em { font-style: normal; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* 六项数据条: 每项两行 —— 上「标签 | 数值 | 占全队比」, 下「整宽细条」。
+   1.6.96: 1.6.94 把后三项塞进前三行右侧, 数值被拆成两段且条长只剩半格;
+   照参考图改成六行竖排后, 每项都能独占一条完整长度的条。 */
+.ak-bars { flex: 0 0 148px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ak-sbar { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ak-sbar-top { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.ak-sbar-l { flex: 0 0 24px; font-size: var(--fs-2xs); color: var(--text-muted); line-height: 14px; }
+.ak-sbar-v { flex: 1 1 auto; text-align: right; font-size: var(--fs-xs); font-weight: 700; color: var(--text-secondary); font-variant-numeric: tabular-nums; line-height: 14px; white-space: nowrap; }
+.ak-sbar-p { flex: 0 0 28px; text-align: right; font-style: normal; font-size: var(--fs-2xs); color: var(--text-muted); font-variant-numeric: tabular-nums; line-height: 14px; }
+.ak-sbar-t { height: 4px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
+.ak-sbar-t em { display: block; height: 100%; border-radius: inherit; }
+/* 六项语义色 (与参考图一致: 数值本身带颜色, 条同色)。浅色取深一档保证 12px 粗体对比度,
+   深色主题在下方统一换成亮一档 —— 两个主题都要能一眼分出六项。 */
+.ak-sbar-dmg .ak-sbar-v { color: #c2410c; }
+.ak-sbar-dmg .ak-sbar-t em { background: #c2410c; }
+.ak-sbar-taken .ak-sbar-v { color: #b91c1c; }
+.ak-sbar-taken .ak-sbar-t em { background: #b91c1c; }
+.ak-sbar-heal .ak-sbar-v { color: #15803d; }
+.ak-sbar-heal .ak-sbar-t em { background: #15803d; }
+.ak-sbar-vision .ak-sbar-v { color: #0f766e; }
+.ak-sbar-vision .ak-sbar-t em { background: #0f766e; }
+.ak-sbar-cs .ak-sbar-v { color: var(--data-blue); }
+.ak-sbar-cs .ak-sbar-t em { background: var(--data-blue); }
+.ak-sbar-gold .ak-sbar-v { color: var(--data-gold); }
+.ak-sbar-gold .ak-sbar-t em { background: var(--data-gold); }
+body.dark .ak-sbar-dmg .ak-sbar-v { color: #e08c5a; }
+body.dark .ak-sbar-dmg .ak-sbar-t em { background: #e08c5a; }
+body.dark .ak-sbar-taken .ak-sbar-v { color: #e2705f; }
+body.dark .ak-sbar-taken .ak-sbar-t em { background: #e2705f; }
+body.dark .ak-sbar-heal .ak-sbar-v { color: #5fc79a; }
+body.dark .ak-sbar-heal .ak-sbar-t em { background: #5fc79a; }
+body.dark .ak-sbar-vision .ak-sbar-v { color: #4ecdc4; }
+body.dark .ak-sbar-vision .ak-sbar-t em { background: #4ecdc4; }
 
 /* 1.6.93: 概览不再显示符文列 (独立「符文」页已完整列出 10 人符文页)。
    .ak-runecol / .ak-rune 规则保留: 符文页与其它战绩卡仍复用, 且回归测试按此断言。 */

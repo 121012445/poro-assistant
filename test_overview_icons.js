@@ -80,14 +80,17 @@ ok('强化词条图标加大到 18px + 固定深色底 + 稀有度描边', () =>
   assert.ok(/\.ak-aug\[data-r\] img \{[^}]*box-shadow/.test(css), '稀有度应叠描边');
 });
 
-// ---------- 6) 1.6.94: 数据条与统计同列 + 稀有度/成就标签分色 ----------
-ok('「视野/补刀/经济」并进数据条列, 不再单独占列', () => {
+// ---------- 6) 1.6.94 / 1.6.96: 六项数据竖排同一列 + 稀有度/成就标签分色 ----------
+ok('伤害/承伤/治疗/视野/补刀/经济 六项竖排同一列, 每项各有条长与占队比', () => {
   assert.ok(!hex.includes('ak-stats'), 'playerRow 不应再有独立统计列');
   assert.ok(!hex.includes('ak-c-stats'), '列头不应再有独立的「视野/补刀/经济」格');
-  assert.ok(hex.includes('ak-sbar-x'), '三项应作为数据条的右侧小格');
-  assert.ok(!css.includes('.ak-stats {'), '独立统计列样式应一并移除');
-  assert.ok(/\.ak-bars \{[^}]*flex: 0 0 252px/.test(css), '合并列宽应容纳五项');
-  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1254px/.test(css), '整行最小宽度应随并列后收窄 (再加 96px 面板列)');
+  for (const k of ['伤害', '承伤', '治疗', '视野', '补刀', '经济']) {
+    assert.ok(hex.includes(`statBar('${k}'`), '六项都应走同一个 statBar 行');
+  }
+  assert.ok(!hex.includes('ak-sbar-x'), '1.6.94 的右侧小格应已移除 (数值被拆成两段)');
+  assert.ok(hex.includes('class="ak-sbar-top"'), '每项应为「标签|数值|占比」+ 下方整宽条的两行结构');
+  assert.ok(/\.ak-bars \{[^}]*flex: 0 0 148px/.test(css), '六行竖排后列宽应收到 148px');
+  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1150px/.test(css), '整行最小宽度应随之收窄');
 });
 
 ok('强化词条按稀有度分色 (白银/黄金/棱彩)', () => {
