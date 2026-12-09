@@ -1742,16 +1742,21 @@ const PING_KEYS = [
   ['allIn', '全员进攻'], ['basic', '普通']
 ];
 function pingFieldsOf(p) {
-  if (!p) return { total: 0, types: [] };
+  if (!p) return { total: 0, types: [], known: false };
   const src = (p.stats && typeof p.stats === 'object') ? Object.assign({}, p.stats, p) : p;
   const types = [];
   let total = 0;
+  // 1.6.100: known = 报文里到底有没有这些字段。全是 0 和"根本没这个字段"要分开:
+  // 前者该在概览里显示成一排 0, 后者(LCU 兜底的老对局)不该硬编一排 0 出来。
+  let known = false;
   for (const [key, label] of PING_KEYS) {
-    const n = Number(src[key + 'Pings']) || 0;
+    const field = key + 'Pings';
+    if (Object.prototype.hasOwnProperty.call(src, field)) known = true;
+    const n = Number(src[field]) || 0;
     if (n > 0) { types.push({ key, label, n }); total += n; }
   }
   types.sort((a, b) => b.n - a.n);
-  return { total, types };
+  return { total, types, known };
 }
 
 // 1.6.92: 技能释放次数。SGP 在参与者顶层, match-v5 在 stats 下, 两处都认。

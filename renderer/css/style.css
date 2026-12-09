@@ -819,9 +819,10 @@ body {
 /* 列头: 列宽与 .ak-rowmain 一一对应 */
 .ak-team { overflow-x: auto; }
 /* 1.6.96: 六项数据竖排一列 (148px), 比 1.6.94 的「三条 + 右侧小格」(252px) 窄 104px */
-.ak-row, .ak-colhead { min-width: 1180px; }
+/* 1.6.98: ID 列 190→230、属性面板 96→152, 整行最小宽度跟着加 96px */
+.ak-row, .ak-colhead { min-width: 1276px; }
 .ak-colhead { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--text-muted); border-bottom: 1px solid var(--border); box-sizing: border-box; }
-.ak-c-player { flex: 1 1 190px; min-width: 165px; }
+.ak-c-player { flex: 1 1 230px; min-width: 205px; }
 .ak-c-augs { flex: 1 1 172px; min-width: 0; }
 .ak-c-mid { flex: 0 0 112px; }
 .ak-c-bars { flex: 0 0 148px; }
@@ -830,7 +831,7 @@ body {
 .ak-c-casts { flex: 0 0 80px; }
 .ak-c-pings { flex: 0 0 80px; }
 .ak-c-radar { flex: 0 0 220px; text-align: center; }
-.ak-c-panel { flex: 0 0 96px; }
+.ak-c-panel { flex: 0 0 152px; }
 
 .ak-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm); box-sizing: border-box; }
 /* 行左侧彩条 (参考图): 蓝方蓝 / 红方红, 自己那行加粗 */
@@ -846,12 +847,12 @@ body {
 .ak-champ { width: 52px; height: 52px; border-radius: var(--radius-sm); display: block; background: var(--bg-secondary); }
 .ak-level { position: absolute; right: -3px; bottom: -3px; min-width: 17px; height: 17px; padding: 0 3px; border-radius: var(--radius-2xs); background: rgba(0, 0, 0, .72); color: #fff; font-size: var(--fs-2xs); line-height: 17px; text-align: center; }
 
-.ak-namecol { flex: 1 1 190px; min-width: 165px; display: flex; flex-direction: column; gap: 2px; }
+.ak-namecol { flex: 1 1 230px; min-width: 205px; display: flex; flex-direction: column; gap: 3px; }
 .ak-name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .ak-name { font-size: var(--fs-sm); color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; flex: 1 1 auto; min-width: 0; }
 .ak-name:hover { text-decoration: underline; }
 .ak-row.ak-me .ak-name { font-weight: 700; color: var(--text-primary); }
-/* 段位 + 同场次数 + 黑名单按钮同处一行, 不再挤占名字行 (1.6.92 名字被截断的根因) */
+/* 1.6.98: 段位 + 同场次数 + 黑名单按钮同处一行, 不再挤占名字行 (1.6.92 名字被截断的根因) */
 .ak-rankrow { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-2xs); color: var(--text-muted); }
 .ak-rankrow .ogd-rank { font-size: var(--fs-2xs); }
 .ak-picon { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
@@ -861,7 +862,7 @@ body {
 .ak-party-inferred { color: #b36b00; background: rgba(245, 159, 0, .14); border: 1px solid rgba(245, 159, 0, .32); }
 .ak-enc { font-size: var(--fs-2xs); color: #f90; white-space: nowrap; flex-shrink: 0; }
 
-/* 评分徽章: 挪到名字行右端 (参考图里荣誉徽章的位置) */
+/* 评分徽章: 挪到 KDA 行右端 (参考图里荣誉徽章的位置) */
 .ak-opsc { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .ak-opsc b { font-size: var(--fs-sm); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .ak-badge { display: inline-block; font-size: var(--fs-2xs); font-weight: 700; padding: 1px 6px; border-radius: var(--radius-xs); color: #fff; }
@@ -869,13 +870,18 @@ body {
 .ak-ace { background: linear-gradient(135deg, #e05555, #c0392b); }
 .ak-rk { background: var(--border); color: var(--text-secondary); }
 
-/* 第二行: KDA / 参团 / KDA比 / 位置 —— KDA 用参考图的大号彩色数字 */
-.ak-subline { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
-.ak-kda { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; line-height: 1.1; }
+/* 1.6.98: 名字独占一行, KDA 单独一行用参考图的「8 / 16 / 26」大号斜杠写法。
+   原来 KDA 和参团/KDA比/位置挤在同一行 (190px 里塞 4 项), 装不下还被 overflow 静默裁掉。 */
+.ak-kdarow { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.ak-kda { display: inline-flex; align-items: baseline; gap: 3px; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; line-height: 1.05; flex-shrink: 0; }
 .ak-kda b { font-weight: 700; }
+.ak-kda i { font-style: normal; font-weight: 400; color: var(--text-muted); opacity: .55; }
 .ak-kda .ak-k { color: var(--data-blue); }
 .ak-kda .ak-d { color: var(--negative); }
 .ak-kda .ak-a { color: var(--text-primary); }
+
+/* 第三行: KDA 比 / 参团 / 位置 —— 参考图里就是一条安静的小字 */
+.ak-subline { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
 .ak-kp, .ak-kdar, .ak-pos { font-size: var(--fs-xs); color: var(--text-muted); }
 
 /* 强化词条 (仅该局真有强化时整列出现) */
@@ -964,10 +970,10 @@ body.dark .ak-sbar-vision .ak-sbar-t em { background: #4ecdc4; }
 .ak-ping-total i { font-style: normal; color: var(--text-muted); }
 .ak-ping-cell { display: flex; align-items: center; gap: 4px; height: 16px; min-width: 0; }
 .ak-ping-cell b { font-size: var(--fs-2xs); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.ak-ping-cell.is-zero { opacity: .38; }
+/* 1.6.99: 0 次的格子不再整格换成「—」, 只淡出 —— .38 太浅, 调到 .5 还能看出是 0 */
+.ak-ping-cell.is-zero { opacity: .5; }
 .ak-ping-ico { width: 15px; height: 15px; flex-shrink: 0; display: block; border-radius: var(--radius-2xs); background: #171a21; color: var(--ping-c); padding: 1px; box-sizing: border-box; }
 .ak-ping-ico svg { width: 100%; height: 100%; display: block; fill: currentColor; }
-.ak-ping-none { color: var(--text-muted); }
 .ak-runecol { display: grid; grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 2px; flex-shrink: 0; align-content: center; }
 .ak-rune { width: 12px; height: 12px; border-radius: 50%; background: #1c1c1f; padding: 1px; box-sizing: border-box; display: block; }
 
@@ -984,12 +990,24 @@ body.dark .ak-sbar-vision .ak-sbar-t em { background: #4ecdc4; }
 
 /* 1.6.95: 属性面板列 (攻击/法强/护甲/魔抗/生命/移速)
    数据来自 DETAILS 时间轴最后一帧的 championStats; 每格底部绿条是按 10 人 min-max 归一的位置指示。 */
-.ak-panel { flex: 0 0 96px; min-width: 0; }
-.ak-pgrid { display: flex; flex-direction: column; gap: 2px; }
-.ak-pst { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 2px; height: 16px; padding: 0 3px 4px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; font-size: var(--fs-2xs); line-height: 1; box-sizing: border-box; }
-.ak-pst i { font-style: normal; color: var(--text-muted); }
+/* 1.6.98: 属性面板照参考图改成两段式 —— 上半「血量/蓝量」两条带当前值的彩色横条,
+   下半 2 列 × 3 行的图标数值网格。列宽 96 → 152px: 横条里要写下「7,269 / 7,269」。 */
+.ak-panel { flex: 0 0 152px; min-width: 0; }
+.ak-vbar { position: relative; display: block; height: 15px; margin-bottom: 2px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
+/* 条内文字压在彩条上, 浅色主题的深色字会糊进绿色里 —— 统一白字 + 深色描边,
+   两种主题、满条/空条都读得清 (空条时靠描边撑住轮廓)。 */
+/* 文字压在彩条上: b 用 position:relative 就够了 —— 它在 DOM 里排在绝对定位的 em 之后,
+   同层级按顺序绘制, 不必再写 z-index (全局 token 测试禁止裸数字)。 */
+.ak-vbar b { position: relative; display: block; text-align: center; font-size: var(--fs-2xs); line-height: 15px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px rgba(0, 0, 0, .55), 0 1px 1px rgba(0, 0, 0, .45); }
+.ak-vbar em { position: absolute; left: 0; top: 0; bottom: 0; }
+/* 条几乎空 (残血/已阵亡) 时白字压在浅灰底上读不出来, 给数字垫一块深色底 */
+.ak-vbar.is-dim b { width: fit-content; margin: 0 auto; padding: 0 5px; border-radius: var(--radius-2xs); background: rgba(10, 14, 20, .42); }
+.ak-vbar.is-hp em { background: linear-gradient(90deg, #2f7d3f, #58c46b); }
+.ak-vbar.is-mp em { background: linear-gradient(90deg, #2c5f9e, #4f9ce0); }
+.ak-pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin-top: 4px; }
+.ak-pst { display: flex; align-items: center; gap: 3px; height: 15px; min-width: 0; font-size: var(--fs-2xs); line-height: 1; color: var(--text-muted); }
+.ak-pst .pi { width: 11px; height: 11px; flex: 0 0 11px; opacity: .7; }
 .ak-pst b { font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.ak-pst em { position: absolute; left: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, #3f8a6f, #5fc79a); }
 .ak-panel-empty { font-size: var(--fs-2xs); color: var(--text-muted); }
 
 /* 1.6.92: 行底成就小标签 (只用 normalizeGame 真映射的字段) */

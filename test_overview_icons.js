@@ -55,6 +55,21 @@ ok('信号图标有固定语义色 + 深色底衬 (浅色主题也清晰)', () =
   assert.ok(css.includes('.ak-ping-cell.is-zero'), '0 次的图标应淡出但仍占位对齐');
 });
 
+// 1.6.99: 国服 SGP 的 basicPings 从来不上报, 一局里三五个人信号是 0 次属于常态,
+// 原来整格换成「—」看着像缺数据 —— 改成一律画满 6 格。
+ok('信号为 0 的行也画满 6 格, 不用「—」占位', () => {
+  assert.ok(!hex.includes('ak-ping-none'), '不应再有「—」占位');
+  assert.ok(!hex.includes('if (!pg.total) return'), '不应在 total 为 0 时提前返回整格');
+  assert.ok(hex.includes('本局没有任何信号记录'), '0 次应给出说明性 tooltip');
+  assert.ok(/\.ak-ping-cell\.is-zero \{[^}]*opacity/.test(css), '0 次的格子应淡出');
+});
+
+ok('「全是 0」和「根本没这些字段」要分开: 前者出列, 后者不出列', () => {
+  assert.ok(home.includes('hasOwnProperty.call(src, field)'), 'pingFieldsOf 应按字段名判断是否存在');
+  assert.ok(home.includes('let known = false'), '应记录报文里有没有信号字段');
+  assert.ok(hex.includes('p.pings.total > 0 || p.pings.known'), '整列是否出现按 known 判断, 不按总和');
+});
+
 // ---------- 3) 概览移除符文列, 独立符文页保留 ----------
 ok('概览不再渲染符文列, 符文页照常完整', () => {
   assert.ok(!hex.includes('ak-runeslot'), 'playerRow 不应再有符文容器');
@@ -103,7 +118,7 @@ ok('伤害/承伤/治疗/视野/补刀/经济 六项竖排同一列, 每项各�
   assert.ok(/\.ak-bars \{[^}]*flex: 0 0 148px/.test(css), '六行竖排后列宽应收到 148px');
   assert.ok(hex.includes("const wFmt = v => (v >= 10000"), '上万数据按参考图用「万」');
   assert.ok(/\.ak-sbar-t em \{[^}]*clip-path: polygon/.test(css), '条右端应有箭头尖 (参考图形状)');
-  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1180px/.test(css), '整行最小宽度应随五边形列宽调整');
+  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1276px/.test(css), '整行最小宽度应随五边形列宽调整');
 });
 
 ok('强化词条按稀有度分色 (白银/黄金/棱彩)', () => {
@@ -129,7 +144,7 @@ ok('属性面板紧跟强化词条/技能装备之前 (与参考图同位), LCU 
   assert.ok(hex.includes('data-panel-cell='), '应有可异步补渲染的面板容器');
   assert.ok(hex.includes('const panelOn = !!(options && options.withTimeline'), '只有 SGP 时间轴对局才出该列');
   assert.ok(hex.includes('<span class="ak-c-panel">属性面板</span>'), '列头应存在');
-  assert.ok(/\.ak-c-panel \{[^}]*flex: 0 0 96px/.test(css) && /\.ak-panel \{[^}]*flex: 0 0 96px/.test(css), '列宽应一致');
+  assert.ok(/\.ak-c-panel \{[^}]*flex: 0 0 152px/.test(css) && /\.ak-panel \{[^}]*flex: 0 0 152px/.test(css), '列宽应一致');
   assert.ok(hex.indexOf('<span class="ak-c-panel">属性面板</span>') < hex.indexOf('<span class="ak-c-mid">技能 / 装备</span>'), '列头顺序应与行内一致');
 });
 
@@ -140,10 +155,36 @@ ok('面板数据取自 frames 最后一帧的 championStats', () => {
   assert.ok(hex.includes('const statOf = id => (pf[id] && pf[id].championStats)'), '按 participantId 取该玩家面板');
 });
 
-ok('面板条长按 10 人 min-max 归一 (护甲/移速区间窄)', () => {
-  assert.ok(hex.includes('const range = {}') && hex.includes('Math.min(...vals), Math.max(...vals)'), '应逐项算 min/max');
-  assert.ok(hex.includes('12 + (v - lo) / (hi - lo) * 88'), '应做 min-max 归一而非除以最大值');
-  assert.ok(/\.ak-pst em \{[^}]*bottom: 0/.test(css), '数值下方应有位置条');
+// ---------- 8) 1.6.98: 面板照参考图改成「血量/蓝量横条 + 2×3 图标网格」 ----------
+ok('血量/蓝量取最后一帧的 当前值/上限, 不是满血上限', () => {
+  assert.ok(hex.includes('s.health, s.healthMax'), '血量应读 health / healthMax');
+  assert.ok(hex.includes('s.power, s.powerMax'), '蓝量应读 power / powerMax');
+  assert.ok(hex.includes('is-hp') && hex.includes('is-mp'), '两条应有独立配色 class');
+  assert.ok(hex.includes('const pct = m > 0 ? Math.min(100, c / m * 100) : 0'), '条长 = 当前值占上限');
+  assert.ok(hex.includes('fmtNum(c)} / ${fmtNum(m)'), '条内应写「当前 / 上限」');
+  assert.ok(/\.ak-vbar\.is-hp em \{/.test(css) && /\.ak-vbar\.is-mp em \{/.test(css), '血条绿 / 蓝条蓝应有样式');
+});
+
+ok('数值网格 2 列 × 3 行, 每格带图标, 攻速除以 100', () => {
+  assert.ok(/\.ak-pgrid \{[^}]*grid-template-columns: 1fr 1fr/.test(css), '网格应两列');
+  assert.ok(hex.includes('${poroIcon(icon)}'), '每格应带图标');
+  assert.ok(hex.includes("['attackSpeed', '攻速', 'zap', v => (v / 100).toFixed(2)]"), '攻速按百分之一单位换算');
+  for (const k of ['攻击', '法强', '护甲', '魔抗', '攻速', '移速']) {
+    assert.ok(hex.includes(`'${k}'`), '网格应含 ' + k);
+  }
+  assert.ok(!hex.includes("['healthMax', '生命']"), '生命已挪到横条, 网格里不应再有一格');
+});
+
+// ---------- 9) 1.6.98: ID 区照参考图重排 ----------
+ok('名字独占一行, KDA 单独一行用斜杠分隔', () => {
+  assert.ok(hex.includes('class="ak-kdarow"'), '应有独立的 KDA 行');
+  assert.ok(/\.ak-kda i \{[^}]*font-style: normal/.test(css), '斜杠应是普通字符, 不是斜体');
+  assert.ok(hex.includes('<b class="ak-k">${p.k}</b><i>/</i>'), 'K/D/A 之间应有斜杠');
+  const nameRow = hex.slice(hex.indexOf('class="ak-name-row"'), hex.indexOf('class="ak-kdarow"'));
+  assert.ok(!nameRow.includes('ak-opsc'), '评分徽章应移出名字行, 别再和名字抢宽度');
+  assert.ok(!nameRow.includes('ak-picon'), '名字行不再挂 16px 小头像');
+  assert.ok(/\.ak-namecol \{[^}]*flex: 1 1 230px/.test(css), 'ID 列应加宽到 230px');
+  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1276px/.test(css), '整行最小宽度应随之调整');
 });
 
 ok('DETAILS 走共享缓存, 概览与曲线页只拉一次', () => {

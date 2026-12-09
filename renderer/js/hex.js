@@ -52,10 +52,18 @@ const HEX_RARITY_BG = {
 // 而是 SGP DETAILS 时间轴**最后一帧**的 participantFrames[participantId].championStats
 // (同帧还带 currentGold/totalGold/xp/level/minionsKilled)。之前这里只取了 frames 画曲线,
 // championStats 整块被丢掉, 于是被误判成"战报里没有面板数据"。
+//
+// 1.6.98: 照参考图改成两段式 —— 上半是「血量 / 蓝量」两条带当前值的彩色横条, 直接读同一帧的
+// health/healthMax、power/powerMax (参考图取的就是最后一帧的这两个值, 不是满血上限);
+// 下半是 2 列 × 3 行的图标数值网格。生命原本占网格一格, 挪去横条后网格补上攻速。
+// attackSpeed 在 SGP 里是百分之一单位 (179 = 1.79), 除以 100 才是面板上的数。
 const HEX_PANEL_FIELDS = [
-  ['attackDamage', '攻击'], ['abilityPower', '法强'],
-  ['armor', '护甲'], ['magicResist', '魔抗'],
-  ['healthMax', '生命'], ['movementSpeed', '移速']
+  ['attackDamage', '攻击', 'sword', v => String(Math.round(v))],
+  ['abilityPower', '法强', 'orb', v => String(Math.round(v))],
+  ['armor', '护甲', 'shield', v => String(Math.round(v))],
+  ['magicResist', '魔抗', 'sparkle', v => String(Math.round(v))],
+  ['attackSpeed', '攻速', 'zap', v => (v / 100).toFixed(2)],
+  ['movementSpeed', '移速', 'wave', v => String(Math.round(v))]
 ];
 
 // SGP DETAILS 共享缓存: 概览的面板属性与「曲线 / 事件」页的时间线读的是同一份报文,
@@ -1495,17 +1503,21 @@ function renderOpggGameDetail(norm, container, options) {
   };
   const pingIcon = (g, n) => `<span class="ak-ping-cell${n ? '' : ' is-zero'}" title="${escapeHtml(g.label)} ${n} 次" style="--ping-c:${g.color}">`
     + `<span class="ak-ping-ico"><svg viewBox="0 0 16 16" aria-hidden="true">${PING_SVG[g.key]}</svg></span><b>${n}</b></span>`;
-  const hasPings = norm.participants.some(p => (p.pings && p.pings.total) > 0);
+  // 1.6.100: 只要报文里带信号字段就出这一列, 哪怕 10 个人全是 0 —— 整列消失比一排 0 更像坏了。
+  // LCU 兜底的老对局没有这些字段 (known 为假), 那时仍然不出列, 不硬编一排 0。
+  const hasPings = norm.participants.some(p => p.pings && (p.pings.total > 0 || p.pings.known));
   const pingsHtml = p => {
     const pg = p.pings || { total: 0, types: [] };
-    if (!pg.total) return '<div class="ak-pings"><span class="ak-ping-none">—</span></div>';
     const byKey = {};
     for (const t of pg.types) byKey[t.key] = t.n;
-    const cells = PING_GROUPS.map(g => {
-      const n = g.keys.reduce((s, k) => s + (byKey[k] || 0), 0);
-      return pingIcon(g, n);
-    }).join('');
-    const tip = pg.types.map(t => `${t.label} ${t.n}`).join(' / ');
+    // 1.6.99: 原来 total 为 0 时整格只画一个「—」, 看着像"这格没数据/坏了"。
+    // 实测国服 SGP 的 14 个 ping 字段里 basicPings(普通信号) 从来不上报, 一局里
+    // 三五个人是 0 次属于常态 (抽查 3 局: 3/10、3/10、8/10 为 0), 那不是缺数据。
+    // 所以一律画满 6 格, 0 的格子淡出 —— 每行结构一致, 读作"0 次"而不是"空着"。
+    const cells = PING_GROUPS.map(g => pingIcon(g, g.keys.reduce((s, k) => s + (byKey[k] || 0), 0))).join('');
+    const tip = pg.total
+      ? pg.types.map(t => `${t.label} ${t.n}`).join(' / ')
+      : '本局没有任何信号记录（国服 SGP 不计「普通信号」）';
     return `<div class="ak-pings" title="${escapeHtml(tip)}"><span class="ak-ping-total"><b>${pg.total}</b><i>次</i></span>${cells}</div>`;
   };
 
@@ -1551,7 +1563,8 @@ function renderOpggGameDetail(norm, container, options) {
     const badge = mvpSet[pkey(p)] ? '<span class="ak-badge ak-mvp">MVP</span>'
       : aceSet[pkey(p)] ? '<span class="ak-badge ak-ace">ACE</span>'
       : `<span class="ak-badge ak-rk">${ordinal(rankMap[pkey(p)] || 10)}</span>`;
-    const pIconId = p.profileIconId || 0;
+    // 1.6.98: 名字行不再挂小头像 —— 参考图里 ID 区只有「大英雄头像 + 名字」,
+    // 16px 的小头像既认不出人, 又把本就不宽的名字挤到只剩一半。
     // 1.6.92: 段位徽章位 (参考图名字右侧的荣誉徽章) —— 只在真读到段位时出图标。
     const rankHtml = rankLineOf(p) || '';
     const feats = featTags(p);
@@ -1563,15 +1576,16 @@ function renderOpggGameDetail(norm, container, options) {
       </div>
       <div class="ak-namecol">
         <div class="ak-name-row">
-          ${pIconId ? `<img class="ak-picon" src="${profileIcon(pIconId)}" onerror="this.style.display='none'">` : ''}
           <div class="ak-name" onclick="event.stopPropagation();searchPlayerByPuuid(${inlineArg(p.puuid)}, ${inlineArg(getName(p))})">${escapeHtml(getName(p))}</div>
           <span class="ak-party-slot" data-puuid="${escapeHtml(p.puuid || '')}"></span>
+        </div>
+        <div class="ak-kdarow">
+          <span class="ak-kda"><b class="ak-k">${p.k}</b><i>/</i><b class="ak-d">${p.d}</b><i>/</i><b class="ak-a">${p.a}</b></span>
           <span class="ak-opsc" title="本局操作评分"><b>${score}</b>${badge}</span>
         </div>
         <div class="ak-subline">
-          <span class="ak-kda"><b class="ak-k">${p.k}</b><b class="ak-d">${p.d}</b><b class="ak-a">${p.a}</b></span>
+          <span class="ak-kdar">KDA ${kdaRatio}</span>
           <span class="ak-kp">参团 ${kp}%</span>
-          <span class="ak-kdar">${kdaRatio} KDA</span>
           ${posText ? `<span class="ak-pos">${posText}</span>` : ''}
         </div>
         <div class="ak-rankrow">
@@ -1794,23 +1808,28 @@ function renderOpggGameDetail(norm, container, options) {
         return;
       }
       const statOf = id => (pf[id] && pf[id].championStats) || null;
-      const all = Object.keys(pf).map(statOf).filter(Boolean);
-      const range = {};
-      for (const [k] of HEX_PANEL_FIELDS) {
-        const vals = all.map(s => Number(s[k]) || 0);
-        range[k] = [Math.min(...vals), Math.max(...vals)];
-      }
+      // 1.6.98: 血量/蓝量横条 —— 取最后一帧的当前值 / 上限, 条长就是当前占比。
+      // 死掉的人这一帧 health 是 0, 条是空的: 这是真实状态, 不拿 healthMax 顶上。
+      // 条几乎空的时候白字会糊在浅灰底上, 加 is-dim 给它垫一块深色底 (见 style.css)。
+      const vbar = (label, cur, max, cls) => {
+        const c = Math.max(0, Number(cur) || 0);
+        const m = Math.max(0, Number(max) || 0);
+        const pct = m > 0 ? Math.min(100, c / m * 100) : 0;
+        return `<span class="ak-vbar ${cls}${pct < 18 ? ' is-dim' : ''}" title="${label} ${fmtNum(c)} / ${fmtNum(m)}">`
+          + `<em style="width:${pct.toFixed(1)}%"></em>`
+          + `<b>${fmtNum(c)} / ${fmtNum(m)}</b></span>`;
+      };
       for (const el of cells) {
         const s = statOf(el.dataset.pid);
         if (!s) continue;
-        const rows = HEX_PANEL_FIELDS.map(([k, label]) => {
+        const grid = HEX_PANEL_FIELDS.map(([k, label, icon, fmt]) => {
           const v = Number(s[k]) || 0;
-          const [lo, hi] = range[k];
-          const pct = hi > lo ? 12 + (v - lo) / (hi - lo) * 88 : 100;
-          return `<span class="ak-pst" title="${label} ${fmtNum(v)}"><i>${label}</i><b>${fmtNum(v)}</b><em style="width:${pct.toFixed(1)}%"></em></span>`;
+          return `<span class="ak-pst" title="${label} ${fmt(v)}">${poroIcon(icon)}<b>${fmt(v)}</b></span>`;
         }).join('');
-        el.innerHTML = `<div class="ak-pgrid">${rows}</div>`;
-        el.title = `技能急速 ${s.abilityHaste || 0} · 攻速 ${((Number(s.attackSpeed) || 0) / 100).toFixed(2)} · 吸血 ${s.lifesteal || 0}% · 全能吸血 ${s.omnivamp || 0}%`;
+        el.innerHTML = vbar('生命', s.health, s.healthMax, 'is-hp')
+          + vbar('法力', s.power, s.powerMax, 'is-mp')
+          + `<div class="ak-pgrid">${grid}</div>`;
+        el.title = `技能急速 ${s.abilityHaste || 0} · 吸血 ${s.lifesteal || 0}% · 全能吸血 ${s.omnivamp || 0}%`;
       }
     })().catch(() => {});
   }
