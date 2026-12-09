@@ -1729,6 +1729,42 @@ function augmentIdsOf(p) {
   return [...new Set(out)];
 }
 
+// 1.6.92: 信号次数。实测 SGP SUMMARY 参与者顶层带 14 种 ping 计数
+// (allIn / assistMe / basic / command / danger / enemyMissing / enemyVision /
+//  getBack / hold / needVision / onMyWay / push / retreat / visionCleared)。
+// 返回 { total, types }: total=0 表示这份战报根本没上报 ping (老对局/部分模式),
+// 与"打了 0 次信号"是两回事 —— 调用方必须靠 total 区分, 否则会把未知显示成 0。
+const PING_KEYS = [
+  ['enemyMissing', '敌人消失'], ['getBack', '撤退'], ['danger', '危险'],
+  ['onMyWay', '正在路上'], ['assistMe', '请求支援'], ['push', '推进'],
+  ['hold', '守住'], ['command', '指令'], ['retreat', '后撤'],
+  ['needVision', '需要视野'], ['visionCleared', '视野已清'], ['enemyVision', '敌方视野'],
+  ['allIn', '全员进攻'], ['basic', '普通']
+];
+function pingFieldsOf(p) {
+  if (!p) return { total: 0, types: [] };
+  const src = (p.stats && typeof p.stats === 'object') ? Object.assign({}, p.stats, p) : p;
+  const types = [];
+  let total = 0;
+  for (const [key, label] of PING_KEYS) {
+    const n = Number(src[key + 'Pings']) || 0;
+    if (n > 0) { types.push({ key, label, n }); total += n; }
+  }
+  types.sort((a, b) => b.n - a.n);
+  return { total, types };
+}
+
+// 1.6.92: 技能释放次数。SGP 在参与者顶层, match-v5 在 stats 下, 两处都认。
+function castFieldsOf(p) {
+  if (!p) return { q: 0, w: 0, e: 0, r: 0, s1: 0, s2: 0 };
+  const src = (p.stats && typeof p.stats === 'object') ? Object.assign({}, p.stats, p) : p;
+  return {
+    q: Number(src.spell1Casts) || 0, w: Number(src.spell2Casts) || 0,
+    e: Number(src.spell3Casts) || 0, r: Number(src.spell4Casts) || 0,
+    s1: Number(src.summoner1Casts) || 0, s2: Number(src.summoner2Casts) || 0
+  };
+}
+
 // 1.6.23: 完整符文页 —— 主系 4 个 + 副系 2 个 + 属性碎片 3 个。
 // 之前只留了"主系第一个符文 + 副系 id", 召唤师峡谷里等于看不出每个人到底带了什么符文。
 // SGP 的 perks 在参与者顶层, LCU match-v5 在 stats 下, 这里都兼容。
@@ -1840,6 +1876,14 @@ function normalizeGame(g, isSgp) {
         },
         // 本局强化 (海斗/斗魂): 与 LCU 分支共用同一套抠取逻辑
         augmentIds: augmentIdsOf(p),
+        // 1.6.92: 技能释放次数 —— 实测 SGP SUMMARY 参与者顶层就有 spell1~4Casts /
+        // summoner1~2Casts, 之前一个都没映射, 概览页因此拿不到任何施法数据。
+        casts: castFieldsOf(p),
+        // 技能总次数 / 命中数 (challenges 里才有; 老对局可能缺失, 用 0 表示未知)
+        abilityUses: p.challenges?.abilityUses || 0,
+        skillshotsHit: p.challenges?.skillshotsHit || 0,
+        // 1.6.92: 信号次数 —— 实测 14 种 ping 全部在参与者顶层, 全 0 时视为"未上报"
+        pings: pingFieldsOf(p),
         // 多杀嵌套扣减 (Akari): 高级多杀计数包含低级, 需反向扣除
         multi: (() => {
           const penta = p.pentaKills || 0;
@@ -1893,6 +1937,9 @@ function normalizeGame(g, isSgp) {
         items: [0, 1, 2, 3, 4, 5, 6].map(i => p.stats?.['item' + i]).filter(id => +id > 0),
         // 这条分支以前漏了强化, 走它渲染的对局强化整排是空的 (SGP 回来后才补上)
         augmentIds: augmentIdsOf(p),
+        // 1.6.92: 外服 match-v5 同样带 spell*Cast / *Pings, 走这条分支时别丢
+        casts: castFieldsOf(p),
+        pings: pingFieldsOf(p),
         spells: [
           p.spell1Id ?? p.stats?.spell1Id ?? p.summoner1Id ?? p.stats?.summoner1Id,
           p.spell2Id ?? p.stats?.spell2Id ?? p.summoner2Id ?? p.stats?.summoner2Id

@@ -1312,6 +1312,97 @@ function renderOpggGameDetail(norm, container, options) {
     const pctv = teamTotal ? Math.round(v / teamTotal * 100) : 0;
     return `<div class="ak-sbar ak-sbar-${kind}"><span class="ak-sbar-l">${label}</span><b class="ak-sbar-v">${fmtNum(v)}</b><div class="ak-sbar-t"><em style="width:${w.toFixed(1)}%"></em></div><i class="ak-sbar-p">${pctv}%</i></div>`;
   };
+  // ---- 1.6.92: 补齐参考图里靠真实数据就能做的部分 ----
+  // (a) 六边形雷达: 伤害/承伤/治疗/经济/补刀/视野 六维, 全部按「占全场最高」归一。
+  //     参考图那两个斜纹大图标框是大乱斗符文槽占位, SGP/LCU 战报里没有对应字段, 不做。
+  const radarAxes = [['dmg', '伤害'], ['dmgTaken', '承伤'], ['healing', '治疗'], ['gold', '经济'], ['cs', '补刀'], ['visionScore', '视野']];
+  const radarMax = {};
+  for (const [k] of radarAxes) radarMax[k] = Math.max(...norm.participants.map(p => Number(p[k]) || 0), 1);
+  const radarSvg = p => {
+    const R = 17, C = 20;
+    const pt = (i, ratio) => {
+      const ang = -Math.PI / 2 + i * Math.PI / 3;
+      return `${(C + Math.cos(ang) * R * ratio).toFixed(1)},${(C + Math.sin(ang) * R * ratio).toFixed(1)}`;
+    };
+    const outer = radarAxes.map((_, i) => pt(i, 1)).join(' ');
+    const mid = radarAxes.map((_, i) => pt(i, 0.5)).join(' ');
+    const poly = radarAxes.map(([k], i) => pt(i, Math.min(1, (Number(p[k]) || 0) / radarMax[k]))).join(' ');
+    return `<svg class="ak-radar" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">`
+      + `<polygon class="ak-radar-grid" points="${outer}"/><polygon class="ak-radar-grid" points="${mid}"/>`
+      + `<polygon class="ak-radar-fill" points="${poly}"/></svg>`;
+  };
+  // 雷达旁两个百分比: 伤害占比 / 承伤占比 (参考图 219% / 68% 的位置)。
+  const radarPcts = p => {
+    const dm = Math.round((Number(p.dmg) || 0) / radarMax.dmg * 100);
+    const tk = Math.round((Number(p.dmgTaken) || 0) / radarMax.dmgTaken * 100);
+    return `<div class="ak-rpct"><span><b>${dm}%</b><i>伤害</i></span><span><b>${tk}%</b><i>承伤</i></span></div>`;
+  };
+  // (b) 行底成就小标签: 只用 normalizeGame 真映射了的字段, 拿不到就不显示。
+  const featTags = p => {
+    const tags = [];
+    if (p.fb) tags.push(['首杀', 'is-gold']);
+    const ms = p.multis || {};
+    if (p.multi) tags.push([p.multi, 'is-gold']);
+    else if ((ms.d || 0) > 0) tags.push([`双杀 ${ms.d}`, '']);
+    if ((p.penta || 0) > 1) tags.push([`五杀 ×${p.penta}`, 'is-gold']);
+    if ((p.wardsPlaced || 0) >= 10) tags.push([`插眼 ${p.wardsPlaced}`, '']);
+    if ((p.wardsKilled || 0) >= 3) tags.push([`排眼 ${p.wardsKilled}`, '']);
+    if ((p.ccTime || 0) >= 15) tags.push([`控制 ${Math.round(p.ccTime)}s`, '']);
+    if ((p.mitigated || 0) >= 8000) tags.push([`减伤 ${fmtNum(p.mitigated)}`, '']);
+    if ((p.allyHeal || 0) >= 2000) tags.push([`治疗队友 ${fmtNum(p.allyHeal)}`, '']);
+    if ((p.shielding || 0) >= 2000) tags.push([`护盾 ${fmtNum(p.shielding)}`, '']);
+    if (!tags.length) return '';
+    return `<div class="ak-feats">${tags.slice(0, 5).map(([t, cls]) => `<span class="ak-feat${cls ? ' ' + cls : ''}">${escapeHtml(t)}</span>`).join('')}</div>`;
+  };
+  // (d) 1.6.92: 技能释放次数列 —— 实测 SGP SUMMARY 顶层带 spell1~4Casts / summoner1~2Casts。
+  //     全 0 时视为该战报未上报施法数据 (老对局/部分模式), 整列不出现, 避免满屏 0。
+  const hasCasts = norm.participants.some(p => {
+    const c = p.casts || {};
+    return (c.q || 0) + (c.w || 0) + (c.e || 0) + (c.r || 0) + (c.s1 || 0) + (c.s2 || 0) > 0;
+  });
+  const castsHtml = p => {
+    const c = p.casts || {};
+    const cell = (k, label) => `<span class="ak-cast ak-cast-${k}"><i>${label}</i><b>${c[k] || 0}</b></span>`;
+    return `<div class="ak-casts">`
+      + `<div class="ak-cast-row">${cell('q', 'Q')}${cell('w', 'W')}${cell('e', 'E')}${cell('r', 'R')}</div>`
+      + `<div class="ak-cast-row ak-cast-sum">${cell('s1', '召')}${cell('s2', '召')}`
+      + `<span class="ak-cast-total" title="本局技能总释放次数">${p.abilityUses ? fmtNum(p.abilityUses) + ' 次' : ''}</span></div>`
+      + '</div>';
+  };
+  // (e) 1.6.92: 信号次数列 —— 14 种 ping 计数按次数降序取前 3, 其余折叠进 title。
+  const hasPings = norm.participants.some(p => (p.pings && p.pings.total) > 0);
+  const pingsHtml = p => {
+    const pg = p.pings || { total: 0, types: [] };
+    if (!pg.total) return '<div class="ak-pings"><span class="ak-ping-none">—</span></div>';
+    const tip = pg.types.map(t => `${t.label} ${t.n}`).join(' / ');
+    const top = pg.types.slice(0, 3).map(t => `<span class="ak-ping"><i>${escapeHtml(t.label)}</i><b>${t.n}</b></span>`).join('');
+    return `<div class="ak-pings" title="${escapeHtml(tip)}"><span class="ak-ping-total"><b>${pg.total}</b><i>次</i></span>${top}</div>`;
+  };
+
+  // (c) 顶部标题条: 模式名 + 大比分 + 元信息。
+  const durText = (() => {
+    const s = Number(norm.dur) || 0;
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  })();
+  const timeText = norm.time ? new Date(norm.time).toLocaleString('zh-CN', { hour12: false }) : '';
+  const scoreOf = tid => (teams[tid] || []).reduce((s, p) => s + (p.k || 0), 0);
+  const headHtml = (() => {
+    const a = tids[0], b = tids[1];
+    const sa = scoreOf(a), sb = b ? scoreOf(b) : 0;
+    const aWon = (teams[a] || []).some(p => p.win);
+    const totalGold = norm.participants.reduce((s, p) => s + (p.gold || 0), 0);
+    return `<div class="ak-mhead">
+      <div class="ak-mhead-title"><b>${escapeHtml(norm.mode || '对局详情')}</b>${norm.gameType ? `<span>${escapeHtml(norm.gameType)}</span>` : ''}</div>
+      <div class="ak-mhead-meta">
+        ${timeText ? `<span><i>时间</i>${escapeHtml(timeText)}</span>` : ''}
+        <span><i>时长</i>${durText}</span>
+        ${norm.gid ? `<span><i>对局</i>${escapeHtml(String(norm.gid))}</span>` : ''}
+        <span><i>总经济</i>${(totalGold / 1000).toFixed(1)}k</span>
+      </div>
+      <div class="ak-mhead-score"><b class="is-blue">${sa}</b><i>:</i><b class="is-red">${sb}</b>
+        <em>${aWon ? '蓝方胜利' : (b ? '红方胜利' : '')}</em></div>
+    </div>`;
+  })();
 
   const playerRow = (p, tid, idx) => {
     const c = champNumMap[String(p.championId)];
@@ -1348,7 +1439,11 @@ function renderOpggGameDetail(norm, container, options) {
       : aceSet[pkey(p)] ? '<span class="ak-badge ak-ace">ACE</span>'
       : `<span class="ak-badge ak-rk">${ordinal(rankMap[pkey(p)] || 10)}</span>`;
     const pIconId = p.profileIconId || 0;
+    // 1.6.92: 段位徽章位 (参考图名字右侧的荣誉徽章) —— 只在真读到段位时出图标。
+    const rankHtml = rankLineOf(p) || '';
+    const feats = featTags(p);
     return `<div class="ak-row${p.puuid === myPuuid ? ' ak-me' : ''}">
+      <div class="ak-rowmain">
       <div class="ak-champwrap">
         <img class="ak-champ" src="${c ? champImg(c.id) : placeholder('?')}" onerror="this.src='${placeholder('?')}'">
         <span class="ak-level">${p.level}</span>
@@ -1358,6 +1453,16 @@ function renderOpggGameDetail(norm, container, options) {
           ${pIconId ? `<img class="ak-picon" src="${profileIcon(pIconId)}" onerror="this.style.display='none'">` : ''}
           <div class="ak-name" onclick="event.stopPropagation();searchPlayerByPuuid(${inlineArg(p.puuid)}, ${inlineArg(getName(p))})">${escapeHtml(getName(p))}</div>
           <span class="ak-party-slot" data-puuid="${escapeHtml(p.puuid || '')}"></span>
+          <span class="ak-opsc" title="本局操作评分"><b>${score}</b>${badge}</span>
+        </div>
+        <div class="ak-subline">
+          <span class="ak-kda"><b class="ak-k">${p.k}</b><b class="ak-d">${p.d}</b><b class="ak-a">${p.a}</b></span>
+          <span class="ak-kp">参团 ${kp}%</span>
+          <span class="ak-kdar">${kdaRatio} KDA</span>
+          ${posText ? `<span class="ak-pos">${posText}</span>` : ''}
+        </div>
+        <div class="ak-rankrow">
+          ${rankHtml}
           ${(() => { const n = sampleEncounterCount(p.puuid, ownerPuuid); return n >= 2 ? `<span class="ak-enc" title="战绩样本(${homeGamesData ? homeGamesData.length : 0}场)中同场${n}次">同场${n}次</span>` : ''; })()}
           ${p.puuid !== myPuuid ? (() => {
             const bl = isBlacklisted(getName(p));
@@ -1365,15 +1470,7 @@ function renderOpggGameDetail(norm, container, options) {
               ? `<span class="ak-bl-btn ak-bl-active" title="已在黑名单中" onclick="event.stopPropagation();removeBlacklistByName(${inlineArg(getName(p))})">${poroIcon('ban')}</span>`
               : `<span class="ak-bl-btn" title="加入黑名单" onclick="event.stopPropagation();addToBlacklist(${inlineArg(p.puuid)},${inlineArg(getName(p))})">${poroIcon('ban')}</span>`;
           })() : ''}
-          <span class="ak-opsc" title="本局操作评分"><b>${score}</b>${badge}</span>
         </div>
-        <div class="ak-subline">
-          <span class="ak-kda"><b>${p.k}</b> / <b>${p.d}</b> / <b>${p.a}</b></span>
-          <span class="ak-kp">参团 ${kp}%</span>
-          <span class="ak-kdar">${kdaRatio} KDA</span>
-          ${posText ? `<span class="ak-pos">${posText}</span>` : ''}
-        </div>
-        ${rankLineOf(p) || ''}
       </div>
       ${hasAugs ? `<div class="ak-augs" data-aug-cell="${idx}">${augInner(p)}</div>` : ''}
       <div class="ak-mid">
@@ -1390,7 +1487,12 @@ function renderOpggGameDetail(norm, container, options) {
         <span>补刀 <b>${p.cs || 0}</b><em>${csMin}/分</em></span>
         <span>经济 <b>${((p.gold || 0) / 1000).toFixed(1)}k</b><em>${goldMin}/分</em></span>
       </div>
+      ${hasCasts ? `<div class="ak-castslot">${castsHtml(p)}</div>` : ''}
+      ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}
       <div class="ak-runeslot">${runeHtml}</div>
+      <div class="ak-radarwrap">${radarPcts(p)}${radarSvg(p)}</div>
+      </div>
+      ${feats}
     </div>`;
   };
 
@@ -1404,11 +1506,14 @@ function renderOpggGameDetail(norm, container, options) {
       .map(([ic, n]) => `<span>${ic} ${n || 0}</span>`).join('');
     return `<div class="ak-team ${won ? 'ak-win' : 'ak-loss'}">
       <div class="ak-thead">
+        <span class="ak-side">${tid == '100' ? '蓝方' : '红方'}</span>
         <span class="ak-result">${won ? '胜利' : '失败'}</span>
-        <span>${tid == '100' ? '蓝方' : '红方'}</span>
-        <span class="ak-tkda">${tk}/${td}/${ta}</span>
-        <span class="ak-tgold">${(tg / 1000).toFixed(1)} k</span>
+        <span class="ak-tnum"><b>${tk}</b><i>击杀</i></span>
+        <span class="ak-tnum"><b>${td}</b><i>死亡</i></span>
+        <span class="ak-tnum"><b>${ta}</b><i>助攻</i></span>
+        <span class="ak-tnum"><b>${(tg / 1000).toFixed(1)}k</b><i>经济</i></span>
         <span class="ak-tobj">${objIcons}</span>
+        <span class="ak-ttotal">总经济 <b>${(tg / 1000).toFixed(1)}k</b></span>
       </div>
       <div class="ak-colhead">
         <span class="ak-c-player">玩家</span>
@@ -1416,7 +1521,10 @@ function renderOpggGameDetail(norm, container, options) {
         <span class="ak-c-mid">技能 / 装备</span>
         <span class="ak-c-bars">伤害 / 承伤 / 治疗</span>
         <span class="ak-c-stats">视野 / 补刀 / 经济</span>
+        ${hasCasts ? '<span class="ak-c-casts">技能释放</span>' : ''}
+        ${hasPings ? '<span class="ak-c-pings">信号</span>' : ''}
         <span class="ak-c-runes">符文</span>
+        <span class="ak-c-radar">占比</span>
       </div>
       ${list.map(p => playerRow(p, tid, norm.participants.indexOf(p))).join('')}
     </div>`;
@@ -1447,6 +1555,7 @@ function renderOpggGameDetail(norm, container, options) {
         <div class="ogd-actions"><button class="btn-secondary" type="button" data-battle-card>保存战报卡</button></div>
       </div>
       <div class="ogd-pane is-on" data-pane="summary">
+        ${headHtml}
         <div class="ak-party-summary" data-party-summary>组队关系识别中…</div>
         ${teamBlock(tids[0])}
         ${tids[1] ? teamBlock(tids[1]) : ''}
