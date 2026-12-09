@@ -284,6 +284,20 @@
   .bp-head span { font-size: 10.5px; color: var(--dim); line-height: 1.5; }
   .bp-empty { font-size: 10.5px; color: var(--faint); padding: 4px 2px; }
 
+  /* 1.6.87: 我的对位（本机战绩，选人阶段） */
+  .bp-personal { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; margin-bottom: 7px; background: var(--bg-2); }
+  .bp-personal-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+  .bp-personal-head b { font-size: 11px; color: #dcdce1; }
+  .bp-personal-head span { font-size: 9.5px; color: var(--faint); }
+  .bp-personal-rows { display: flex; flex-wrap: wrap; gap: 5px; }
+  .bp-pm { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.055); }
+  .bp-pm b { font-size: 10.5px; color: var(--txt); font-weight: 600; }
+  .bp-pm i { font-style: normal; font-size: 9.5px; color: var(--dim); }
+  .bp-pm em { font-style: normal; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bp-pm em.bad { color: var(--red); }
+  .bp-pm em.good { color: var(--blue); }
+  .bp-personal-note { margin-top: 4px; font-size: 9.5px; color: var(--faint); line-height: 1.5; }
+
   .bp-team, .bpt-brief, .bp-fusion {
     border: 1px solid var(--line); border-radius: 4px;
     padding: 6px 8px; margin-bottom: 7px; background: var(--bg-2);

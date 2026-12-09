@@ -1389,6 +1389,25 @@ body.dark {
 .postgame-coach ol li::marker { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .postgame-coach small { font-size: var(--fs-2xs); color: var(--ink-3); }
 
+/* 1.6.87: 开局前简报 —— 本次连排状态 + 跨局重复失误 */
+.postgame-session { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
+.postgame-session span {
+  font-size: var(--fs-2xs);
+  color: var(--ink-2);
+  background: var(--bg-secondary);
+  border: 1px solid var(--line-subtle);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.postgame-habit {
+  margin-top: var(--s2);
+  font-size: var(--fs-2xs);
+  color: var(--ink-3);
+  border-top: 1px dashed var(--line-subtle);
+  padding-top: var(--s2);
+}
+
 /* 段位名是数据不是操作入口，用主文本色。强调色留给真正可点的东西。 */
 #page-home .rank-card-tier,
 #page-home .rank-card-tier * { color: var(--ink-1); }
@@ -3269,6 +3288,32 @@ body.dark .gw-aug-icon.is-missing { border-color: rgba(255, 255, 255, .22); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 1.6.87: 我的对位（本机战绩，选人阶段） */
+.bp-personal {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.bp-personal-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.bp-personal-head b { font-size: var(--fs-xs); font-weight: 650; color: var(--text-primary); }
+.bp-personal-head span { font-size: var(--fs-2xs); color: var(--text-muted); }
+.bp-personal-rows { display: flex; flex-wrap: wrap; gap: 6px; }
+.bp-pm {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+}
+.bp-pm b { font-size: var(--fs-xs); color: var(--text-primary); font-weight: 600; }
+.bp-pm i { font-style: normal; font-size: var(--fs-2xs); color: var(--text-muted); }
+.bp-pm em { font-style: normal; font-size: var(--fs-2xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.bp-pm em.bad { color: var(--negative); }
+.bp-pm em.good { color: var(--positive); }
+.bp-personal-note { margin-top: 6px; font-size: var(--fs-2xs); color: var(--text-muted); }
 .bp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .bp-col-title {
   font-size: var(--fs-xs);

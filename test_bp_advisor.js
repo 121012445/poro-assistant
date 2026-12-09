@@ -46,6 +46,12 @@ function load(opts) {
     opggPosList, opggMap, document, window: win
   };
   if (o.lolAPI) sandbox.lolAPI = o.lolAPI;
+  if (o.personal) {
+    sandbox.PoroCounter = require('./renderer/js/counter-matrix');
+    sandbox.PoroInsights = require('./renderer/js/live-insights');
+    sandbox.homeGamesData = o.personal.games;
+    sandbox.homeGamesOwner = o.personal.puuid;
+  }
   const ctx = vm.createContext(sandbox);
   win.lolAPI = sandbox.lolAPI;
   vm.runInContext(src, ctx, { filename: 'bp-advisor.js' });
@@ -300,6 +306,28 @@ const num = (v, d) => Number(v.toFixed(d == null ? 2 : d));
       assert.ok(/bpAvailable: !noLane/.test(advSrc), '无分路模式的 BP 页签要隐藏');
       assert.ok(/_lastMode/.test(advSrc) && /!modeChanged/.test(advSrc),
         '模式回填必须强制重推, 否则浮窗停在旧帧');
+      // ---------- 14. 1.6.87: 我的对位（本机战绩接进选人） ----------
+      const mkGame = (gid, win) => ({
+        gid, queueId: 420, mode: '排位',
+        participants: [
+          { puuid: 'me', teamId: 100, championId: 1, win, k: 5, d: 4, a: 6 },
+          { puuid: 'a2', teamId: 100, championId: 2, win, k: 3, d: 3, a: 4 },
+          { puuid: 'e1', teamId: 200, championId: 3, win: !win, k: 6, d: 3, a: 2 },
+          { puuid: 'e2', teamId: 200, championId: 4, win: !win, k: 2, d: 5, a: 1 }
+        ]
+      });
+      const games = [mkGame(1, false), mkGame(2, false), mkGame(3, false), mkGame(4, true), mkGame(5, false)];
+      const withPersonal = load({ personal: { games, puuid: 'me' } });
+      const phtml = withPersonal.api.buildHtml(baseState(), [], [], {});
+      assert(phtml.includes('我的对位'), '敌方已亮且本机有战绩时要出个人对位');
+      assert(phtml.includes('1/5 胜'), '对位记录要带胜场/场次');
+      assert(phtml.includes('个人 ban 参考'), '输得多的英雄要给 ban 参考');
+      const without = load();
+      assert(!without.api.buildHtml(baseState(), [], [], {}).includes('我的对位'), '无本机战绩时整块不渲染');
+      // 样式必须两处都有（主窗口 + 浮窗），否则浮窗里是一段裸文本
+      assert(read('renderer/css/v4.css').includes('.bp-personal'), '主窗口缺少我的对位样式');
+      assert(read('renderer/bp-overlay.html').includes('.bp-personal'), '浮窗缺少我的对位样式');
+
       console.log('BP 对位建议测试通过');
     })
     .catch(e => { console.error(e); process.exitCode = 1; });

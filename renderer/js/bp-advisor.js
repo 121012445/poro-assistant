@@ -692,6 +692,72 @@
       + '</div>';
   }
 
+  // ---------- 1.6.87: 我的对位（本机战绩 → 选人浮窗） ----------
+  // 反制矩阵 (PoroCounter) 原来只在成长页出报告；这里把它接到选人阶段 ——
+  // 敌方已经亮了谁，就报"你历史上打这个英雄几胜几负"，这才是 BP 时能用的信息。
+  // 只读 homeGamesData（首页已加载的战绩），不发请求；没有数据就整块不渲染。
+  let _personalKey = '';
+  let _personalMap = null;
+  function personalGames() {
+    const games = (typeof homeGamesData !== 'undefined' && Array.isArray(homeGamesData)) ? homeGamesData : null;
+    if (!games || !games.length) return null;
+    let rift = games;
+    try {
+      if (typeof PoroInsights !== 'undefined' && PoroInsights && typeof PoroInsights.queueFamily === 'function') {
+        rift = games.filter(g => PoroInsights.queueFamily(g && g.queueId) === 'rift');
+      }
+    } catch (e) { rift = games; }
+    return rift.length ? rift : null;
+  }
+  function personalBlock(state) {
+    if (typeof PoroCounter === 'undefined' || !PoroCounter || typeof PoroCounter.build !== 'function') return '';
+    if (!state || !Array.isArray(state.enemy) || !state.enemy.length) return '';
+    // 首页正在看别人的档案时不能拿别人的战绩算"我的对位"
+    const isSelf = (typeof homeGamesOwnerIsSelf === 'undefined') || homeGamesOwnerIsSelf !== false;
+    if (!isSelf) return '';
+    const games = personalGames();
+    const puuid = (typeof homeGamesOwner === 'string' && homeGamesOwner) || root._myPuuid || '';
+    if (!games || !puuid) return '';
+    const head = games[0] || {};
+    const key = puuid + ':' + games.length + ':' + (head.gid || head.gameId || '');
+    if (key !== _personalKey) {
+      _personalKey = key;
+      try { _personalMap = PoroCounter.build(games, puuid); } catch (e) { _personalMap = null; }
+    }
+    const map = _personalMap;
+    if (!map || !Array.isArray(map.rows) || !map.rows.length) return '';
+    // 按"敌方英雄"汇总我所有英雄的对位记录 —— BP 时我的英雄可能还没定。
+    const agg = new Map();
+    for (const r of map.rows) {
+      const id = +r.enemyChamp || 0;
+      if (!id) continue;
+      const cur = agg.get(id) || { id, n: 0, wins: 0 };
+      cur.n += +r.n || 0;
+      cur.wins += +r.wins || 0;
+      agg.set(id, cur);
+    }
+    const rowsOf = list => list.map(r => ({ id: r.id, n: r.n, wins: r.wins, wr: r.n ? Math.round(r.wins / r.n * 100) : 0 }))
+      .filter(r => r.n >= 2);
+    const shown = rowsOf(state.enemy.map(e => agg.get(+e.id)).filter(Boolean))
+      .sort((a, b) => a.wr - b.wr || b.n - a.n)
+      .slice(0, 5);
+    if (!shown.length) return '';
+    const chips = shown.map(r =>
+      '<span class="bp-pm"><b>' + esc(champName(r.id)) + '</b><i>' + r.wins + '/' + r.n + ' 胜</i>'
+      + '<em class="' + (r.wr < 50 ? 'bad' : 'good') + '">' + r.wr + '%</em></span>').join('');
+    // 个人 ban 参考：所有英雄汇总后样本 >=3 且胜率 <=45 的敌方英雄（最多 2 个）
+    const bans = rowsOf([...agg.values()])
+      .filter(r => r.n >= 3 && r.wr <= 45)
+      .sort((a, b) => a.wr - b.wr || b.n - a.n)
+      .slice(0, 2)
+      .map(r => champName(r.id) + '（' + r.n + ' 局 ' + r.wr + '%）');
+    return '<div class="bp-personal">'
+      + '<div class="bp-personal-head"><b>我的对位</b><span>本机 ' + (map.considered || 0) + ' 局 · 只算完整 10 人</span></div>'
+      + '<div class="bp-personal-rows">' + chips + '</div>'
+      + (bans.length ? '<div class="bp-personal-note">个人 ban 参考：' + esc(bans.join('、')) + '</div>' : '')
+      + '</div>';
+  }
+
   function buildHtml(state, picks, bans, extra) {
     const head = [];
     if (state.myPosition) head.push('你的位置：' + KEY_CN[state.myPosition]);
@@ -736,6 +802,7 @@
     }
     return '<div class="bp-head"><b>BP 建议</b><span>' + esc(head.join(' · ')) + '</span></div>'
       + briefHtml
+      + personalBlock(state)
       + posPicksHtml
       + fusionHtml
       + '<div class="bp-cols">'
@@ -1074,7 +1141,7 @@
   root.PoroBPAdvisor = {
     readSession, recommend, recommendFor, recommendBans, teamPicks, poolFor, buildHtml, buildPanels, cardHtml, teamPicksHtml,
     countersOf, loadCounters, splitCounters, dataHtml, statsOf, loadStats, whyText, pushOverlay, subTextOf,
-    buildRankHtml, guessPos, inferPosForData,
+    buildRankHtml, guessPos, inferPosForData, personalBlock,
     applyFilters, normalizeFilterLocal, filterOpts, refresh, clear, reset, showNote,
     MIN_PLAY, SAMPLE_FULL, LANE_WEIGHT, OFF_WEIGHT, BASE_WEIGHT,
     FILTER_DEFAULT, FILTER_REGIONS, FILTER_TIERS, FILTER_POSITIONS

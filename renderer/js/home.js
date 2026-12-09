@@ -2943,8 +2943,32 @@ function buildPostGameCoach(games) {
   for (let i = 0; i < generic.length; i++) goals.push(generic[(seed + i) % generic.length]);
   for (const g of goals) { if (out.length >= 3) break; push(g); }
 
+  // 1.6.87: 开局前简报 —— 本次连排状态 + 跨局重复失误。都只读本机台账，不新增请求。
+  // 这里是"打完一局回到首页"的那一眼：上一局做了什么 + 今天这一段整体怎么样。
+  let sessionHtml = '';
+  try {
+    if (typeof PoroSessionForm !== 'undefined' && typeof growthLedger === 'function') {
+      const brief = PoroSessionForm.brief(growthLedger(), Date.now());
+      if (brief.ready && brief.lines.length) {
+        sessionHtml = '<div class="postgame-session">'
+          + brief.lines.map(l => `<span>${escapeHtml(l.text)}</span>`).join('')
+          + '</div>';
+      }
+    }
+  } catch (e) { sessionHtml = ''; }
+  let habitHtml = '';
+  try {
+    if (window.PoroMistakes && typeof window.PoroMistakes.summarize === 'function') {
+      const habits = window.PoroMistakes.summarize(window.PoroMistakes.readLedger()) || [];
+      const habit = habits.find(r => r && r.status === 'habit');
+      if (habit) {
+        habitHtml = `<div class="postgame-habit">重复失误：${escapeHtml(habit.label)} · 近 ${habit.window} 局 ${habit.count} 次</div>`;
+      }
+    }
+  } catch (e) { habitHtml = ''; }
+
   const result = latest.win === true || me.win === true ? '胜局巩固' : '败局改进';
-  return `<section class="postgame-coach"><div class="postgame-coach-head"><b>最近一局复盘</b><span>${result} · ${escapeHtml(latest.mode || '对局')}</span></div><ol>${out.slice(0, 3).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol><small>基于最近一局可用数据生成，仅作训练提示。</small></section>`;
+  return `<section class="postgame-coach"><div class="postgame-coach-head"><b>最近一局复盘</b><span>${result} · ${escapeHtml(latest.mode || '对局')}</span></div>${sessionHtml}<ol>${out.slice(0, 3).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol>${habitHtml}<small>基于最近一局可用数据与本机台账生成，仅作训练提示。</small></section>`;
 }
 
 async function loadHomeStats(force, opts) {
