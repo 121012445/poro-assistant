@@ -818,8 +818,8 @@ body {
 
 /* 列头: 列宽与 .ak-rowmain 一一对应 */
 .ak-team { overflow-x: auto; }
-/* 1.6.94: 「视野/补刀/经济」并进数据条列, 省掉一整列 + 一次列间距; 合计约 1150px */
-.ak-row, .ak-colhead { min-width: 1150px; }
+/* 1.6.94: 「视野/补刀/经济」并进数据条列; 1.6.95 再加 96px 属性面板列 (单列六行), 合计约 1254px */
+.ak-row, .ak-colhead { min-width: 1254px; }
 .ak-colhead { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--text-muted); border-bottom: 1px solid var(--border); box-sizing: border-box; }
 .ak-c-player { flex: 1 1 190px; min-width: 165px; }
 .ak-c-augs { flex: 1 1 172px; min-width: 0; }
@@ -830,6 +830,7 @@ body {
 .ak-c-casts { flex: 0 0 80px; }
 .ak-c-pings { flex: 0 0 80px; }
 .ak-c-radar { flex: 0 0 196px; text-align: center; }
+.ak-c-panel { flex: 0 0 96px; }
 
 .ak-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm); box-sizing: border-box; }
 /* 行左侧彩条 (参考图): 蓝方蓝 / 红方红, 自己那行加粗 */
@@ -954,7 +955,7 @@ body {
 .ak-rune { width: 12px; height: 12px; border-radius: 50%; background: #1c1c1f; padding: 1px; box-sizing: border-box; display: block; }
 
 /* 1.6.93: 能力图放大到 104px, 六个角外侧标出能力名; 旁列保留伤害/承伤占比 */
-.ak-radarwrap { flex: 0 0 196px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ak-radarwrap { flex: 0 0 196px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-right: 4px; box-sizing: border-box; }
 .ak-radar { flex-shrink: 0; display: block; }
 .ak-radar-grid { fill: none; stroke: var(--border); stroke-width: 1; }
 .ak-radar-spoke { stroke: var(--border); stroke-width: .7; opacity: .7; }
@@ -965,6 +966,16 @@ body {
 .ak-rpct span { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .ak-rpct b { font-weight: 700; color: var(--text-primary); font-size: var(--fs-xs); }
 .ak-rpct i { font-style: normal; color: var(--text-muted); }
+
+/* 1.6.95: 属性面板列 (攻击/法强/护甲/魔抗/生命/移速)
+   数据来自 DETAILS 时间轴最后一帧的 championStats; 每格底部绿条是按 10 人 min-max 归一的位置指示。 */
+.ak-panel { flex: 0 0 96px; min-width: 0; }
+.ak-pgrid { display: flex; flex-direction: column; gap: 2px; }
+.ak-pst { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 2px; height: 16px; padding: 0 3px 4px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; font-size: var(--fs-2xs); line-height: 1; box-sizing: border-box; }
+.ak-pst i { font-style: normal; color: var(--text-muted); }
+.ak-pst b { font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ak-pst em { position: absolute; left: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, #3f8a6f, #5fc79a); }
+.ak-panel-empty { font-size: var(--fs-2xs); color: var(--text-muted); }
 
 /* 1.6.92: 行底成就小标签 (只用 normalizeGame 真映射的字段) */
 .ak-feats { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 60px; }

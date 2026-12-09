@@ -87,7 +87,7 @@ ok('「视野/补刀/经济」并进数据条列, 不再单独占列', () => {
   assert.ok(hex.includes('ak-sbar-x'), '三项应作为数据条的右侧小格');
   assert.ok(!css.includes('.ak-stats {'), '独立统计列样式应一并移除');
   assert.ok(/\.ak-bars \{[^}]*flex: 0 0 252px/.test(css), '合并列宽应容纳五项');
-  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1150px/.test(css), '整行最小宽度应随之收窄');
+  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1254px/.test(css), '整行最小宽度应随并列后收窄 (再加 96px 面板列)');
 });
 
 ok('强化词条按稀有度分色 (白银/黄金/棱彩)', () => {
@@ -103,6 +103,35 @@ ok('成就标签按类型分色, 不再统一金色', () => {
   assert.ok(!hex.includes("'is-gold'"), '旧的单一金色 class 应已全部替换');
   assert.ok(hex.includes("tags.push([`控制 ${Math.round(p.ccTime)}s`, 'is-cc'])"), '控制应归紫色');
   assert.ok(hex.includes("tags.push([`减伤 ${fmtNum(p.mitigated)}`, 'is-mit'])"), '减伤应归蓝色');
+});
+
+// ---------- 7) 1.6.95: 属性面板列 (数据来自 DETAILS 时间轴最后一帧) ----------
+ok('属性面板列接在概览最右, LCU 对局不渲染', () => {
+  assert.ok(hex.includes('HEX_PANEL_FIELDS'), '应有六项面板字段表');
+  assert.ok(hex.includes('data-panel-cell='), '应有可异步补渲染的面板容器');
+  assert.ok(hex.includes('const panelOn = !!(options && options.withTimeline'), '只有 SGP 时间轴对局才出该列');
+  assert.ok(hex.includes('<span class="ak-c-panel">属性面板</span>'), '列头应存在');
+  assert.ok(/\.ak-c-panel \{[^}]*flex: 0 0 96px/.test(css) && /\.ak-panel \{[^}]*flex: 0 0 96px/.test(css), '列宽应一致');
+});
+
+ok('面板数据取自 frames 最后一帧的 championStats', () => {
+  assert.ok(hex.includes("frames[frames.length - 1]"), '应取时间轴最后一帧');
+  assert.ok(hex.includes('last.participantFrames'), '应从 participantFrames 取');
+  assert.ok(hex.includes('championStats'), '应读 championStats');
+  assert.ok(hex.includes('const statOf = id => (pf[id] && pf[id].championStats)'), '按 participantId 取该玩家面板');
+});
+
+ok('面板条长按 10 人 min-max 归一 (护甲/移速区间窄)', () => {
+  assert.ok(hex.includes('const range = {}') && hex.includes('Math.min(...vals), Math.max(...vals)'), '应逐项算 min/max');
+  assert.ok(hex.includes('12 + (v - lo) / (hi - lo) * 88'), '应做 min-max 归一而非除以最大值');
+  assert.ok(/\.ak-pst em \{[^}]*bottom: 0/.test(css), '数值下方应有位置条');
+});
+
+ok('DETAILS 走共享缓存, 概览与曲线页只拉一次', () => {
+  assert.ok(hex.includes('window.poroSgpDetails = sgpDetailsCached'), '应暴露共享取数函数');
+  const review = fs.readFileSync('renderer/js/review.js', 'utf8');
+  assert.ok(review.includes('window.poroSgpDetails'), '复盘页应复用同一份缓存');
+  assert.ok(fs.readFileSync('renderer/js/home.js', 'utf8').includes('withTimeline: true, gameId, platformId'), '详情展开应把 gameId/大区传给概览');
 });
 
 console.log('\nPASS ' + pass + ' cases');

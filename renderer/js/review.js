@@ -178,7 +178,13 @@ async function renderGameReview(norm, gameId, detail, gamePlatformId) {
   const pidPuuid = {};
   try {
     const platformId = gamePlatformId || await getPlatformId();
-    const resp = await lolAPI.sgpGameDetails(platformId, gameId);
+    // 1.6.95: 概览的属性面板与这里读的是同一份 DETAILS, 走共享缓存只发一次请求
+    let resp = null;
+    if (typeof window.poroSgpDetails === 'function') {
+      const shared = await window.poroSgpDetails(platformId, gameId);
+      if (shared) resp = { json: shared };
+    }
+    if (!resp) resp = await lolAPI.sgpGameDetails(platformId, gameId);
     if (!resp.__error) {
       const g = resp.json || resp;
       // 国服 SGP DETAILS: frames 在顶层, participants 仅含 {participantId, puuid}

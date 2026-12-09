@@ -48,6 +48,39 @@ const HEX_RARITY_BG = {
   '活动': '#8a5bc9'
 };
 
+// 1.6.95: 概览「属性面板」列要的六项。数据来源经实测确认 —— 不是战报 participant 上的字段,
+// 而是 SGP DETAILS 时间轴**最后一帧**的 participantFrames[participantId].championStats
+// (同帧还带 currentGold/totalGold/xp/level/minionsKilled)。之前这里只取了 frames 画曲线,
+// championStats 整块被丢掉, 于是被误判成"战报里没有面板数据"。
+const HEX_PANEL_FIELDS = [
+  ['attackDamage', '攻击'], ['abilityPower', '法强'],
+  ['armor', '护甲'], ['magicResist', '魔抗'],
+  ['healthMax', '生命'], ['movementSpeed', '移速']
+];
+
+// SGP DETAILS 共享缓存: 概览的面板属性与「曲线 / 事件」页的时间线读的是同一份报文,
+// 同一次展开只发一次请求 (之前两处各拉一次, 一份 DETAILS 动辄几 MB)。
+const _sgpDetailCache = new Map();
+function sgpDetailsCached(platformId, gameId) {
+  const gid = gameId ? String(gameId) : '';
+  if (!gid) return Promise.resolve(null);
+  const key = String(platformId || '') + ':' + gid;
+  if (_sgpDetailCache.has(key)) return _sgpDetailCache.get(key);
+  const p = (async () => {
+    try {
+      if (!lolAPI || typeof lolAPI.sgpGameDetails !== 'function') return null;
+      const resp = await lolAPI.sgpGameDetails(platformId, gameId);
+      if (!resp || resp.__error) return null;
+      return resp.json || resp;
+    } catch (e) { return null; }
+  })();
+  _sgpDetailCache.set(key, p);
+  // 失败不进缓存, 下次展开还能重试
+  p.then(v => { if (!v) _sgpDetailCache.delete(key); }).catch(() => _sgpDetailCache.delete(key));
+  return p;
+}
+if (typeof window !== 'undefined') window.poroSgpDetails = sgpDetailsCached;
+
 async function loadHexWinStats(championId, force = false) {
   const id = Number(championId) || 0;
   if (!id || typeof lolAPI.getHexChampionAugments !== 'function') return;
@@ -1293,6 +1326,13 @@ function renderOpggGameDetail(norm, container, options) {
   const maxHeal = Math.max(...norm.participants.map(p => p.healing || 0), 1);
   // 强化词条: 只在该局真有强化时才出现整列 (大乱斗/海斗), 常规匹配不占位。
   const hasAugs = norm.participants.some(p => Array.isArray(p.augmentIds) && p.augmentIds.filter(Number).length);
+  // 面板属性列: 数据只在 SGP DETAILS 时间轴里, LCU 战绩 / 实时对局浮窗不渲染该列, 避免空占位。
+  const panelGid = (options && options.gameId) || norm.gid || '';
+  const panelOn = !!(options && options.withTimeline && panelGid);
+  // 首屏只出占位, DETAILS 拉到后整格替换 (与强化/技能图标同一套不重绘手法)
+  const panelCell = idx => panelOn
+    ? `<div class="ak-panel" data-panel-cell="${idx}" data-pid="${idx + 1}"><span class="ak-panel-empty">—</span></div>`
+    : '';
   const augInner = p => {
     const ids = Array.isArray(p.augmentIds) ? p.augmentIds.filter(Number) : [];
     if (!ids.length) return '<span class="ak-aug-empty">—</span>';
@@ -1527,6 +1567,7 @@ function renderOpggGameDetail(norm, container, options) {
       ${hasCasts ? `<div class="ak-castslot">${castsHtml(p, idx)}</div>` : ''}
       ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}
       <div class="ak-radarwrap">${radarPcts(p)}${radarSvg(p)}</div>
+      ${panelCell(idx)}
       </div>
       ${feats}
     </div>`;
@@ -1559,6 +1600,7 @@ function renderOpggGameDetail(norm, container, options) {
         ${hasCasts ? '<span class="ak-c-casts">技能释放</span>' : ''}
         ${hasPings ? '<span class="ak-c-pings">信号</span>' : ''}
         <span class="ak-c-radar">能力 / 占比</span>
+        ${panelOn ? '<span class="ak-c-panel">属性面板</span>' : ''}
       </div>
       ${list.map(p => playerRow(p, tid, norm.participants.indexOf(p))).join('')}
     </div>`;
@@ -1696,6 +1738,47 @@ function renderOpggGameDetail(norm, container, options) {
         }
       }).catch(() => {});
     }
+  }
+  // 1.6.95: 面板属性异步补渲染 —— DETAILS 时间轴最后一帧的 championStats。
+  //     一次请求覆盖 10 人, 拿到后只填 [data-panel-cell], 不重绘详情。
+  //     条长按 10 人 min-max 归一 (护甲/移速这类绝对值区间很窄, 除以最大值会全是满条)。
+  if (panelOn) {
+    (async () => {
+      let plat = (options && options.platformId) || '';
+      if (!plat && typeof getPlatformId === 'function') {
+        try { plat = await getPlatformId(); } catch (e) {}
+      }
+      const detail = await sgpDetailsCached(plat, panelGid);
+      const frames = detail && (detail.frames || (detail.gameDetail && detail.gameDetail.frames));
+      const last = Array.isArray(frames) && frames.length ? frames[frames.length - 1] : null;
+      const pf = (last && last.participantFrames) || null;
+      const cells = [...container.querySelectorAll('[data-panel-cell]')];
+      if (!pf) {
+        for (const el of cells) {
+          el.innerHTML = '<span class="ak-panel-empty" title="该局没有时间轴面板数据 (仅国服 SGP 对局支持)">—</span>';
+        }
+        return;
+      }
+      const statOf = id => (pf[id] && pf[id].championStats) || null;
+      const all = Object.keys(pf).map(statOf).filter(Boolean);
+      const range = {};
+      for (const [k] of HEX_PANEL_FIELDS) {
+        const vals = all.map(s => Number(s[k]) || 0);
+        range[k] = [Math.min(...vals), Math.max(...vals)];
+      }
+      for (const el of cells) {
+        const s = statOf(el.dataset.pid);
+        if (!s) continue;
+        const rows = HEX_PANEL_FIELDS.map(([k, label]) => {
+          const v = Number(s[k]) || 0;
+          const [lo, hi] = range[k];
+          const pct = hi > lo ? 12 + (v - lo) / (hi - lo) * 88 : 100;
+          return `<span class="ak-pst" title="${label} ${fmtNum(v)}"><i>${label}</i><b>${fmtNum(v)}</b><em style="width:${pct.toFixed(1)}%"></em></span>`;
+        }).join('');
+        el.innerHTML = `<div class="ak-pgrid">${rows}</div>`;
+        el.title = `技能急速 ${s.abilityHaste || 0} · 攻速 ${((Number(s.attackSpeed) || 0) / 100).toFixed(2)} · 吸血 ${s.lifesteal || 0}% · 全能吸血 ${s.omnivamp || 0}%`;
+      }
+    })().catch(() => {});
   }
 }
 

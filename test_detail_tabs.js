@@ -34,7 +34,9 @@ ok('切标签只切 class 且阻止冒泡', () => {
 });
 
 ok('只有战绩页传 withTimeline, 实时浮窗不出现空标签', () => {
-  assert.ok(home.includes('renderOpggGameDetail(norm, detail, { withTimeline: true })'), '战绩页应开启时间线两页');
+  // 1.6.95: 详情展开还要把 gameId / 大区传下去 (概览「属性面板」列靠它拉 DETAILS 最后一帧)
+  assert.ok(/renderOpggGameDetail\(norm, detail, \{ withTimeline: true[^}]*\}\)/.test(home), '战绩页应开启时间线两页并带上 gameId/大区');
+  assert.ok(home.includes('gameId, platformId: el.dataset.platform'), '应把 gameId 与大区一并传给概览');
   assert.ok(live.includes('renderOpggGameDetail(norm, holder)'), '实时浮窗保持两参调用');
 });
 

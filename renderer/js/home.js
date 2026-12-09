@@ -3718,7 +3718,8 @@ async function expandOpggGame(el, gameId) {
   }
   await resolveRanks(allPuuids);
   try {
-    renderOpggGameDetail(norm, detail, { withTimeline: true });
+    // 1.6.95: 把 gameId / 大区一起传下去 —— 概览的「属性面板」列要拉 DETAILS 时间轴最后一帧
+    renderOpggGameDetail(norm, detail, { withTimeline: true, gameId, platformId: el.dataset.platform || '' });
     applyMatchPremadeBadges(detail, resolveMatchPremadeGroups(norm.participants, [], 3), true);
   } catch (e) {
     console.error("渲染详情失败:", e);
