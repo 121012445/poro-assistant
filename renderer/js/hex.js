@@ -1262,7 +1262,6 @@ function renderOpggGameDetail(norm, container, options) {
   for (const p of norm.participants) (teams[p.teamId] = teams[p.teamId] || []).push(p);
   const tids = Object.keys(teams);
   const fmtNum = n => Number(n).toLocaleString('en-US');
-  const teamLabel = tid => tid == '100' ? '蓝队' : '红队';
   const teamKills = tid => (teams[tid] || []).reduce((s, p) => s + p.k, 0);
   const itemIcon = id => id ? `https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${id}.png` : '';
   // 全场操作分数排名 + MVP(胜方最佳)/ACE(败方最佳)
@@ -1287,20 +1286,34 @@ function renderOpggGameDetail(norm, container, options) {
   // 档案主人 (查看他人档案时遭遇次数以其为基准)
   const ownerPuuid = (profileOverride && profileOverride.puuid) || myPuuid || null;
 
-  // Akari DamageBar: 三态伤害分段条 (物理#e07856/魔法#5b9fd7/真实#a8a8a8, 按宽度降序堆叠)
-  const dmgBar = (total, phys, magic, truth, baseline) => {
-    const W = 52;
-    const segs = [
-      { w: (phys / (baseline || 1)) * W, c: '#e07856' },
-      { w: (magic / (baseline || 1)) * W, c: '#5b9fd7' },
-      { w: (truth / (baseline || 1)) * W, c: '#a8a8a8' }
-    ].sort((a, b) => b.w - a.w);
-    let x = 0;
-    const rects = segs.filter(s => s.w > 0.5).map(s => { const r = `<i style="left:${x.toFixed(1)}px;width:${s.w.toFixed(1)}px;background:${s.c}"></i>`; x += s.w; return r; }).join('');
-    return `<div class="ak-db"><span>${fmtNum(total)}</span><div class="ak-dbar"><i class="ak-dbar-bg"></i>${rects}</div></div>`;
+  // ---- 1.6.91: 概览页按参考图重排 ----
+  // 全队总和: 数据条右侧的百分比按「占全队」算, 条长按「全场最高」算。
+  const teamSum = key => norm.participants.reduce((s, p) => s + (Number(p[key]) || 0), 0);
+  const sumDmg = teamSum('dmg'), sumTaken = teamSum('dmgTaken'), sumHeal = teamSum('healing');
+  const maxHeal = Math.max(...norm.participants.map(p => p.healing || 0), 1);
+  // 强化词条: 只在该局真有强化时才出现整列 (大乱斗/海斗), 常规匹配不占位。
+  const hasAugs = norm.participants.some(p => Array.isArray(p.augmentIds) && p.augmentIds.filter(Number).length);
+  const augInner = p => {
+    const ids = Array.isArray(p.augmentIds) ? p.augmentIds.filter(Number) : [];
+    if (!ids.length) return '<span class="ak-aug-empty">—</span>';
+    const meta = (typeof hexAugMeta === 'object' && hexAugMeta) || {};
+    return ids.slice(0, 4).map(id => {
+      const m = meta[id];
+      const name = (m && m.name) || '强化加载中…';
+      const icon = (m && m.icon) ? `<img src="${m.icon}" alt="" onerror="this.style.visibility='hidden'">` : '';
+      const rar = (m && m.rarity) || '';
+      return `<div class="ak-aug"${rar ? ` data-r="${escapeHtml(String(rar))}"` : ''}>${icon}<span>${escapeHtml(name)}</span></div>`;
+    }).join('');
+  };
+  // 参考图式数据条: 数值 + 单色条 + 占全队比。三态物理/魔法/真实分段条留在「数据」页。
+  const statBar = (label, total, max, teamTotal, kind) => {
+    const v = Number(total) || 0;
+    const w = Math.max(0, Math.min(100, v / (max || 1) * 100));
+    const pctv = teamTotal ? Math.round(v / teamTotal * 100) : 0;
+    return `<div class="ak-sbar ak-sbar-${kind}"><span class="ak-sbar-l">${label}</span><b class="ak-sbar-v">${fmtNum(v)}</b><div class="ak-sbar-t"><em style="width:${w.toFixed(1)}%"></em></div><i class="ak-sbar-p">${pctv}%</i></div>`;
   };
 
-  const playerRow = (p, tid) => {
+  const playerRow = (p, tid, idx) => {
     const c = champNumMap[String(p.championId)];
     const teamK = teamKills(tid);
     const kp = teamK ? Math.round((p.k + p.a) / teamK * 100) : 0;
@@ -1352,27 +1365,32 @@ function renderOpggGameDetail(norm, container, options) {
               ? `<span class="ak-bl-btn ak-bl-active" title="已在黑名单中" onclick="event.stopPropagation();removeBlacklistByName(${inlineArg(getName(p))})">${poroIcon('ban')}</span>`
               : `<span class="ak-bl-btn" title="加入黑名单" onclick="event.stopPropagation();addToBlacklist(${inlineArg(p.puuid)},${inlineArg(getName(p))})">${poroIcon('ban')}</span>`;
           })() : ''}
+          <span class="ak-opsc" title="本局操作评分"><b>${score}</b>${badge}</span>
         </div>
-        ${rankLineOf(p) || (posText ? `<div class="ak-pos">${posText}</div>` : '')}
+        <div class="ak-subline">
+          <span class="ak-kda"><b>${p.k}</b> / <b>${p.d}</b> / <b>${p.a}</b></span>
+          <span class="ak-kp">参团 ${kp}%</span>
+          <span class="ak-kdar">${kdaRatio} KDA</span>
+          ${posText ? `<span class="ak-pos">${posText}</span>` : ''}
+        </div>
+        ${rankLineOf(p) || ''}
       </div>
-      <div class="ak-opsc"><b>${score}</b>${badge}</div>
-      <div class="ak-kda">
-        <span>${p.k}/${p.d}/${p.a} (${kp}%)</span>
-        <em>${kdaRatio} KDA</em>
-      </div>
-      <div class="ak-damage">
-        ${dmgBar(p.dmg, p.physDmg, p.magicDmg, p.trueDmg, maxDmg)}
-        ${dmgBar(p.dmgTaken || 0, p.physTaken || 0, p.magicTaken || 0, p.trueTaken || 0, maxTaken)}
-      </div>
-      <div class="ak-gold">
-        <span>${(p.gold / 1000).toFixed(2)} k</span>
-        <em>${goldMin} / 分钟</em>
-      </div>
-      <div class="ak-icongrp">
+      ${hasAugs ? `<div class="ak-augs" data-aug-cell="${idx}">${augInner(p)}</div>` : ''}
+      <div class="ak-mid">
         ${spellHtml ? `<div class="ak-spellcol">${spellHtml}</div>` : ''}
-        ${runeHtml}
+        <div class="ak-items">${itemHtml}</div>
       </div>
-      <div class="ak-items">${itemHtml}</div>
+      <div class="ak-bars">
+        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg')}
+        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken')}
+        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal')}
+      </div>
+      <div class="ak-stats">
+        <span>视野 <b>${p.visionScore || 0}</b></span>
+        <span>补刀 <b>${p.cs || 0}</b><em>${csMin}/分</em></span>
+        <span>经济 <b>${((p.gold || 0) / 1000).toFixed(1)}k</b><em>${goldMin}/分</em></span>
+      </div>
+      <div class="ak-runeslot">${runeHtml}</div>
     </div>`;
   };
 
@@ -1387,22 +1405,20 @@ function renderOpggGameDetail(norm, container, options) {
     return `<div class="ak-team ${won ? 'ak-win' : 'ak-loss'}">
       <div class="ak-thead">
         <span class="ak-result">${won ? '胜利' : '失败'}</span>
-        <span>${teamLabel(tid)}</span>
+        <span>${tid == '100' ? '蓝方' : '红方'}</span>
         <span class="ak-tkda">${tk}/${td}/${ta}</span>
-        <span class="ak-tgold">${(tg / 1000).toFixed(2)} k</span>
+        <span class="ak-tgold">${(tg / 1000).toFixed(1)} k</span>
         <span class="ak-tobj">${objIcons}</span>
       </div>
-      <div style="display:flex;gap:4px;padding:4px 8px;font-size:10px;color:var(--text-muted);border-bottom:1px solid var(--border);">
-        <div style="width:32px;"></div>
-        <div style="flex:1;">玩家</div>
-        <div style="min-width:60px;text-align:center;">评分</div>
-        <div style="min-width:104px;text-align:center;">KDA</div>
-        <div style="min-width:140px;text-align:center;">伤害/承伤</div>
-        <div style="min-width:80px;text-align:center;">金币</div>
-        <div style="flex-shrink:0;">技能</div>
-        <div style="min-width:160px;text-align:center;">装备</div>
+      <div class="ak-colhead">
+        <span class="ak-c-player">玩家</span>
+        ${hasAugs ? '<span class="ak-c-augs">强化</span>' : ''}
+        <span class="ak-c-mid">技能 / 装备</span>
+        <span class="ak-c-bars">伤害 / 承伤 / 治疗</span>
+        <span class="ak-c-stats">视野 / 补刀 / 经济</span>
+        <span class="ak-c-runes">符文</span>
       </div>
-      ${list.map(p => playerRow(p, tid)).join('')}
+      ${list.map(p => playerRow(p, tid, norm.participants.indexOf(p))).join('')}
     </div>`;
   };
 
@@ -1488,6 +1504,20 @@ function renderOpggGameDetail(norm, container, options) {
         mode: norm.mode
       });
     });
+  }
+  // 1.6.91: 强化元数据异步补渲染 —— 首屏不阻塞 CDN, 拉到后只替换强化列 (不重绘整个详情)。
+  if (hasAugs && typeof loadHexAugments === 'function') {
+    const meta0 = (typeof hexAugMeta === 'object' && hexAugMeta) || {};
+    const unknown = norm.participants.some(p =>
+      (Array.isArray(p.augmentIds) ? p.augmentIds : []).some(id => Number(id) && !meta0[id]));
+    if (unknown) {
+      Promise.resolve(loadHexAugments(true)).then(() => {
+        for (const cell of container.querySelectorAll('[data-aug-cell]')) {
+          const p = norm.participants[Number(cell.dataset.augCell)];
+          if (p) cell.innerHTML = augInner(p);
+        }
+      }).catch(() => {});
+    }
   }
 }
 

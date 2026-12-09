@@ -40,28 +40,39 @@
     const u = (bc && typeof bc.srcOf === 'function') ? bc.srcOf(url) : url;
     return `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">`;
   }
-  function champIcon(id) {
-    const ver = (typeof version !== 'undefined' && version) || 'latest';
-    // 优先用应用内的全局 champImg() (已处理 key->图标), 没有则走 ddragon。
-    // 注意不能把本函数命名为 champImg —— 那样 typeof champImg 永远指向自身, 会无限递归。
+  // 数字 id -> 英雄 key。allChampions 按 key 索引, 直接 champImg(数字id) 恒为 undefined,
+  // 会退回拼 "103.png" 变成 404 —— 必须经 champNumMap 反查 (autobp.js 有同样的注释)。
+  function champKeyOf(id) {
+    const m = (typeof champNumMap === 'object' && champNumMap) || null;
+    if (!m) return '';
+    const hit = m[String(id)] || m[id];
+    return (hit && hit.id) || '';
+  }
+  function cdnBase() { return (typeof CDN !== 'undefined' && CDN) || 'https://ddragon.leagueoflegends.com/cdn'; }
+  function cdnVer() { return (typeof version !== 'undefined' && version) || ''; }
+  // 只算 URL, 预热与渲染共用同一份, 保证命中 IMG_CACHE (内联缓存按完整 URL 存)。
+  function champUrl(id) {
+    const key = champKeyOf(id);
+    if (!key) return '';                                   // 拿不到 key 宁可留空, 不猜错英雄
     if (typeof window !== 'undefined' && typeof window.champImg === 'function') {
-      try { const u = window.champImg(id); if (u) return img(u); } catch (e) {}
+      try { const u = window.champImg(key); if (u) return u; } catch (e) {}
     }
-    return img(`https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${id}.png`);
+    return `${cdnBase()}/${cdnVer()}/img/champion/${key}.png`;
   }
-  function itemImg(id) {
-    const ver = (typeof version !== 'undefined' && version) || 'latest';
-    return img(`https://ddragon.leagueoflegends.com/cdn/${ver}/img/item/${id}.png`);
-  }
-  function spellImg(id) {
-    const ver = (typeof version !== 'undefined' && version) || 'latest';
+  function itemUrl(id) { return `${cdnBase()}/${cdnVer()}/img/item/${id}.png`; }
+  function spellUrl(id) {
     const key = (typeof spellMap !== 'undefined' && spellMap[String(id)]) || id;
-    return img(`https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/${String(key).replace(/\.png$/, '')}.png`);
+    return `${cdnBase()}/${cdnVer()}/img/spell/${String(key).replace(/\.png$/, '')}.png`;
   }
-  function runeImg(id) {
+  function runeUrl(id) {
     if (typeof perkIconMap === 'undefined' || !perkIconMap[id]) return '';
-    return img(`https://ddragon.leagueoflegends.com/cdn/img/${perkIconMap[id]}`);
+    return `${cdnBase()}/img/${perkIconMap[id]}`;
   }
+  // 注意不能把本函数命名为 champImg —— 那样 typeof champImg 永远指向自身, 会无限递归。
+  function champIcon(id) { return img(champUrl(id)); }
+  function itemImg(id) { return img(itemUrl(id)); }
+  function spellImg(id) { return img(spellUrl(id)); }
+  function runeImg(id) { return img(runeUrl(id)); }
   function champName(id) {
     if (typeof champNameOf === 'function') { try { return champNameOf(id) || ('#' + id); } catch (e) {} }
     const c = (typeof champNumMap === 'object' && champNumMap) && (champNumMap[String(id)] || champNumMap[id]);
@@ -215,15 +226,14 @@
     try {
       if (bc && typeof bc.warmSrc === 'function') {
         const jobs = [];
-        const push = u => { if (u) jobs.push(bc.warmSrc(u)); };
+        // 按长图上的实际显示尺寸 2 倍重编码 (头像 44px / 装备技能 20px / 符文 22px / 强化 13px)
+        const push = (u, opt) => { if (u) jobs.push(bc.warmSrc(u, opt)); };
         for (const p of (norm.participants || [])) {
-          const ver = (typeof version !== 'undefined' && version) || 'latest';
-          if (typeof window !== 'undefined' && typeof window.champImg === 'function') { try { push(window.champImg(p.championId)); } catch (e) {} }
-          else push(`https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${p.championId}.png`);
-          for (const id of (p.items || [])) push(`https://ddragon.leagueoflegends.com/cdn/${ver}/img/item/${id}.png`);
-          for (const id of (p.spells || [])) { const k = (typeof spellMap !== 'undefined' && spellMap[String(id)]) || id; push(`https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/${String(k).replace(/\.png$/, '')}.png`); }
-          for (const id of (Array.isArray(p.perkIds) ? p.perkIds : [])) { if (typeof perkIconMap !== 'undefined' && perkIconMap[id]) push(`https://ddragon.leagueoflegends.com/cdn/img/${perkIconMap[id]}`); }
-          for (const id of (Array.isArray(p.augmentIds) ? p.augmentIds : [])) { const m = augMeta(id); if (m && m.icon) push(m.icon); }
+          push(champUrl(p.championId), { maxW: 88, mime: 'image/png' });
+          for (const id of (p.items || [])) push(itemUrl(id), { maxW: 44, mime: 'image/png' });
+          for (const id of (p.spells || [])) push(spellUrl(id), { maxW: 44, mime: 'image/png' });
+          for (const id of (Array.isArray(p.perkIds) ? p.perkIds : [])) push(runeUrl(id), { maxW: 48, mime: 'image/png' });
+          for (const id of (Array.isArray(p.augmentIds) ? p.augmentIds : [])) { const m = augMeta(id); if (m && m.icon) push(m.icon, { maxW: 32, mime: 'image/png' }); }
         }
         await Promise.all(jobs);
       }

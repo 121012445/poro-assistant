@@ -86,4 +86,24 @@ const hOne = M.build(Object.assign({}, norm, { participants: [player(1)] }), {})
 assert.ok(hOne.includes('蓝方'), '单队渲染');
 assert.ok(!hOne.includes('红方'), '无红队不渲染红区块');
 
+// --- 英雄图标必须用 key 而非数字 id (1.6.91 修的真实 bug) ---
+// allChampions 按 key 索引, 直接 champImg(103) 会退回拼 "103.png" -> 404 -> onerror 隐藏 -> 空白头像。
+{
+  const seen = [];
+  global.champNumMap = { '103': { id: 'Ahri', name: '阿狸' }, '2': { id: 'Olaf', name: '奥拉夫' } };
+  global.window = {
+    champImg: (k) => { seen.push(k); return `https://ddragon.leagueoflegends.com/cdn/16.17.1/img/champion/${k}.png`; }
+  };
+  const hIcon = M.build({ participants: [player(103), player(2)] }, {});
+  assert.deepStrictEqual(seen.slice().sort(), ['Ahri', 'Olaf'], '传给 champImg 的必须是英雄 key, 不是数字 id');
+  assert.ok(hIcon.includes('/champion/Ahri.png'), '头像 URL 用 key');
+  assert.ok(!hIcon.includes('/champion/103.png'), '不得出现数字 id 拼出来的 404 地址');
+  // 拿不到 key 时宁可留空, 不猜错英雄
+  global.champNumMap = {};
+  const hNoKey = M.build({ participants: [player(999)] }, {});
+  assert.ok(!hNoKey.includes('/champion/999.png'), '无 key 时不拼数字 id');
+  delete global.champNumMap;
+  delete global.window;
+}
+
 console.log('战绩长图单测通过');
