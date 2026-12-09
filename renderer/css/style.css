@@ -17,6 +17,8 @@
   --shadow: 0 12px 34px rgba(39, 77, 105, 0.09);
   --shadow-soft: 0 5px 18px rgba(39, 77, 105, 0.07);
   --radius: 14px;
+  /* 2026-12-09: 与 premium.css 对齐的极小圆角档 (进度条/圆点等高度 <=8px 元素) */
+  --radius-2xs: 3px;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
@@ -677,14 +679,14 @@ body {
    10 列数字被挤在右边一小条里。改成 fixed 布局: 指标列定宽, 玩家列均分剩余宽度。 */
 .ogd-matrix { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .ogd-matrix th, .ogd-matrix td { padding: 4px 6px; text-align: center; white-space: nowrap; }
-.ogd-matrix thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-card); border-bottom: 1px solid var(--border); }
+.ogd-matrix thead th { position: sticky; top: 0; z-index: var(--z-base); background: var(--bg-card); border-bottom: 1px solid var(--border); }
 .ogd-matrix tbody tr:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 /* 指标列: 定宽 + 横向滚时钉在左边, 不然滑到后面就不知道在看哪一行 */
 .ogd-mx-label {
   text-align: left !important; color: var(--text-muted); font-weight: 500;
-  width: 104px; position: sticky; left: 0; z-index: 2; background: var(--bg-card);
+  width: 104px; position: sticky; left: 0; z-index: var(--z-badge); background: var(--bg-card);
 }
-.ogd-matrix thead th.ogd-mx-label { z-index: 3; }
+.ogd-matrix thead th.ogd-mx-label { z-index: var(--z-sticky); }
 .ogd-matrix tbody tr:hover td.ogd-mx-label { background: color-mix(in srgb, var(--accent) 7%, var(--bg-card)); }
 /* 玩家列: 不再定宽, 由 fixed 布局均分 (11 列里减去指标列后的余量) */
 .ogd-mx-col { width: auto; }
@@ -731,7 +733,7 @@ body {
 .ogd-mx-cell.is-top {
   font-weight: 800;
   background: color-mix(in srgb, currentColor 13%, transparent);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .ogd-mx-group td { text-align: left; padding: 3px 6px; font-size: var(--fs-2xs); letter-spacing: .04em; color: var(--text-muted); background: color-mix(in srgb, var(--bg-card) 82%, var(--accent) 10%); }
 /* 符文页: 10 人完整符文卡 */
@@ -802,7 +804,7 @@ body {
    (参照 LeagueAkari 的符文页排版)。定位由 runeHoverBind 在 mouseenter 时算, 用 fixed
    以免被详情弹窗的 overflow 裁掉。 */
 .ak-rune-hoverable { cursor: help; }
-.rune-pop { display: none; position: fixed; left: 0; top: 0; z-index: 9999; width: 272px; padding: var(--s4) var(--s5); box-sizing: border-box; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-md, 10px); box-shadow: var(--e3); pointer-events: none; }
+.rune-pop { display: none; position: fixed; left: 0; top: 0; z-index: var(--z-tooltip); width: 272px; padding: var(--s4) var(--s5); box-sizing: border-box; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-md, 10px); box-shadow: var(--e3); pointer-events: none; }
 .rune-pop.is-open { display: block; }
 .rune-pop-card { display: flex; flex-direction: column; gap: var(--s3); }
 .rune-pop-head { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-xs); color: var(--ink-1); }
@@ -843,7 +845,7 @@ body {
 .ak-kda em { display: block; font-style: normal; font-size: var(--fs-xs); color: var(--text-muted); }
 .ak-damage { display: flex; gap: 8px; min-width: 140px; justify-content: center; flex-shrink: 0; }
 .ak-db { display: flex; flex-direction: column; align-items: center; font-size: var(--fs-xs); color: var(--text-secondary); }
-.ak-dbar { position: relative; width: 52px; height: 6px; border-radius: var(--radius-xs); overflow: hidden; margin-top: 2px; background: #e5e5e5; }
+.ak-dbar { position: relative; width: 52px; height: 6px; border-radius: var(--radius-2xs); overflow: hidden; margin-top: 2px; background: #e5e5e5; }
 .ak-dbar i { position: absolute; top: 0; height: 100%; }
 .ak-dbar .ak-dbar-bg { left: 0; width: 100%; background: #e5e5e5; }
 .ak-cs, .ak-gold { min-width: 80px; text-align: center; flex-shrink: 0; }

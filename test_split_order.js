@@ -304,6 +304,71 @@ function loadTimeCode(blankedStmt) {
   return stripFunctionBodies(blankedStmt);
 }
 
+// ---------- 6.5 语句内部遮蔽的名字 (形参 / 局部声明) ----------
+// 为什么需要: stripFunctionBodies 只清函数体, 保留参数列表。于是
+//     function save(payload, storeSet) { ... }
+// 里的形参 storeSet 会被 identifiers() 当成"引用了全局 storeSet",
+// 而它其实遮蔽了全局, 加载期根本不碰全局 —— 纯误报。
+// 同理 IIFE 体内的 let/const/var/function/class 声明也是局部绑定。
+// 这里按"宁可多认遮蔽"收集, 代价是可能漏报极少数"局部遮蔽 + 真引用全局"的写法,
+// 但那类写法本身极罕见, 而误报会让这个测试失去信号价值。
+function localBindings(code) {
+  const out = new Set();
+  const add = n => { if (n && !KEYWORDS.has(n)) out.add(n); };
+
+  // 1) function / 方法 / 箭头函数的参数列表
+  //    覆盖: function f(a, b)  |  (a, b) =>  |  a =>  |  catch (e)
+  const headRe = /\bfunction\b\s*\*?\s*(?:[A-Za-z_$][A-Za-z0-9_$]*)?\s*\(/g;
+  let m;
+  while ((m = headRe.exec(code))) {
+    let i = m.index + m[0].length - 1;
+    let d = 0, start = i;
+    for (; i < code.length; i++) {
+      if (code[i] === '(') d++;
+      else if (code[i] === ')') { d--; if (d === 0) break; }
+    }
+    for (const nm of identifiers(code.slice(start + 1, i))) add(nm);
+  }
+  // 箭头函数: (a, b) =>  与  a =>
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] !== '=' || code[i + 1] !== '>') continue;
+    let j = i - 1;
+    while (j >= 0 && /\s/.test(code[j])) j--;
+    if (code[j] === ')') {
+      let d = 0, k = j;
+      for (; k >= 0; k--) {
+        if (code[k] === ')') d++;
+        else if (code[k] === '(') { d--; if (d === 0) break; }
+      }
+      for (const nm of identifiers(code.slice(k + 1, j))) add(nm);
+    } else {
+      let k = j;
+      while (k >= 0 && /[A-Za-z0-9_$]/.test(code[k])) k--;
+      add(code.slice(k + 1, j + 1));
+    }
+  }
+  // catch (e)
+  const catchRe = /\bcatch\s*\(/g;
+  while ((m = catchRe.exec(code))) {
+    let i = m.index + m[0].length - 1, d = 0, start = i;
+    for (; i < code.length; i++) {
+      if (code[i] === '(') d++;
+      else if (code[i] === ')') { d--; if (d === 0) break; }
+    }
+    for (const nm of identifiers(code.slice(start + 1, i))) add(nm);
+  }
+
+  // 2) 语句内部的局部声明 (IIFE 体内的 let/const/var/function/class)
+  const declRe = /\b(?:let|const|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)/g;
+  while ((m = declRe.exec(code))) add(m[1]);
+  const fnDeclRe = /\bfunction\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g;
+  while ((m = fnDeclRe.exec(code))) add(m[1]);
+  const clsRe = /\bclass\s+([A-Za-z_$][A-Za-z0-9_$]*)/g;
+  while ((m = clsRe.exec(code))) add(m[1]);
+
+  return out;
+}
+
 function identifiers(code) {
   const names = new Set();
   const re = /[A-Za-z_$][A-Za-z0-9_$]*/g;
@@ -371,7 +436,12 @@ const modules = order.map(src => {
     }
     const code = loadTimeCode(s.code);
     if (!code.trim()) continue;
-    for (const nm of identifiers(code)) refs.push({ name: nm, offset: s.offset });
+    // 语句内部自己绑定的名字 (形参 / 局部声明) 不算对外部的引用
+    const local = localBindings(s.code);
+    for (const nm of identifiers(code)) {
+      if (local.has(nm)) continue;
+      refs.push({ name: nm, offset: s.offset });
+    }
   }
   return { src, stmts, decls, refs };
 });

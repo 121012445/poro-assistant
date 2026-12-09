@@ -87,9 +87,11 @@ const sample = {
   const live = read('renderer/js/live.js');
   assert.ok(/liveBalanceMode = isBalanceMode\(session\?\.gameData\?\.queue\?\.id/.test(live), '实时页应按队列判断是否显示');
   assert.ok(/const balanceHtml = \(liveBalanceMode \? balanceBadgeHtml\(p\.championId\) : ''\)/.test(live), '平衡徽标只在大乱斗类模式生成 (排位不显示)');
-  assert.ok(live.includes('${tag}${balanceHtml}${marksHtml}'), '徽标应渲染在玩家名字行');
+  // 1.6.x 起名字行尾部多了 challengeHtml (挑战徽章), balanceHtml 仍在其中
+  assert.ok(live.includes('${tag}${challengeHtml}${balanceHtml}${marksHtml}'), '徽标应渲染在玩家名字行');
   const bench = read('renderer/js/bench.js');
-  assert.ok(/'<\/span>' \+ balanceBadgeHtml\(it\.id\)/.test(bench), '备战区换英雄按钮上应显示平衡徽标');
+  // 1.6.2 起工具箱不再渲染换英雄按钮, 平衡徽标随之从 bench.js 移除 (浮窗条目不带徽章)
+  assert.ok(!/balanceBadgeHtml\(it\.id\)/.test(bench), 'bench.js 不应再渲染平衡徽标 (按钮已移除)');
   assert.ok(/const key = [^\n]*aramBalance\.loadedAt/.test(bench), '平衡数据加载完成后备战区按钮要能重绘 (加载时间在重绘键里)');
   const css = read('renderer/css/premium.css');
   for (const cls of ['.lp-balance-buff', '.lp-balance-nerf', '.lp-balance-mixed']) assert.ok(css.includes(cls), '缺少样式 ' + cls);

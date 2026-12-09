@@ -63,6 +63,9 @@
   --radius: 12px;      /* 卡片、面板 */
   --radius-sm: 8px;    /* 按钮、输入框 */
   --radius-xs: 6px;    /* 徽章、标签 */
+  /* 2026-12-09: 补一档极小圆角。进度条/圆点/分割线等高度 <=8px 的元素用 6px 会变胶囊形,
+     原本是 2~3px。单独给一档, 保住视觉又不违反"圆角只走 token"。 */
+  --radius-2xs: 3px;  /* 进度条、圆点、细分割线 (高度 <=8px) */
 
   /* ---- 阴影：极轻。只在浮起元素上有存在感 ---- */
   --shadow: 0 1px 2px rgba(24, 24, 27, .06), 0 4px 14px rgba(24, 24, 27, .08);
@@ -75,6 +78,9 @@
      笔记本 / 外接屏普遍跑 100%，10~11px 汉字在那种屏上就是一团灰。三档最小
      字号各 +1px（正文基准 14px 不动，避免整站布局跟着涨）。 */
   --fs-2xs: 11px;   /* 极密集数字：KDA / 时间戳 / 表格微指标 */
+  /* 2026-12-09: 补一档 10px。海报里的 UUID / 符文名 / 装备名原先写死 9.5px,
+     低于 Windows 150% 缩放的可读下限会发虚。10px 是下限本身, 不再往下降。 */
+  --fs-3xs: 10px;   /* 海报内极小标注（UUID、符文名、装备名）—— 可读下限 */
   --fs-xs: 12px;    /* 角标 / 极次要信息 */
   --fs-sm: 13px;    /* 卡片标签、列表副文本 */
   --fs-md: 13px;    /* 次要正文、按钮 */
@@ -855,7 +861,7 @@ body.dark .lp-metric-lossstreak { color: #ffe0dc; background: rgba(184, 69, 58, 
 .update-body { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .update-line span { color: var(--text-muted); font-size: var(--fs-sm); }
 .update-notes { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: var(--fs-sm); max-height: 120px; overflow: auto; }
-.update-progress { width: 100%; max-width: 360px; height: 6px; border-radius: var(--radius-xs); background: var(--bg-secondary); overflow: hidden; }
+.update-progress { width: 100%; max-width: 360px; height: 6px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
 .update-progress > div { height: 100%; background: var(--accent); transition: width .2s; }
 
 /* 玩家行为标签 (behavior-tags.js): 只作提示, 颜色走主题变量 */
@@ -1731,12 +1737,12 @@ body.dark .gw-plan-warn { color: #f0c674; background: rgba(240, 198, 116, .10); 
 .bc-augs-label { flex:0 0 auto; font-size:var(--fs-xs); color:var(--text-muted); }
 .bc-aug-list { display:flex; flex-wrap:wrap; gap:5px; flex:1 1 auto; min-width:0; }
 .bc-aug { display:inline-flex; align-items:center; gap:4px; padding:2px 6px 2px 2px; border-radius:var(--radius-xs); background:var(--bg-card); border:1px solid var(--border); }
-.bc-aug-icon { width:18px; height:18px; display:block; border-radius:3px; box-sizing:border-box; padding:2px; }
+.bc-aug-icon { width:18px; height:18px; display:block; border-radius:var(--radius-xs); box-sizing:border-box; padding:2px; }
 .bc-aug b { font-size:var(--fs-xs); font-weight:600; color:var(--text-secondary); white-space:nowrap; }
 
 /* ---- 首页战绩卡片的强化图标 ---- */
 .ako-augs { display:inline-flex; align-items:center; gap:2px; flex:0 0 auto; }
-.ako-aug { width:18px; height:18px; display:block; border-radius:3px; border:1px solid var(--border); box-sizing:border-box; padding:2px; }
+.ako-aug { width:18px; height:18px; display:block; border-radius:var(--radius-xs); border:1px solid var(--border); box-sizing:border-box; padding:2px; }
 .bc-aug.is-text { padding-left:6px; }
 
 /* ============================================================
@@ -1759,7 +1765,7 @@ body.dark .gw-plan-warn { color: #f0c674; background: rgba(240, 198, 116, .10); 
   --pp-fill: rgba(255, 255, 255, .045);
   --pp-line: rgba(176, 196, 255, .13);
   --pp-ink: #f4f6fb; --pp-ink-2: #c3cee4; --pp-ink-3: #8b99bb;
-  position: relative; padding: 22px 22px 16px; border-radius: 18px;
+  position: relative; padding: 22px 22px 16px; border-radius: var(--radius);
   background: linear-gradient(170deg, rgba(38, 48, 82, .92), rgba(24, 31, 56, .96));
   border: 1px solid rgba(176, 196, 255, .2);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
@@ -1775,8 +1781,8 @@ body.dark .pp-wrap { background: radial-gradient(120% 60% at 50% 0%, #20294a 0%,
 /* ---- 头部 ---- */
 .pp-head { display: flex; align-items: center; gap: 14px; }
 .pp-ava-wrap { position: relative; width: 60px; height: 60px; flex: none; }
-.pp-ava { display: block; width: 60px; height: 60px; border-radius: 17px; object-fit: cover; background: var(--pp-line); }
-.pp-ava-ring { position: absolute; inset: 0; border-radius: 17px; pointer-events: none;
+.pp-ava { display: block; width: 60px; height: 60px; border-radius: var(--radius); object-fit: cover; background: var(--pp-line); }
+.pp-ava-ring { position: absolute; inset: 0; border-radius: var(--radius); pointer-events: none;
   border: 1px solid color-mix(in srgb, var(--pp-gold) 62%, transparent);
   box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--pp-gold) 12%, transparent); }
 .pp-id { min-width: 0; }
@@ -1792,20 +1798,20 @@ body.dark .pp-wrap { background: radial-gradient(120% 60% at 50% 0%, #20294a 0%,
 
 /* ---- 主指标 ---- */
 .pp-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 16px;
-  padding: 12px 6px; border-radius: 14px; background: var(--pp-fill); }
+  padding: 12px 6px; border-radius: var(--radius); background: var(--pp-fill); }
 .pp-kpi { text-align: center; }
 .pp-kpi b { display: block; font-size: 24px; font-weight: 800; letter-spacing: -.025em;
   font-variant-numeric: tabular-nums; color: var(--pp-ink); line-height: 1.2; }
 .pp-kpi span { font-size: 11.5px; color: var(--pp-ink-3); }
-.pp-kpi:nth-child(1) b { color: var(--pp-ink); }
-.pp-kpi:nth-child(2) b { color: var(--pp-win); }
-.pp-kpi:nth-child(3) b { color: var(--pp-blue); }
-.pp-kpi:nth-child(4) b { color: var(--pp-gold); }
+/* 2026-12-09: 移除按位置轮换的 4 色 (总场次/胜率/KDA/场均时长)。
+   位置不表达语义 —— 相邻同族卡片四色并排只是视觉噪音。
+   统一用 --pp-ink; 只有胜率带语义色, 由 .pp-wr 显式承担。 */
+.pp-kpi b { color: var(--pp-ink); }
 .pp-kpi b.pp-wr { color: var(--pp-win); }
 
 .pp-recent { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 11px; }
 .pp-recent .pp-dim { margin-right: 4px; }
-.pp-dot { display: inline-block; width: 13px; height: 6px; border-radius: 3px; background: var(--pp-line); }
+.pp-dot { display: inline-block; width: 13px; height: 6px; border-radius: var(--radius-2xs); background: var(--pp-line); }
 .pp-dot.w { background: var(--pp-win); }
 .pp-dot.l { background: var(--pp-lose); opacity: .82; }
 
@@ -1813,13 +1819,13 @@ body.dark .pp-wrap { background: radial-gradient(120% 60% at 50% 0%, #20294a 0%,
 .pp-sec { margin-top: 15px; }
 .pp-sec > h4 { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700;
   letter-spacing: .03em; color: var(--pp-ink-2); margin-bottom: 9px; }
-.pp-sec > h4::before { content: ''; width: 3px; height: 12px; border-radius: 2px;
+.pp-sec > h4::before { content: ''; width: 3px; height: 12px; border-radius: var(--radius-2xs);
   background: linear-gradient(180deg, var(--pp-gold), color-mix(in srgb, var(--pp-gold) 45%, transparent)); }
 .pp-empty { padding: 14px 0; text-align: center; font-size: 11.5px; color: var(--pp-ink-3); }
 
 /* ---- 高光时刻 ---- */
 .pp-highs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.pp-high { padding: 10px 4px; border-radius: 12px; text-align: center;
+.pp-high { padding: 10px 4px; border-radius: var(--radius); text-align: center;
   background: var(--pp-fill); border: 1px solid var(--pp-line); }
 .pp-high b { display: block; font-size: 21px; font-weight: 800; letter-spacing: -.02em;
   font-variant-numeric: tabular-nums; color: var(--pp-gold); line-height: 1.25; }
@@ -1833,7 +1839,7 @@ body.dark .pp-wrap { background: radial-gradient(120% 60% at 50% 0%, #20294a 0%,
 
 /* ---- 战绩总览 ---- */
 .pp-ov { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.pp-ovc { display: flex; flex-direction: column; padding: 13px 13px 11px; border-radius: 14px;
+.pp-ovc { display: flex; flex-direction: column; padding: 13px 13px 11px; border-radius: var(--radius);
   background: var(--pp-fill); border: 1px solid var(--pp-line); }
 .pp-ovt { font-size: 11.5px; color: var(--pp-ink-3); }
 .pp-ovn { font-size: 21px; font-weight: 800; letter-spacing: -.025em; margin: 3px 0 7px;
@@ -1855,7 +1861,7 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
 /* ---- 两栏 ---- */
 .pp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
 .pp-cols > .pp-sec { display: flex; flex-direction: column; }
-.pp-panel { flex: 1; padding: 12px 13px; border-radius: 14px;
+.pp-panel { flex: 1; padding: 12px 13px; border-radius: var(--radius);
   background: var(--pp-fill); border: 1px solid var(--pp-line); }
 .pp-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; }
 .pp-trio b { display: block; font-size: 15px; font-weight: 800; letter-spacing: -.02em;
@@ -1871,9 +1877,9 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
 .pp-bars { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 6px; }
 .pp-bar { display: grid; grid-template-columns: 26px 1fr 40px; align-items: center; gap: 7px;
   font-size: 10.5px; color: var(--pp-ink-3); }
-.pp-bar i { display: block; height: 5px; border-radius: 3px; overflow: hidden;
+.pp-bar i { display: block; height: 5px; border-radius: var(--radius-2xs); overflow: hidden;
   background: color-mix(in srgb, var(--pp-ink) 10%, transparent); }
-.pp-bar em { display: block; height: 100%; border-radius: 3px; }
+.pp-bar em { display: block; height: 100%; border-radius: var(--radius-xs); }
 .pp-bar b { text-align: right; color: var(--pp-ink-2); font-variant-numeric: tabular-nums; }
 
 /* ---- 英雄 ---- */
@@ -1884,8 +1890,8 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
 /* ---- 装备 ---- */
 .pp-items { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .pp-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px;
-  border-radius: 12px; background: var(--pp-fill); border: 1px solid var(--pp-line); }
-.pp-item img { width: 38px; height: 38px; border-radius: 9px; object-fit: cover; background: var(--pp-line); }
+  border-radius: var(--radius); background: var(--pp-fill); border: 1px solid var(--pp-line); }
+.pp-item img { width: 38px; height: 38px; border-radius: var(--radius-sm); object-fit: cover; background: var(--pp-line); }
 .pp-item b { font-size: 10.5px; font-weight: 600; color: var(--pp-ink-3); }
 
 /* ---- 同队 / 对手 ---- */
@@ -1900,8 +1906,8 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
 /* ---- 强化 ---- */
 .pp-augs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .pp-aug { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px;
-  border-radius: 12px; background: var(--pp-fill); border: 1px solid var(--pp-line); }
-.pp-aug-i { flex: none; display: block; width: 26px; height: 26px; border-radius: 8px; object-fit: cover;
+  border-radius: var(--radius); background: var(--pp-fill); border: 1px solid var(--pp-line); }
+.pp-aug-i { flex: none; display: block; width: 26px; height: 26px; border-radius: var(--radius-sm); object-fit: cover;
   background: var(--pp-line); }
 .pp-aug-t { min-width: 0; }
 .pp-aug-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -1913,12 +1919,12 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
   border-top: 1px solid var(--pp-line); font-size: 10.5px; color: var(--pp-ink-3); }
 
 /* ---- 弹窗 ---- */
-.pp-modal { position: fixed; inset: 0; z-index: 2400; display: flex; align-items: center; justify-content: center;
+.pp-modal { position: fixed; inset: 0; z-index: var(--z-dialog-max); display: flex; align-items: center; justify-content: center;
   background: rgba(10, 12, 16, .62); opacity: 0; transition: opacity .18s ease; }
 .pp-modal[hidden] { display: none; }
 .pp-modal.show { opacity: 1; }
 .pp-dialog { display: flex; flex-direction: column; width: min(760px, 95vw); max-height: 92vh;
-  border-radius: 18px; overflow: hidden; background: var(--bg-secondary, var(--bg-card));
+  border-radius: var(--radius); overflow: hidden; background: var(--bg-secondary, var(--bg-card));
   border: 1px solid var(--border); box-shadow: 0 28px 90px rgba(0, 0, 0, .5); }
 .pp-dhead { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px;
   border-bottom: 1px solid var(--border); }
@@ -1930,7 +1936,7 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
 .pp-tab.on { color: #141416; font-weight: 700; border-color: transparent;
   background: linear-gradient(135deg, #eccf92, #d9a441); }
 .pp-tab.on i { opacity: .78; }
-.pp-close { flex: none; width: 28px; height: 28px; border-radius: 9px; cursor: pointer;
+.pp-close { flex: none; width: 28px; height: 28px; border-radius: var(--radius-sm); cursor: pointer;
   font-size: 18px; line-height: 1; color: var(--text-muted); background: transparent; border: 1px solid var(--border); }
 .pp-close:hover { color: var(--text-primary); background: var(--bg-hover); }
 .pp-scroll { overflow: auto; padding: 16px; display: flex; justify-content: center;
@@ -1945,7 +1951,7 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
    英雄胜率条 / 相遇胜率 / 强化描述」。颜色仍只用 pp-card 那几个自定义属性，
    离屏导出窗口没有 v4.css 的主题变量，别在这里引 --pos/--neg/--tier-*。
    ============================================================ */
-.pp-uuid { margin-top: 3px; font-size: 9.5px; letter-spacing: -.01em; color: var(--pp-ink-3);
+.pp-uuid { margin-top: 3px; font-size: var(--fs-3xs); letter-spacing: -.01em; color: var(--pp-ink-3);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .pp-recent-r { margin-left: auto; color: var(--pp-ink-3); font-variant-numeric: tabular-nums; }
 .pp-h4r { margin-left: auto; font-style: normal; font-weight: 500; font-size: 10.5px; letter-spacing: 0;
@@ -1966,55 +1972,55 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
 /* 单局之最：每个数字都带英雄/那局 KDA/胜负 */
 .pp-bests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .pp-brow { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 20px; align-items: center;
-  gap: 6px; min-width: 0; padding: 6px 8px; border-radius: 10px;
+  gap: 6px; min-width: 0; padding: 6px 8px; border-radius: var(--radius-sm);
   background: var(--pp-fill); border: 1px solid var(--pp-line); }
-.pp-bra { width: 22px; height: 22px; border-radius: 7px; object-fit: cover; background: var(--pp-line); }
+.pp-bra { width: 22px; height: 22px; border-radius: var(--radius-xs); object-fit: cover; background: var(--pp-line); }
 .pp-brt { min-width: 0; }
 .pp-brt span { display: block; font-size: 10px; color: var(--pp-ink-3); white-space: nowrap; }
-.pp-brt i { display: block; font-size: 9.5px; font-style: normal; color: var(--pp-ink-2);
+.pp-brt i { display: block; font-size: var(--fs-3xs); font-style: normal; color: var(--pp-ink-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pp-brv { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--pp-ink); }
-.pp-brw { font-size: 9.5px; font-style: normal; font-weight: 700; text-align: center; }
+.pp-brw { font-size: var(--fs-3xs); font-style: normal; font-weight: 700; text-align: center; }
 .pp-brw.w { color: var(--pp-win); }
 .pp-brw.l { color: var(--pp-lose); }
 
 /* 召唤师技能：数的是带了几场，不是按了几次 */
 .pp-spells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pp-spell { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px;
-  border-radius: 10px; background: var(--pp-fill); border: 1px solid var(--pp-line); }
-.pp-spell img, .pp-spell-ph { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--pp-line); }
+  border-radius: var(--radius-sm); background: var(--pp-fill); border: 1px solid var(--pp-line); }
+.pp-spell img, .pp-spell-ph { flex: none; width: 26px; height: 26px; border-radius: var(--radius-sm); background: var(--pp-line); }
 .pp-spell-t { min-width: 0; }
 .pp-spell-t b { display: block; font-size: 11px; color: var(--pp-ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pp-spell-t span { display: block; font-size: 9.5px; color: var(--pp-ink-3); white-space: nowrap; }
+.pp-spell-t span { display: block; font-size: var(--fs-3xs); color: var(--pp-ink-3); white-space: nowrap; }
 
 /* 装备：前 10 件，按次数优先、胜率次优先排序 */
 .pp-items { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pp-item { gap: 3px; padding: 9px 4px; }
-.pp-item img { width: 40px; height: 40px; border-radius: 9px; }
-.pp-item b { display: block; max-width: 100%; font-size: 9.5px; font-weight: 600; color: var(--pp-ink-2);
+.pp-item img { width: 40px; height: 40px; border-radius: var(--radius-sm); }
+.pp-item b { display: block; max-width: 100%; font-size: var(--fs-3xs); font-weight: 600; color: var(--pp-ink-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pp-item span { font-size: 9.5px; color: var(--pp-ink-3); white-space: nowrap; }
+.pp-item span { font-size: var(--fs-3xs); color: var(--pp-ink-3); white-space: nowrap; }
 .pp-item i { font-style: normal; }
 
 /* 英雄榜：头像 + 名字 + 场次条 + 场次 + 胜率 */
 .pp-crows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px;
-  padding: 5px 11px; border-radius: 12px; background: var(--pp-fill); border: 1px solid var(--pp-line); }
+  padding: 5px 11px; border-radius: var(--radius); background: var(--pp-fill); border: 1px solid var(--pp-line); }
 .pp-crow { display: grid; grid-template-columns: 22px minmax(0, 1fr) 44px 30px 34px; align-items: center;
   gap: 5px; padding: 4px 0; border-top: 1px dashed var(--pp-line); }
 .pp-crow:nth-child(-n+2) { border-top: 0; }
-.pp-cra { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; background: var(--pp-line); }
+.pp-cra { width: 22px; height: 22px; border-radius: var(--radius-xs); object-fit: cover; background: var(--pp-line); }
 .pp-crn { font-size: 10.5px; color: var(--pp-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pp-crb { display: block; height: 4px; border-radius: 2px; overflow: hidden; background: var(--pp-line); }
-.pp-crb em { display: block; height: 100%; border-radius: 2px; background: #8895a5; }
+.pp-crb { display: block; height: 4px; border-radius: var(--radius-2xs); overflow: hidden; background: var(--pp-line); }
+.pp-crb em { display: block; height: 100%; border-radius: var(--radius-xs); background: #8895a5; }
 .pp-crb em.good { background: var(--pp-win); }
 .pp-crb em.bad { background: var(--pp-lose); }
-.pp-crc { font-size: 9.5px; color: var(--pp-ink-3); text-align: right; white-space: nowrap; }
+.pp-crc { font-size: var(--fs-3xs); color: var(--pp-ink-3); text-align: right; white-space: nowrap; }
 .pp-crw { font-size: 10.5px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* 相遇榜：加一列同队/相遇时的胜率 */
 .pp-plist .pp-prow { grid-template-columns: 16px minmax(0, 1fr) 30px 34px 36px; gap: 6px; }
-.pp-prb { display: block; height: 4px; border-radius: 2px; overflow: hidden; background: var(--pp-line); }
+.pp-prb { display: block; height: 4px; border-radius: var(--radius-2xs); overflow: hidden; background: var(--pp-line); }
 .pp-prb em { display: block; height: 100%; background: #8895a5; }
 .pp-prw { text-align: right; }
 
@@ -2027,10 +2033,10 @@ body.dark .pp-wbar i { background: linear-gradient(90deg, #1F8F5F, #26C281); }
 .pp-aug-d { margin: 0; font-size: 10px; line-height: 1.45; color: var(--pp-ink-3);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .pp-aug-m { display: flex; align-items: center; gap: 7px; margin: 3px 0 1px; }
-.pp-aug-m > span { flex: none; font-size: 9.5px; color: var(--pp-ink-3); white-space: nowrap; }
-.pp-aug-share { display: block; flex: 1; min-width: 0; height: 5px; border-radius: 3px; overflow: hidden;
+.pp-aug-m > span { flex: none; font-size: var(--fs-3xs); color: var(--pp-ink-3); white-space: nowrap; }
+.pp-aug-share { display: block; flex: 1; min-width: 0; height: 5px; border-radius: var(--radius-2xs); overflow: hidden;
   background: var(--pp-line); }
-.pp-aug-share em { display: block; height: 100%; border-radius: 3px;
+.pp-aug-share em { display: block; height: 100%; border-radius: var(--radius-xs);
   background: linear-gradient(90deg, #a97a1f, #e0b76a); }
 body.dark .pp-aug-share em { background: linear-gradient(90deg, #8a6420, #e0b76a); }
 .pp-aug-f { display: flex; justify-content: space-between; align-items: center; font-size: 10px; }

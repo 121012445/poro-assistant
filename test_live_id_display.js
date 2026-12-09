@@ -8,28 +8,35 @@ const ROOT = path.join(__dirname, 'renderer');
 const live = fs.readFileSync(path.join(ROOT, 'js', 'live.js'), 'utf8');
 const v4 = fs.readFileSync(path.join(ROOT, 'css', 'v4.css'), 'utf8');
 
-// ---- live.js: 每页 6 场 ----
-assert.ok(live.includes('const LIVE_RECENT_PAGE = 6'), '应定义折叠态每页 6 场常量');
-assert.ok(live.includes('cards.forEach((el, i) => { if (i >= visible) el.hidden = true; })'), '超出页容量的场次应隐藏');
-assert.ok(live.includes('const visible = Math.min(LIVE_RECENT_PAGE, fitRows, cards.length)'), '可见场次 = min(每页6, 容量, 数据)');
-assert.ok(live.includes("cards.forEach(el => { el.hidden = false; })"), '每次重算先复位隐藏 (展开态/窗口变化)');
+// ---- live.js: 1.5.160 起改为「卡内滚动」, 不再按容量隐藏场次 ----
+// 旧逻辑按容量隐藏多余行 + 把剩余高度摊进 gap, 结果每张卡只看得到 5~6 场,
+// 想看更多只能点「展开全部战绩」(整页变高)。现在行不隐藏、间距固定, 溢出交给 CSS 滚动。
+assert.ok(live.includes('const LIVE_RECENT_PAGE = 6'), '常量保留 (展开档位仍以 6 场为基准)');
+assert.ok(live.includes("list.querySelectorAll('.ri-card').forEach(el => { el.hidden = false; })"),
+  '卡内滚动模式下不得再隐藏战绩行');
+assert.ok(!live.includes('if (i >= visible) el.hidden = true'), '不得恢复"按容量隐藏"旧逻辑');
 
-// ---- live.js: 提示行可点展开, 文案随展开态切换 ----
-assert.ok(live.includes('lp-recent-hint is-more'), '折叠态提示行应带 is-more 可点类');
-assert.ok(live.includes("onclick=\"event.stopPropagation();toggleLiveRecentExpanded(true)\""), '提示行点击应展开全部战绩且不冒泡到抽屉');
-assert.ok(live.includes("if (expanded) return `<div class=\"lp-recent-hint\">共 ${total} 场</div>`;"), '展开态提示行只交代总量');
+// ---- live.js: 提示行已退役 (恒返回空), 展开改由按钮承担 ----
+assert.ok(/function liveRecentHint\(\)\s*\{\s*return '';\s*\}/.test(live),
+  'liveRecentHint 应恒返回空 (1.5.160 卡内滚动后提示行不再需要)');
+assert.ok(!live.includes('lp-recent-hint is-more'), '提示行可点类不应再出现在 live.js');
+assert.ok(live.includes('function toggleLiveRecentExpanded('), '展开/收起入口仍在 (按钮承担)');
+assert.ok(live.includes("storeSet('liveRecentExpanded'"), '展开档位应记住 (一局内翻几次、下局保持)');
 
 // ---- live.js: 头部重排 ----
 const head = live.slice(live.indexOf('1.5.150: 头部重排'), live.indexOf('lp-profile-line">${pills}'));
 assert.ok(head.includes('<div class="lp-name-line"><span class="lp-name lp-name-link"'), '名字应独占 name-line (不与徽章同排)');
-assert.ok(!head.includes('</span>${tag}${balanceHtml}${marksHtml}</div>\n            <div class="lp-rank">'), '名字行不应再携带徽章 (旧排版)');
-// 1.5.159 起段位文本包了一层 span.lp-tier (带 data-tier 上段位色), 断言随之放宽
-assert.ok(head.includes('<div class="lp-rank">${inlineStats}${p.rank ?'), '胜率/KDA 应下沉到段位行');
+// 名字行尾部带徽章 (自己/挑战/平衡性/标记), 段位行只放段位与闪现偏好
+assert.ok(head.includes('${tag}${challengeHtml}${balanceHtml}${marksHtml}</div>'), '徽章应跟在名字行尾部');
+assert.ok(head.includes('<div class="lp-rank">${p.rank ?'), '段位行独立成行');
 assert.ok(head.includes('class="lp-tier" data-tier="${p.tier || \'\'}"'), '段位文本带 data-tier 以套段位色阶');
-assert.ok(head.includes('${tag}${balanceHtml}${marksHtml}</div>'), '自己/平衡性/T级/标记徽章应挪到段位行尾部');
+assert.ok(head.includes('<span class="lp-flash-slot">'), '段位行尾部应留闪现偏好槽位');
+// 胜率/KDA 不再塞进段位行, 而是作为独立的 inlineStats 块 (1.6.x 起)
+assert.ok(head.includes('${inlineStats}'), '胜率/KDA 应作为独立 inlineStats 块渲染');
+assert.ok(!head.includes('<div class="lp-rank">${inlineStats}'), '胜率/KDA 不得再塞回段位行 (会挤掉段位文本)');
 
 // ---- live.js: 展开切换后提示行重刷 ----
-assert.ok(live.includes('syncLiveRecentHint(row, p);\n  });\n  scheduleLiveRowAlignment();'), '展开/收起后应按新态重刷各行提示');
+assert.ok(live.includes('syncLiveRecentHint(row, p);'), '展开/收起后仍走统一的重刷入口 (提示行已空, 但收口逻辑保留)');
 
 // ---- v4.css: 名字两行 + 隐藏恢复 + 渐隐退役 ----
 assert.ok(v4.includes('-webkit-line-clamp: 2;'), '名字应两行截断 (line-clamp 2)');

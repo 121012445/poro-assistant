@@ -248,24 +248,48 @@ setTimeout(async () => {
   assert.strictEqual(binding('_benchSwapTask'), null, '合规模式拦截后不应留下任务');
   binding('complianceOn = false');
 
-  // ---- 18. 按钮行: 按备战区渲染, 集合不变不重绘, 英雄名转义 ----
+  // ---- 18. 浮窗条目: 按备战区生成, 集合不变不重发, 英雄名不进 HTML ----
+  // 1.6.2 起工具箱不再铺英雄按钮 (英雄多会重叠), 数据统一喂给选人浮窗,
+  // 点击回传走 overlay:swap -> benchSwapNow()。所以这里验的是浮窗 payload, 不是 DOM 按钮。
   resetLcu(() => ({}));
+  // 浮窗可见性前置: phase=ChampSelect + 用户开关开 + 模式为 aram 类 + 未被关掉
+  sandbox._gameflowPhase = 'ChampSelect';
+  binding('benchOverlayOn = true');
+  binding('_benchOverlayDismissed = false');
+  binding("hexRecommendContext = { queueId: 450, isHex: false }");
   binding("_benchSwapBtnsKey = ''");
+  binding("_benchOverlayKey = ''");
+  const lastOverlay = () => overlayCalls[overlayCalls.length - 1];
+  const itemsOf = () => (lastOverlay()?.items || []);
+
   sandbox.benchRenderSwapButtons(benchSession(1, 7));
-  const btnHtml = getEl('benchSwapBtns').innerHTML;
-  assert.match(btnHtml, /benchSwapNow\(1\)/, '应为备战区每个英雄渲染换英雄按钮');
-  assert.match(btnHtml, /安妮/, '按钮文案应带英雄名');
-  assert.match(btnHtml, /乐芙兰/, '第二个英雄也应渲染');
-  assert.ok(!btnHtml.includes('benchSwapNow(99)'), '不应渲染不在备战区里的英雄');
+  const ids1 = itemsOf().map(it => it.id);
+  assert.ok(ids1.includes(1) && ids1.includes(7), '备战区英雄应进浮窗条目: ' + JSON.stringify(ids1));
+  assert.ok(itemsOf().some(it => it.name === '安妮'), '浮窗条目应带英雄名');
+  assert.ok(itemsOf().some(it => it.name === '乐芙兰'), '第二个英雄也应进浮窗');
+  assert.ok(!ids1.includes(99), '不在备战区的英雄不得进浮窗');
+  // 工具箱确实不再渲染按钮 (回归钉: 别把已删的按钮行改回来)
+  assert.ok(!getEl('benchSwapBtns').innerHTML.includes('benchSwapNow('), '工具箱不得再渲染换英雄按钮 (1.6.2 已移除)');
+
+  // 集合未变化时不应重发 (选人事件很密集)
+  const before = overlayCalls.length;
   sandbox.benchRenderSwapButtons(benchSession(1, 7));
-  assert.strictEqual(getEl('benchSwapBtns').innerHTML, btnHtml, '集合未变化时不应重绘 (选人事件很密集)');
+  assert.strictEqual(overlayCalls.length, before, '集合未变化时不得重发浮窗更新');
+
+  // 英雄离开备战区后应从浮窗消失
+  binding("_benchOverlayKey = ''");
   sandbox.benchRenderSwapButtons(benchSession(7));
-  assert.ok(!getEl('benchSwapBtns').innerHTML.includes('benchSwapNow(1)'), '英雄离开备战区后按钮应消失');
+  assert.ok(!itemsOf().map(it => it.id).includes(1), '英雄离开备战区后应从浮窗消失');
+
+  // 英雄名是纯文本数据, 不经 innerHTML, 因此天然不会被注入 —— 这里钉住"不进 HTML"这个前提
   binding("champNumMap['88'] = { id: 'Evil', name: '<img src=x onerror=alert(1)>' };");
   binding("_benchSwapBtnsKey = ''");
+  binding("_benchOverlayKey = ''");
   sandbox.benchRenderSwapButtons(benchSession(88));
-  assert.ok(getEl('benchSwapBtns').innerHTML.includes('&lt;img'), '按钮里的英雄名必须转义');
-  assert.ok(!getEl('benchSwapBtns').innerHTML.includes('<img'), '不得把英雄名原样注入按钮 HTML');
+  const evil = itemsOf().find(it => it.id === 88);
+  assert.ok(evil, '恶意英雄名的条目仍应生成 (名字只是数据)');
+  assert.ok(evil.name.includes('<img'), '浮窗条目里名字是原始文本, 由浮窗侧转义');
+  assert.ok(!getEl('benchSwapBtns').innerHTML.includes('<img'), '工具箱不得把英雄名注入 HTML');
 
   // ---- 19. 换英雄路径必须落在主进程白名单内 (否则请求会被静默拒绝) ----
   const idxSrc = read('main/index.js');
@@ -282,7 +306,13 @@ setTimeout(async () => {
   sandbox._benchAlertReset();
   assert.strictEqual(binding('_benchSwapTimer'), null, '离开选人必须清掉重试定时器, 不能选人结束后还在打接口');
   assert.strictEqual(binding('_benchSwapTask'), null, '离开选人必须清掉任务');
-  assert.match(getEl('benchSwapBtns').innerHTML, /当前没有可换的英雄/, '离开选人后按钮行应复位');
+  // 离开选人: phase 已不是 ChampSelect -> 浮窗判定不可见 -> 条目必须为空
+  binding("_benchOverlayKey = ''");
+  sandbox._benchOverlaySync();
+  const leavePayload = overlayCalls[overlayCalls.length - 1];
+  assert.strictEqual(leavePayload.visible, false, '离开选人后浮窗必须判定为不可见');
+  // sandbox 是独立 realm, 跨 realm 的 [] 原型不同, deepStrictEqual 会误判 -> 比长度
+  assert.strictEqual((leavePayload.items || []).length, 0, '离开选人后浮窗条目必须清空');
   assert.strictEqual(getEl('benchSwapState').textContent, '', '离开选人后状态行应清空');
 
   // ---- 21. 首次出手永不等待; 被拒后才把重试排到保护期结束 ----
@@ -456,56 +486,70 @@ setTimeout(async () => {
   binding("_benchPickableState = 'idle'");
   binding("_benchSwapBtnsKey = ''");
   const banPick = { benchChampions: [{ championId: 1 }], allowSubsetChampionPicks: true, timer: { phase: 'BAN_PICK' } };
+  // 1.6.2 起条目统一走浮窗 (_benchOverlayItems), 工具箱不再渲染按钮 —— 观测对象换成浮窗 payload
+  sandbox._gameflowPhase = 'ChampSelect';
+  binding('benchOverlayOn = true');
+  binding('_benchOverlayDismissed = false');
+  binding("hexRecommendContext = { queueId: 450, isHex: false }");
+  binding("_benchOverlayKey = ''");
   sandbox.benchRenderSwapButtons(banPick);
-  // 与 handleChampSelectEvent 里的调用顺序一致 (按钮渲染 + 诊断行)
+  // 与 handleChampSelectEvent 里的调用顺序一致 (条目计算 + 诊断行)
   sandbox._benchRenderDiag(banPick);
-  const html24 = getEl('benchSwapBtns').innerHTML;
-  assert.ok(html24.includes('benchSwapNow(1)'), '备战席英雄应出按钮');
-  assert.ok(html24.includes('benchSwapNow(5)'), '抽卡池英雄应出按钮 (这些没有冷却, 是"瞬换"的来源)');
-  assert.ok(html24.includes('benchSwapNow(99)'), '抽卡池全部英雄都应列出');
-  assert.ok(html24.includes('备战席') && html24.includes('备选'), '应标注每个按钮的来源');
+  const items24 = (overlayCalls[overlayCalls.length - 1]?.items) || [];
+  const idOf24 = items24.map(it => it.id);
+  const tagOf24 = id => (items24.find(it => it.id === id) || {}).tag;
+  assert.ok(idOf24.includes(1), '备战席英雄应进浮窗条目: ' + JSON.stringify(idOf24));
+  assert.ok(idOf24.includes(5), '抽卡池英雄应进浮窗条目 (这些没有冷却, 是"瞬换"的来源)');
+  assert.ok(idOf24.includes(99), '抽卡池全部英雄都应列出');
+  assert.strictEqual(tagOf24(1), '备战席', '备战席英雄应标注来源');
+  assert.strictEqual(tagOf24(5), '备选', '抽卡池英雄应标注来源');
   assert.match(getEl('benchDiag').textContent, /备选池 3/, '诊断行应显示抽卡池数量');
   assert.match(getEl('benchDiag').textContent, /阶段 BAN_PICK/, '诊断行应显示当前阶段');
 
   // ---- 25. 非 BAN_PICK 阶段不再列抽卡池 (与客户端自身逻辑一致) ----
   binding("_benchSwapBtnsKey = ''");
+  binding("_benchOverlayKey = ''");
   sandbox.benchRenderSwapButtons({ benchChampions: [{ championId: 1 }], allowSubsetChampionPicks: true, timer: { phase: 'FINALIZATION' } });
-  const html25 = getEl('benchSwapBtns').innerHTML;
-  assert.ok(html25.includes('benchSwapNow(1)'), 'FINALIZATION 阶段备战席英雄仍应出按钮');
-  assert.ok(!html25.includes('benchSwapNow(5)'), 'FINALIZATION 阶段不应再列抽卡池');
+  const idOf25 = ((overlayCalls[overlayCalls.length - 1]?.items) || []).map(it => it.id);
+  assert.ok(idOf25.includes(1), 'FINALIZATION 阶段备战席英雄仍应进浮窗');
+  assert.ok(!idOf25.includes(5), 'FINALIZATION 阶段不应再列抽卡池');
 
   // ---- 26. 非抽卡式选人时不列抽卡池 ----
   binding("_benchSwapBtnsKey = ''");
+  binding("_benchOverlayKey = ''");
   sandbox.benchRenderSwapButtons({ benchChampions: [], allowSubsetChampionPicks: false, timer: { phase: 'BAN_PICK' } });
-  assert.ok(!getEl('benchSwapBtns').innerHTML.includes('benchSwapNow(5)'), 'allowSubsetChampionPicks 为假时不应列抽卡池');
+  assert.ok(!((overlayCalls[overlayCalls.length - 1]?.items) || []).map(it => it.id).includes(5), 'allowSubsetChampionPicks 为假时不应列抽卡池');
 
   // ---- 27. 可选列表只约束抽卡池，不能误伤权威备战席 ----
   binding("_benchSwapBtnsKey = ''");
+  binding("_benchOverlayKey = ''");
   binding('_benchPickableIds = [1, 5]');
+  binding('_benchSubsetIds = [5, 99]');
   sandbox.benchRenderSwapButtons({ benchChampions: [{ championId: 1 }, { championId: 7 }], allowSubsetChampionPicks: true, timer: { phase: 'BAN_PICK' } });
-  const html27 = getEl('benchSwapBtns').innerHTML;
-  assert.ok(html27.includes('benchSwapNow(1)'), '在服务器可选列表里的英雄应出按钮');
-  assert.ok(html27.includes('benchSwapNow(7)'), '备战席是权威来源，即使临时可选列表缺项也必须显示');
-  assert.ok(!html27.includes('benchSwapNow(99)'), '不在可选列表里的抽卡池英雄不应出按钮');
-  assert.match(html27, /另有 1 个备选池英雄暂不可选/, '只应拦截不在可选列表中的抽卡池英雄');
-  assert.match(html27, /该列表仅 2 项/, '必须报出门禁列表的大小, 真机上数字异常小即可看出是列表语义对不上');
+  const items27 = (overlayCalls[overlayCalls.length - 1]?.items) || [];
+  const idOf27 = items27.map(it => it.id);
+  assert.ok(idOf27.includes(1), '在服务器可选列表里的英雄应进浮窗');
+  assert.ok(idOf27.includes(7), '备战席是权威来源，即使临时可选列表缺项也必须显示');
+  assert.ok(!idOf27.includes(99), '不在可选列表里的抽卡池英雄不应进浮窗');
+  assert.ok(idOf27.includes(5), '在可选列表里的抽卡池英雄应保留');
 
-  // ---- 27b. 瞬时异常列表不得让备战席按钮全部消失 ----
+  // ---- 27b. 瞬时异常列表不得让备战席条目全部消失 ----
   binding("_benchSwapBtnsKey = ''");
+  binding("_benchOverlayKey = ''");
   binding('_benchPickableIds = [42]');
   sandbox.benchRenderSwapButtons({ benchChampions: [{ championId: 1 }], allowSubsetChampionPicks: false, timer: { phase: 'BAN_PICK' } });
-  const html27b = getEl('benchSwapBtns').innerHTML;
-  assert.ok(html27b.includes('benchSwapNow(1)'), '异常小列表也不能隐藏真实备战席英雄');
-  assert.ok(!html27b.includes('当前没有可换的英雄'), '已有备战席时不得显示为空');
+  const idOf27b = ((overlayCalls[overlayCalls.length - 1]?.items) || []).map(it => it.id);
+  assert.ok(idOf27b.includes(1), '异常小列表也不能隐藏真实备战席英雄');
 
-  // ---- 28. 备战席与抽卡池重叠时只出一个按钮, 且归为备战席 ----
+  // ---- 28. 备战席与抽卡池重叠时只出一个条目, 且归为备战席 ----
   binding("_benchSwapBtnsKey = ''");
+  binding("_benchOverlayKey = ''");
   binding('_benchPickableIds = null');
   binding('_benchSubsetIds = [1, 5]');
   sandbox.benchRenderSwapButtons({ benchChampions: [{ championId: 1 }], allowSubsetChampionPicks: true, timer: { phase: 'BAN_PICK' } });
-  const html28 = getEl('benchSwapBtns').innerHTML;
-  assert.strictEqual((html28.match(/benchSwapNow\(1\)/g) || []).length, 1, '同一英雄只应出一个按钮');
-  assert.ok(html28.includes('安妮 <span class="bench-tag">备战席</span>'), '重叠时归为备战席 (那个才可能带冷却)');
+  const items28 = (overlayCalls[overlayCalls.length - 1]?.items) || [];
+  assert.strictEqual(items28.filter(it => it.id === 1).length, 1, '同一英雄只应出一个条目');
+  assert.strictEqual((items28.find(it => it.id === 1) || {}).tag, '备战席', '重叠时归为备战席 (那个才可能带冷却)');
 
   // ---- 29. 列表被清空 (Delete 事件) 时归零 ----
   sandbox.benchSetSubset([]);
@@ -531,6 +575,11 @@ setTimeout(async () => {
   // 因此断言集中在两件事: (1) 推出去的内容正确、(2) 点击走的是与主窗口按钮同一条流程。
 
   // ---- 30b. 默认关闭: 不得让浮窗冒出来 ----
+  // 前面几节为了验浮窗条目把开关打开了, 这里必须先复位, 否则这条"默认关"断言会被污染
+  sandbox._benchAlertReset();
+  binding('benchOverlayOn = false');
+  binding('_benchOverlayDismissed = false');
+  binding("_benchOverlayKey = ''");
   sandbox._gameflowPhase = 'ChampSelect';
   overlayCalls = [];
   assert.strictEqual(binding('benchOverlayOn'), false, '选人浮窗应默认关闭 (不能不打一声招呼就在屏幕上多一个窗)');
@@ -605,7 +654,8 @@ setTimeout(async () => {
   assert.strictEqual(lcuCalls.length, 1, '浮窗点击应产生 1 次换英雄请求');
   assert.strictEqual(lcuCalls[0].path, '/lol-champ-select/v1/session/bench/swap/1', '路径与主窗口按钮完全一致');
   assert.match(source, /onOverlaySwap\(\s*id\s*=>\s*\{[^}]*benchSwapNow\(/, '浮窗回传必须直接调用 benchSwapNow, 不得另起一套');
-  assert.ok(source.includes("benchSwapNow(' + it.id + ')"), '主窗口按钮同样走 benchSwapNow (两处同一个入口)');
+  // 1.6.2 起换英雄只有浮窗一个入口 (主窗口按钮已移除), 钉住"不得另起一套实现"
+  assert.ok(!/benchSwapNow\('\s*\+\s*it\.id\s*\+\s*'\)/.test(source), '不得恢复主窗口按钮的内联调用 (1.6.2 已移除, 换英雄只走浮窗)');
 
   // ---- 30h. 主进程 / preload 接线齐备 ----
   const idxSrc3 = read('main/index.js');

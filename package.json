@@ -1,6 +1,6 @@
 {
   "name": "poro-assistant",
-  "version": "1.6.85",
+  "version": "1.6.86",
   "description": "Poro - 英雄联盟游戏助手",
   "main": "main/index.js",
   "scripts": {
