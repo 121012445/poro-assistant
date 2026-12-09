@@ -818,14 +818,15 @@ body {
 
 /* 列头: 列宽与 .ak-rowmain 一一对应 */
 .ak-team { overflow-x: auto; }
-/* 1.6.93: 雷达放大到 104px, 概览移除符文列; 列宽合计约 1140px, 窗口更窄时横向滚动 */
-.ak-row, .ak-colhead { min-width: 1180px; }
+/* 1.6.94: 「视野/补刀/经济」并进数据条列, 省掉一整列 + 一次列间距; 合计约 1150px */
+.ak-row, .ak-colhead { min-width: 1150px; }
 .ak-colhead { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--text-muted); border-bottom: 1px solid var(--border); box-sizing: border-box; }
 .ak-c-player { flex: 1 1 190px; min-width: 165px; }
 .ak-c-augs { flex: 1 1 172px; min-width: 0; }
 .ak-c-mid { flex: 0 0 112px; }
-.ak-c-bars { flex: 0 0 170px; }
-.ak-c-stats { flex: 0 0 92px; }
+.ak-c-bars { flex: 0 0 252px; }
+/* 列头两段: 左「伤害/承伤/治疗」右「视野/补刀/经济」, 中间一条细分割线对应行内的竖线 */
+.ak-c-bars i { font-style: normal; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--border); }
 .ak-c-casts { flex: 0 0 80px; }
 .ak-c-pings { flex: 0 0 80px; }
 .ak-c-radar { flex: 0 0 196px; text-align: center; }
@@ -878,13 +879,21 @@ body {
 
 /* 强化词条 (仅该局真有强化时整列出现) */
 .ak-augs { flex: 1 1 172px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.ak-aug { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px 0 3px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border-left: 2px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); min-width: 0; }
+.ak-aug { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px 0 3px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border-left: 3px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); min-width: 0; }
 /* 1.6.93: 浅色主题下图标原本 12px + 透明底, 几乎看不见。改成 18px + 固定深色底衬,
    图标本身多是亮色, 深底在浅色/深色主题下都能把轮廓衬出来; 稀有度再叠一圈描边。 */
 .ak-aug img { width: 18px; height: 18px; border-radius: var(--radius-2xs); flex-shrink: 0; background: #171a21; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset; object-fit: cover; }
 .ak-aug span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ak-aug[data-r] { border-left-color: #e0b76a; }
+/* 兜底: 拿到稀有度但不在三档内 (或旧缓存只有名字) 时给一圈中性描边 */
 .ak-aug[data-r] img { box-shadow: 0 0 0 1px rgba(224, 183, 106, .7), 0 0 5px rgba(224, 183, 106, .3); }
+/* 1.6.94: 稀有度分色 —— 之前所有词条共用同一份金边, 银/金/棱彩完全看不出来。
+   色表与 hex.js 的 HEX_RARITY_BG 对齐: 白银灰蓝 / 黄金金 / 棱彩紫。 */
+.ak-aug[data-r="白银"] { border-left-color: #9aa8b8; }
+.ak-aug[data-r="黄金"] { border-left-color: #d8a63c; }
+.ak-aug[data-r="棱彩"] { border-left-color: #a774e0; background: linear-gradient(90deg, rgba(140, 90, 220, .16), var(--bg-secondary) 64%); }
+.ak-aug[data-r="白银"] img { box-shadow: 0 0 0 1px rgba(154, 168, 184, .85), 0 0 5px rgba(154, 168, 184, .25); }
+.ak-aug[data-r="黄金"] img { box-shadow: 0 0 0 1px rgba(216, 166, 60, .9), 0 0 6px rgba(216, 166, 60, .35); }
+.ak-aug[data-r="棱彩"] img { box-shadow: 0 0 0 1px rgba(167, 116, 224, .9), 0 0 7px rgba(120, 190, 220, .45); }
 .ak-aug-empty { font-size: var(--fs-2xs); color: var(--text-muted); }
 
 /* 技能 + 装备: 技能竖排 2 个 + 装备 4 列 x 2 行 (7 件 = 4+3, 末位饰品圆角) */
@@ -895,23 +904,23 @@ body {
 .ak-item { width: 20px; height: 20px; border-radius: var(--radius-xs); background: var(--bg-secondary); display: block; }
 .ak-item.ak-trinket { border-radius: 50%; }
 
-/* 三条占比条: 标签 | 数值 | 条(按全场最高) | 占全队比 */
-.ak-bars { flex: 0 0 170px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* 三条占比条: 标签 | 数值 | 条(按全场最高) | 占全队比 | 视野/补刀/经济
+   1.6.94: 后三格并进同一列 —— 每行右侧各带一项, 省掉原来的独立列。 */
+.ak-bars { flex: 0 0 252px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ak-sbar { display: flex; align-items: center; gap: 4px; height: 13px; font-size: var(--fs-2xs); }
 .ak-sbar-l { flex: 0 0 26px; color: var(--text-muted); }
 .ak-sbar-v { flex: 0 0 40px; text-align: right; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.ak-sbar-t { flex: 1 1 auto; min-width: 20px; height: 6px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
+.ak-sbar-t { flex: 1 1 auto; min-width: 18px; height: 6px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
 .ak-sbar-t em { display: block; height: 100%; border-radius: var(--radius-2xs); }
 .ak-sbar-dmg .ak-sbar-t em { background: linear-gradient(90deg, #c0693f, #e08c5a); }
 .ak-sbar-taken .ak-sbar-t em { background: linear-gradient(90deg, #3f6fb8, #5b9fd7); }
 .ak-sbar-heal .ak-sbar-t em { background: linear-gradient(90deg, #3f8a6f, #5fc79a); }
 .ak-sbar-p { flex: 0 0 30px; text-align: right; font-style: normal; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-
-/* 统计列 */
-.ak-stats { flex: 0 0 92px; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-2xs); color: var(--text-muted); }
-.ak-stats span { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
-.ak-stats b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.ak-stats em { margin-left: auto; font-style: normal; color: var(--text-muted); }
+/* 右侧「视野 / 补刀 / 经济」小格: 竖线与条区分开, 标签灰、数值亮、速率更淡 */
+.ak-sbar-x { flex: 0 0 96px; display: flex; align-items: baseline; gap: 3px; margin-left: 2px; padding-left: 7px; border-left: 1px solid var(--border); white-space: nowrap; }
+.ak-sbar-x i { font-style: normal; color: var(--text-muted); }
+.ak-sbar-x b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ak-sbar-x em { font-style: normal; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* 1.6.93: 概览不再显示符文列 (独立「符文」页已完整列出 10 人符文页)。
    .ak-runecol / .ak-rune 规则保留: 符文页与其它战绩卡仍复用, 且回归测试按此断言。 */
@@ -960,7 +969,15 @@ body {
 /* 1.6.92: 行底成就小标签 (只用 normalizeGame 真映射的字段) */
 .ak-feats { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 60px; }
 .ak-feat { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border: 1px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); white-space: nowrap; }
-.ak-feat.is-gold { color: #e0a34a; border-color: rgba(224, 163, 74, .42); background: rgba(224, 163, 74, .10); }
+/* 1.6.94: 成就标签按类型分色 (段位下面那一行) —— 之前除首杀/多杀外全是同一份灰。
+   多杀=金 / 五杀=亮金 / 视野=青 / 控制=紫 / 减伤=蓝 / 治疗护盾=绿 / 首杀=红 */
+.ak-feat.is-first { color: #e8624a; border-color: rgba(232, 98, 74, .44); background: rgba(232, 98, 74, .10); }
+.ak-feat.is-multi { color: #e0a34a; border-color: rgba(224, 163, 74, .42); background: rgba(224, 163, 74, .10); }
+.ak-feat.is-penta { color: #f2d05a; border-color: rgba(242, 208, 90, .50); background: rgba(242, 208, 90, .13); }
+.ak-feat.is-vision { color: #4fbfa6; border-color: rgba(79, 191, 166, .42); background: rgba(79, 191, 166, .10); }
+.ak-feat.is-cc { color: #a97de0; border-color: rgba(169, 125, 224, .42); background: rgba(169, 125, 224, .10); }
+.ak-feat.is-mit { color: #5b9fd7; border-color: rgba(91, 159, 215, .42); background: rgba(91, 159, 215, .10); }
+.ak-feat.is-heal { color: #5fc79a; border-color: rgba(95, 199, 154, .42); background: rgba(95, 199, 154, .10); }
 /* 1.6.24: 符文悬停卡片 —— 12px 图标认不出符文, 悬停给出「图标 + 中文名 + 本局结算数值」
    (参照 LeagueAkari 的符文页排版)。定位由 runeHoverBind 在 mouseenter 时算, 用 fixed
    以免被详情弹窗的 overflow 裁掉。 */

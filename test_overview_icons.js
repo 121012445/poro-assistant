@@ -80,4 +80,29 @@ ok('强化词条图标加大到 18px + 固定深色底 + 稀有度描边', () =>
   assert.ok(/\.ak-aug\[data-r\] img \{[^}]*box-shadow/.test(css), '稀有度应叠描边');
 });
 
+// ---------- 6) 1.6.94: 数据条与统计同列 + 稀有度/成就标签分色 ----------
+ok('「视野/补刀/经济」并进数据条列, 不再单独占列', () => {
+  assert.ok(!hex.includes('ak-stats'), 'playerRow 不应再有独立统计列');
+  assert.ok(!hex.includes('ak-c-stats'), '列头不应再有独立的「视野/补刀/经济」格');
+  assert.ok(hex.includes('ak-sbar-x'), '三项应作为数据条的右侧小格');
+  assert.ok(!css.includes('.ak-stats {'), '独立统计列样式应一并移除');
+  assert.ok(/\.ak-bars \{[^}]*flex: 0 0 252px/.test(css), '合并列宽应容纳五项');
+  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1150px/.test(css), '整行最小宽度应随之收窄');
+});
+
+ok('强化词条按稀有度分色 (白银/黄金/棱彩)', () => {
+  assert.ok(css.includes('.ak-aug[data-r="白银"]'), '白银应有独立色');
+  assert.ok(css.includes('.ak-aug[data-r="黄金"]'), '黄金应有独立色');
+  assert.ok(css.includes('.ak-aug[data-r="棱彩"]'), '棱彩应有独立色');
+});
+
+ok('成就标签按类型分色, 不再统一金色', () => {
+  for (const k of ['is-first', 'is-multi', 'is-penta', 'is-vision', 'is-cc', 'is-mit', 'is-heal']) {
+    assert.ok(css.includes('.ak-feat.' + k), '应有 ' + k + ' 配色');
+  }
+  assert.ok(!hex.includes("'is-gold'"), '旧的单一金色 class 应已全部替换');
+  assert.ok(hex.includes("tags.push([`控制 ${Math.round(p.ccTime)}s`, 'is-cc'])"), '控制应归紫色');
+  assert.ok(hex.includes("tags.push([`减伤 ${fmtNum(p.mitigated)}`, 'is-mit'])"), '减伤应归蓝色');
+});
+
 console.log('\nPASS ' + pass + ' cases');

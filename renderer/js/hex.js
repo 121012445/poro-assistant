@@ -1306,12 +1306,17 @@ function renderOpggGameDetail(norm, container, options) {
     }).join('');
   };
   // 参考图式数据条: 数值 + 单色条 + 占全队比。三态物理/魔法/真实分段条留在「数据」页。
-  const statBar = (label, total, max, teamTotal, kind) => {
+  // 1.6.94: 右侧并进一列「视野 / 补刀 / 经济」—— 参考图本来就把它们和三条数据条排在同一格里,
+  //         之前单独占一列 + 列间距, 白吃掉 100px 宽。
+  const statBar = (label, total, max, teamTotal, kind, extra) => {
     const v = Number(total) || 0;
     const w = Math.max(0, Math.min(100, v / (max || 1) * 100));
     const pctv = teamTotal ? Math.round(v / teamTotal * 100) : 0;
-    return `<div class="ak-sbar ak-sbar-${kind}"><span class="ak-sbar-l">${label}</span><b class="ak-sbar-v">${fmtNum(v)}</b><div class="ak-sbar-t"><em style="width:${w.toFixed(1)}%"></em></div><i class="ak-sbar-p">${pctv}%</i></div>`;
+    return `<div class="ak-sbar ak-sbar-${kind}"><span class="ak-sbar-l">${label}</span><b class="ak-sbar-v">${fmtNum(v)}</b><div class="ak-sbar-t"><em style="width:${w.toFixed(1)}%"></em></div><i class="ak-sbar-p">${pctv}%</i>${extra || ''}</div>`;
   };
+  // 数据条右侧的「视野 / 补刀 / 经济」小格 (i 是标签, b 是值, em 是每分速率)
+  const statExtra = (label, val, per) =>
+    `<span class="ak-sbar-x"><i>${label}</i><b>${val}</b>${per ? `<em>${per}</em>` : ''}</span>`;
   // ---- 1.6.92: 补齐参考图里靠真实数据就能做的部分 ----
   // (a) 六边形雷达: 伤害/承伤/治疗/经济/补刀/视野 六维, 全部按「占全场最高」归一。
   //     1.6.93: 画布 136px, 六角外侧留足空间放中文能力名 (之前 40px 无标签, 116px 又裁字)。
@@ -1349,19 +1354,21 @@ function renderOpggGameDetail(norm, container, options) {
     return `<div class="ak-rpct"><span><b>${dm}%</b><i>伤害</i></span><span><b>${tk}%</b><i>承伤</i></span></div>`;
   };
   // (b) 行底成就小标签: 只用 normalizeGame 真映射了的字段, 拿不到就不显示。
+  //     1.6.94: 按类型分色 —— 之前除了首杀/多杀外全是同一份灰, 一行看下去毫无区分。
+  //     多杀=金 / 视野=青 / 控制=紫 / 减伤=蓝 / 治疗护盾=绿, 与数据条的语义色一致。
   const featTags = p => {
     const tags = [];
-    if (p.fb) tags.push(['首杀', 'is-gold']);
+    if (p.fb) tags.push(['首杀', 'is-first']);
     const ms = p.multis || {};
-    if (p.multi) tags.push([p.multi, 'is-gold']);
-    else if ((ms.d || 0) > 0) tags.push([`双杀 ${ms.d}`, '']);
-    if ((p.penta || 0) > 1) tags.push([`五杀 ×${p.penta}`, 'is-gold']);
-    if ((p.wardsPlaced || 0) >= 10) tags.push([`插眼 ${p.wardsPlaced}`, '']);
-    if ((p.wardsKilled || 0) >= 3) tags.push([`排眼 ${p.wardsKilled}`, '']);
-    if ((p.ccTime || 0) >= 15) tags.push([`控制 ${Math.round(p.ccTime)}s`, '']);
-    if ((p.mitigated || 0) >= 8000) tags.push([`减伤 ${fmtNum(p.mitigated)}`, '']);
-    if ((p.allyHeal || 0) >= 2000) tags.push([`治疗队友 ${fmtNum(p.allyHeal)}`, '']);
-    if ((p.shielding || 0) >= 2000) tags.push([`护盾 ${fmtNum(p.shielding)}`, '']);
+    if (p.multi) tags.push([p.multi, 'is-multi']);
+    else if ((ms.d || 0) > 0) tags.push([`双杀 ${ms.d}`, 'is-multi']);
+    if ((p.penta || 0) > 1) tags.push([`五杀 ×${p.penta}`, 'is-penta']);
+    if ((p.wardsPlaced || 0) >= 10) tags.push([`插眼 ${p.wardsPlaced}`, 'is-vision']);
+    if ((p.wardsKilled || 0) >= 3) tags.push([`排眼 ${p.wardsKilled}`, 'is-vision']);
+    if ((p.ccTime || 0) >= 15) tags.push([`控制 ${Math.round(p.ccTime)}s`, 'is-cc']);
+    if ((p.mitigated || 0) >= 8000) tags.push([`减伤 ${fmtNum(p.mitigated)}`, 'is-mit']);
+    if ((p.allyHeal || 0) >= 2000) tags.push([`治疗队友 ${fmtNum(p.allyHeal)}`, 'is-heal']);
+    if ((p.shielding || 0) >= 2000) tags.push([`护盾 ${fmtNum(p.shielding)}`, 'is-heal']);
     if (!tags.length) return '';
     return `<div class="ak-feats">${tags.slice(0, 5).map(([t, cls]) => `<span class="ak-feat${cls ? ' ' + cls : ''}">${escapeHtml(t)}</span>`).join('')}</div>`;
   };
@@ -1513,14 +1520,9 @@ function renderOpggGameDetail(norm, container, options) {
         <div class="ak-items">${itemHtml}</div>
       </div>
       <div class="ak-bars">
-        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg')}
-        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken')}
-        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal')}
-      </div>
-      <div class="ak-stats">
-        <span>视野 <b>${p.visionScore || 0}</b></span>
-        <span>补刀 <b>${p.cs || 0}</b><em>${csMin}/分</em></span>
-        <span>经济 <b>${((p.gold || 0) / 1000).toFixed(1)}k</b><em>${goldMin}/分</em></span>
+        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg', statExtra('视野', p.visionScore || 0))}
+        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken', statExtra('补刀', p.cs || 0, csMin + '/分'))}
+        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal', statExtra('经济', ((p.gold || 0) / 1000).toFixed(1) + 'k', goldMin + '/分'))}
       </div>
       ${hasCasts ? `<div class="ak-castslot">${castsHtml(p, idx)}</div>` : ''}
       ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}
@@ -1553,8 +1555,7 @@ function renderOpggGameDetail(norm, container, options) {
         <span class="ak-c-player">玩家</span>
         ${hasAugs ? '<span class="ak-c-augs">强化</span>' : ''}
         <span class="ak-c-mid">技能 / 装备</span>
-        <span class="ak-c-bars">伤害 / 承伤 / 治疗</span>
-        <span class="ak-c-stats">视野 / 补刀 / 经济</span>
+        <span class="ak-c-bars">伤害 / 承伤 / 治疗<i>视野 / 补刀 / 经济</i></span>
         ${hasCasts ? '<span class="ak-c-casts">技能释放</span>' : ''}
         ${hasPings ? '<span class="ak-c-pings">信号</span>' : ''}
         <span class="ak-c-radar">能力 / 占比</span>
