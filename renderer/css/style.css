@@ -818,18 +818,17 @@ body {
 
 /* 列头: 列宽与 .ak-rowmain 一一对应 */
 .ak-team { overflow-x: auto; }
-/* 固定列宽合计约 900px, 窗口更窄时横向滚动而不是把名字/强化列挤扁 */
-.ak-row, .ak-colhead { min-width: 1100px; }
+/* 1.6.93: 雷达放大到 104px, 概览移除符文列; 列宽合计约 1140px, 窗口更窄时横向滚动 */
+.ak-row, .ak-colhead { min-width: 1180px; }
 .ak-colhead { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--text-muted); border-bottom: 1px solid var(--border); box-sizing: border-box; }
 .ak-c-player { flex: 1 1 190px; min-width: 165px; }
 .ak-c-augs { flex: 1 1 172px; min-width: 0; }
 .ak-c-mid { flex: 0 0 112px; }
 .ak-c-bars { flex: 0 0 170px; }
 .ak-c-stats { flex: 0 0 92px; }
-.ak-c-casts { flex: 0 0 104px; }
-.ak-c-pings { flex: 0 0 92px; }
-.ak-c-runes { flex: 0 0 42px; text-align: center; }
-.ak-c-radar { flex: 0 0 92px; text-align: center; }
+.ak-c-casts { flex: 0 0 80px; }
+.ak-c-pings { flex: 0 0 80px; }
+.ak-c-radar { flex: 0 0 196px; text-align: center; }
 
 .ak-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm); box-sizing: border-box; }
 /* 行左侧彩条 (参考图): 蓝方蓝 / 红方红, 自己那行加粗 */
@@ -837,7 +836,8 @@ body {
 .ak-loss .ak-row { border-left: 3px solid var(--negative); }
 .ak-row:hover { background: var(--bg-hover); }
 .ak-row.ak-me { background: rgba(52, 121, 209, 0.06); }
-.ak-rowmain { display: flex; align-items: center; gap: 8px; min-height: 58px; }
+/* 1.6.93: 行高跟放大后的能力图对齐 (104px) */
+.ak-rowmain { display: flex; align-items: center; gap: 8px; min-height: 140px; }
 
 /* 头像 52px 方角 (参考图), 等级角标 */
 .ak-champwrap { position: relative; width: 52px; flex: 0 0 52px; }
@@ -877,11 +877,14 @@ body {
 .ak-kp, .ak-kdar, .ak-pos { font-size: var(--fs-xs); color: var(--text-muted); }
 
 /* 强化词条 (仅该局真有强化时整列出现) */
-.ak-augs { flex: 1 1 172px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ak-aug { display: flex; align-items: center; gap: 4px; height: 16px; padding: 0 6px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border-left: 2px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); min-width: 0; }
-.ak-aug img { width: 12px; height: 12px; border-radius: var(--radius-2xs); flex-shrink: 0; }
+.ak-augs { flex: 1 1 172px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ak-aug { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px 0 3px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border-left: 2px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); min-width: 0; }
+/* 1.6.93: 浅色主题下图标原本 12px + 透明底, 几乎看不见。改成 18px + 固定深色底衬,
+   图标本身多是亮色, 深底在浅色/深色主题下都能把轮廓衬出来; 稀有度再叠一圈描边。 */
+.ak-aug img { width: 18px; height: 18px; border-radius: var(--radius-2xs); flex-shrink: 0; background: #171a21; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset; object-fit: cover; }
 .ak-aug span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ak-aug[data-r] { border-left-color: #e0b76a; }
+.ak-aug[data-r] img { box-shadow: 0 0 0 1px rgba(224, 183, 106, .7), 0 0 5px rgba(224, 183, 106, .3); }
 .ak-aug-empty { font-size: var(--fs-2xs); color: var(--text-muted); }
 
 /* 技能 + 装备: 技能竖排 2 个 + 装备 4 列 x 2 行 (7 件 = 4+3, 末位饰品圆角) */
@@ -910,43 +913,46 @@ body {
 .ak-stats b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .ak-stats em { margin-left: auto; font-style: normal; color: var(--text-muted); }
 
-/* 符文: 3 列 x 3 行 12px (参考图那种竖排小图标墙) */
+/* 1.6.93: 概览不再显示符文列 (独立「符文」页已完整列出 10 人符文页)。
+   .ak-runecol / .ak-rune 规则保留: 符文页与其它战绩卡仍复用, 且回归测试按此断言。 */
 .ak-runeslot { flex: 0 0 42px; display: flex; justify-content: center; }
 
-/* 1.6.92: 技能释放次数 —— Q/W/E/R 四格 + 召唤师技能两格 + 本局总次数 */
-.ak-castslot { flex: 0 0 104px; min-width: 0; }
-.ak-casts { display: flex; flex-direction: column; gap: 3px; }
-.ak-cast-row { display: flex; align-items: center; gap: 3px; }
-.ak-cast { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border: 1px solid var(--border); box-sizing: border-box; }
-.ak-cast i { font-style: normal; font-size: var(--fs-2xs); line-height: 1; color: var(--text-muted); }
-.ak-cast b { font-size: var(--fs-2xs); line-height: 1.1; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.ak-cast-q { border-color: color-mix(in srgb, var(--data-blue) 45%, transparent); }
-.ak-cast-w { border-color: color-mix(in srgb, var(--data-blue) 45%, transparent); }
-.ak-cast-e { border-color: color-mix(in srgb, var(--data-blue) 45%, transparent); }
-.ak-cast-r { border-color: color-mix(in srgb, var(--negative) 55%, transparent); background: color-mix(in srgb, var(--negative) 12%, var(--bg-secondary)); }
-.ak-cast-s1, .ak-cast-s2 { opacity: .78; }
-.ak-cast-total { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-muted); white-space: nowrap; }
+/* 1.6.93: 技能释放列 —— 参考图式竖排 6 行, 每行「技能图标 + 释放次数」。
+   英雄 Q/W/E/R 图标异步补渲染, 首屏字母占位 .ak-cast-ph 与其共用同尺寸, 不跳动。 */
+.ak-castslot { flex: 0 0 80px; min-width: 0; }
+.ak-casts { display: flex; flex-direction: column; gap: 1px; }
+.ak-cast-cell { display: flex; align-items: center; gap: 4px; height: 16px; min-width: 0; }
+.ak-cast-img, .ak-cast-ph { width: 15px; height: 15px; border-radius: var(--radius-2xs); flex-shrink: 0; display: block; object-fit: cover; background: #171a21; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12) inset; }
+.ak-cast-ph { font-style: normal; font-size: var(--fs-2xs); line-height: 15px; text-align: center; color: var(--text-secondary); }
+.ak-cast-cell b { font-size: var(--fs-2xs); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ak-cast-r .ak-cast-img, .ak-cast-r .ak-cast-ph { box-shadow: 0 0 0 1px color-mix(in srgb, var(--negative) 60%, transparent); }
+.ak-cast-ss .ak-cast-img { opacity: .9; }
 
-/* 1.6.92: 信号次数 —— 总次数 + 次数最多的前 3 种 */
-.ak-pingslot { flex: 0 0 92px; min-width: 0; }
-.ak-pings { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-2xs); }
-.ak-ping-total { display: flex; align-items: baseline; gap: 2px; }
+/* 1.6.93: 信号列 —— 6 个彩色 SVG 符号各配次数, 与技能列同高竖排对齐。
+   图标固定语义色 (--ping-c) + 深色圆底, 浅色/深色主题都不糊; 0 次的淡出但仍占位。 */
+.ak-pingslot { flex: 0 0 80px; min-width: 0; }
+.ak-pings { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-2xs); }
+.ak-ping-total { display: flex; align-items: baseline; gap: 2px; height: 16px; }
 .ak-ping-total b { font-size: var(--fs-sm); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .ak-ping-total i { font-style: normal; color: var(--text-muted); }
-.ak-ping { display: flex; align-items: baseline; gap: 4px; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
-.ak-ping i { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
-.ak-ping b { margin-left: auto; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ak-ping-cell { display: flex; align-items: center; gap: 4px; height: 16px; min-width: 0; }
+.ak-ping-cell b { font-size: var(--fs-2xs); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ak-ping-cell.is-zero { opacity: .38; }
+.ak-ping-ico { width: 15px; height: 15px; flex-shrink: 0; display: block; border-radius: var(--radius-2xs); background: #171a21; color: var(--ping-c); padding: 1px; box-sizing: border-box; }
+.ak-ping-ico svg { width: 100%; height: 100%; display: block; fill: currentColor; }
 .ak-ping-none { color: var(--text-muted); }
 .ak-runecol { display: grid; grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 2px; flex-shrink: 0; align-content: center; }
 .ak-rune { width: 12px; height: 12px; border-radius: 50%; background: #1c1c1f; padding: 1px; box-sizing: border-box; display: block; }
 
-/* 1.6.92: 六边形雷达 + 伤害/承伤占全场最高比 */
-.ak-radarwrap { flex: 0 0 92px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+/* 1.6.93: 能力图放大到 104px, 六个角外侧标出能力名; 旁列保留伤害/承伤占比 */
+.ak-radarwrap { flex: 0 0 196px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .ak-radar { flex-shrink: 0; display: block; }
 .ak-radar-grid { fill: none; stroke: var(--border); stroke-width: 1; }
-.ak-radar-fill { fill: color-mix(in srgb, var(--data-blue) 34%, transparent); stroke: var(--data-blue); stroke-width: 1; }
+.ak-radar-spoke { stroke: var(--border); stroke-width: .7; opacity: .7; }
+.ak-radar-lbl { fill: var(--text-secondary); font-size: 11px; font-family: inherit; }
+.ak-radar-fill { fill: color-mix(in srgb, var(--data-blue) 34%, transparent); stroke: var(--data-blue); stroke-width: 1.4; }
 .ak-loss .ak-radar-fill { fill: color-mix(in srgb, var(--negative) 30%, transparent); stroke: var(--negative); }
-.ak-rpct { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
+.ak-rpct { display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
 .ak-rpct span { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .ak-rpct b { font-weight: 700; color: var(--text-primary); font-size: var(--fs-xs); }
 .ak-rpct i { font-style: normal; color: var(--text-muted); }

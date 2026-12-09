@@ -1314,12 +1314,13 @@ function renderOpggGameDetail(norm, container, options) {
   };
   // ---- 1.6.92: 补齐参考图里靠真实数据就能做的部分 ----
   // (a) 六边形雷达: 伤害/承伤/治疗/经济/补刀/视野 六维, 全部按「占全场最高」归一。
+  //     1.6.93: 画布 136px, 六角外侧留足空间放中文能力名 (之前 40px 无标签, 116px 又裁字)。
   //     参考图那两个斜纹大图标框是大乱斗符文槽占位, SGP/LCU 战报里没有对应字段, 不做。
   const radarAxes = [['dmg', '伤害'], ['dmgTaken', '承伤'], ['healing', '治疗'], ['gold', '经济'], ['cs', '补刀'], ['visionScore', '视野']];
   const radarMax = {};
   for (const [k] of radarAxes) radarMax[k] = Math.max(...norm.participants.map(p => Number(p[k]) || 0), 1);
   const radarSvg = p => {
-    const R = 17, C = 20;
+    const R = 33, C = 68, LBL = 49;
     const pt = (i, ratio) => {
       const ang = -Math.PI / 2 + i * Math.PI / 3;
       return `${(C + Math.cos(ang) * R * ratio).toFixed(1)},${(C + Math.sin(ang) * R * ratio).toFixed(1)}`;
@@ -1327,9 +1328,19 @@ function renderOpggGameDetail(norm, container, options) {
     const outer = radarAxes.map((_, i) => pt(i, 1)).join(' ');
     const mid = radarAxes.map((_, i) => pt(i, 0.5)).join(' ');
     const poly = radarAxes.map(([k], i) => pt(i, Math.min(1, (Number(p[k]) || 0) / radarMax[k]))).join(' ');
-    return `<svg class="ak-radar" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">`
-      + `<polygon class="ak-radar-grid" points="${outer}"/><polygon class="ak-radar-grid" points="${mid}"/>`
-      + `<polygon class="ak-radar-fill" points="${poly}"/></svg>`;
+    // 六条轴线 + 六个角标签 (标签位置按角度算, 上下居中、左右贴边对齐)
+    const spokes = radarAxes.map((_, i) => `<line class="ak-radar-spoke" x1="${C}" y1="${C}" x2="${pt(i, 1).split(',')[0]}" y2="${pt(i, 1).split(',')[1]}"/>`).join('');
+    const labels = radarAxes.map(([, name], i) => {
+      const ang = -Math.PI / 2 + i * Math.PI / 3;
+      const x = C + Math.cos(ang) * LBL, y = C + Math.sin(ang) * LBL;
+      const cos = Math.cos(ang);
+      const anchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle';
+      const dy = Math.sin(ang) > 0.5 ? 4 : Math.sin(ang) < -0.5 ? -1 : 3;
+      return `<text class="ak-radar-lbl" x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}">${name}</text>`;
+    }).join('');
+    return `<svg class="ak-radar" viewBox="0 0 136 136" width="136" height="136" aria-hidden="true">`
+      + `<polygon class="ak-radar-grid" points="${outer}"/><polygon class="ak-radar-grid" points="${mid}"/>${spokes}`
+      + `<polygon class="ak-radar-fill" points="${poly}"/>${labels}</svg>`;
   };
   // 雷达旁两个百分比: 伤害占比 / 承伤占比 (参考图 219% / 68% 的位置)。
   const radarPcts = p => {
@@ -1354,29 +1365,70 @@ function renderOpggGameDetail(norm, container, options) {
     if (!tags.length) return '';
     return `<div class="ak-feats">${tags.slice(0, 5).map(([t, cls]) => `<span class="ak-feat${cls ? ' ' + cls : ''}">${escapeHtml(t)}</span>`).join('')}</div>`;
   };
-  // (d) 1.6.92: 技能释放次数列 —— 实测 SGP SUMMARY 顶层带 spell1~4Casts / summoner1~2Casts。
-  //     全 0 时视为该战报未上报施法数据 (老对局/部分模式), 整列不出现, 避免满屏 0。
+  // (d) 1.6.93: 技能释放列 —— 参考图是「英雄 Q/W/E/R 技能图标 + 2 个召唤师技能图标」各配次数,
+  //     1.6.92 只给了字母+数字, 用户明确要求改成有图标。
+  //     施法次数仍来自实测的 spell1~4Casts / summoner1~2Casts。
+  //     英雄技能图标要按 champion key 异步拉 champion detail, 首屏先用字母占位不阻塞。
   const hasCasts = norm.participants.some(p => {
     const c = p.casts || {};
     return (c.q || 0) + (c.w || 0) + (c.e || 0) + (c.r || 0) + (c.s1 || 0) + (c.s2 || 0) > 0;
   });
-  const castsHtml = p => {
-    const c = p.casts || {};
-    const cell = (k, label) => `<span class="ak-cast ak-cast-${k}"><i>${label}</i><b>${c[k] || 0}</b></span>`;
-    return `<div class="ak-casts">`
-      + `<div class="ak-cast-row">${cell('q', 'Q')}${cell('w', 'W')}${cell('e', 'E')}${cell('r', 'R')}</div>`
-      + `<div class="ak-cast-row ak-cast-sum">${cell('s1', '召')}${cell('s2', '召')}`
-      + `<span class="ak-cast-total" title="本局技能总释放次数">${p.abilityUses ? fmtNum(p.abilityUses) + ' 次' : ''}</span></div>`
-      + '</div>';
+  // 召唤师技能图标 URL: 与概览里技能/装备列同源 (spellMap 由 summoner spell 数据填充)
+  const ssUrlById = id => {
+    const key = (typeof spellMap !== 'undefined' && spellMap[String(id)]) || id;
+    return key ? `https://ddragon.leagueoflegends.com/cdn/${version}/img/spell/${String(key).replace(/\.png$/, '')}.png` : '';
   };
-  // (e) 1.6.92: 信号次数列 —— 14 种 ping 计数按次数降序取前 3, 其余折叠进 title。
+  const castCell = (label, n, iconHtml, cls) =>
+    `<span class="ak-cast-cell ${cls}" title="${label} ${n} 次">${iconHtml}<b>${n}</b></span>`;
+  const castsHtml = (p, idx) => {
+    const c = p.casts || {};
+    // 英雄技能: 首屏字母占位, data-cast-cell 上带 champion key, 拉到详情后整格替换成真图标
+    const ck = champNumMap[String(p.championId)];
+    const champKey = ck && ck.id ? String(ck.id) : '';
+    const hero = ['q', 'w', 'e', 'r'].map((k, i) =>
+      castCell(['Q', 'W', 'E', 'R'][i] + ' 技能', c[k] || 0,
+        `<i class="ak-cast-ph" data-slot="${i}">${['Q', 'W', 'E', 'R'][i]}</i>`, `ak-cast-${k}`)).join('');
+    // 召唤师技能: spellMap 已有图标, 直接出图
+    const ss = (p.spells || []).slice(0, 2).map((id, i) => {
+      const url = ssUrlById(id);
+      const ico = url ? `<img class="ak-cast-img" src="${url}" alt="" onerror="retryImg(this)">` : `<i class="ak-cast-ph">D</i>`;
+      return castCell('召唤师技能', c['s' + (i + 1)] || 0, ico, 'ak-cast-ss');
+    }).join('');
+    return `<div class="ak-casts" data-cast-cell="${idx}" data-champ="${escapeHtml(champKey)}">${hero}${ss}</div>`;
+  };
+  // (e) 1.6.93: 信号列 —— 参考图是 6 个彩色符号图标各配次数, 1.6.92 只有文字。
+  //     实测 14 种 ping 归到 6 类图标; 图标用内联 SVG (不依赖 CDN), 固定语义色 + 深色底衬,
+  //     浅色/深色主题都能看清。未被 6 类覆盖的计数仍计入总数, 明细放 title。
+  const PING_GROUPS = [
+    { key: 'onway', label: '正在路上 / 进攻', color: '#4ac26b', keys: ['onMyWay', 'push', 'allIn', 'command', 'basic'] },
+    { key: 'miss', label: '敌人消失', color: '#e8b64c', keys: ['enemyMissing'] },
+    { key: 'back', label: '撤退 / 后撤', color: '#4a9eff', keys: ['getBack', 'retreat'] },
+    { key: 'assist', label: '支援 / 守住', color: '#3fbfa0', keys: ['assistMe', 'hold'] },
+    { key: 'danger', label: '危险', color: '#f2554a', keys: ['danger'] },
+    { key: 'vision', label: '视野信号', color: '#e35d8a', keys: ['needVision', 'enemyVision', 'visionCleared'] }
+  ];
+  const PING_SVG = {
+    onway: '<path d="M8 1.6 L13.2 8.4 H10.3 V14.4 H5.7 V8.4 H2.8 Z"/>',
+    miss: '<path d="M5.4 4.2a2.7 2.7 0 1 1 3.9 2.6c-.9.5-1.3 1-1.3 2v.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="8" cy="12.4" r="1.15"/>',
+    back: '<path d="M8 14.4 L2.8 7.6 H5.7 V1.6 H10.3 V7.6 H13.2 Z"/>',
+    assist: '<path d="M12 5.6A5 5 0 1 0 13 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.4 5.1 H12.6 V2.2 Z"/>',
+    danger: '<path d="M8 1.8 L15 14 H1 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 6.3 V10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="12" r="1"/>',
+    vision: '<path d="M1 8 C3.2 4.6 12.8 4.6 15 8 C12.8 11.4 3.2 11.4 1 8 Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.2"/>'
+  };
+  const pingIcon = (g, n) => `<span class="ak-ping-cell${n ? '' : ' is-zero'}" title="${escapeHtml(g.label)} ${n} 次" style="--ping-c:${g.color}">`
+    + `<span class="ak-ping-ico"><svg viewBox="0 0 16 16" aria-hidden="true">${PING_SVG[g.key]}</svg></span><b>${n}</b></span>`;
   const hasPings = norm.participants.some(p => (p.pings && p.pings.total) > 0);
   const pingsHtml = p => {
     const pg = p.pings || { total: 0, types: [] };
     if (!pg.total) return '<div class="ak-pings"><span class="ak-ping-none">—</span></div>';
+    const byKey = {};
+    for (const t of pg.types) byKey[t.key] = t.n;
+    const cells = PING_GROUPS.map(g => {
+      const n = g.keys.reduce((s, k) => s + (byKey[k] || 0), 0);
+      return pingIcon(g, n);
+    }).join('');
     const tip = pg.types.map(t => `${t.label} ${t.n}`).join(' / ');
-    const top = pg.types.slice(0, 3).map(t => `<span class="ak-ping"><i>${escapeHtml(t.label)}</i><b>${t.n}</b></span>`).join('');
-    return `<div class="ak-pings" title="${escapeHtml(tip)}"><span class="ak-ping-total"><b>${pg.total}</b><i>次</i></span>${top}</div>`;
+    return `<div class="ak-pings" title="${escapeHtml(tip)}"><span class="ak-ping-total"><b>${pg.total}</b><i>次</i></span>${cells}</div>`;
   };
 
   // (c) 顶部标题条: 模式名 + 大比分 + 元信息。
@@ -1413,25 +1465,8 @@ function renderOpggGameDetail(norm, container, options) {
     const csMin = ((p.cs || 0) / mins).toFixed(1);
     const goldMin = ((p.gold || 0) / mins).toFixed(1);
     const spellHtml = (p.spells || []).map(id => `<img class="ak-spell" src="https://ddragon.leagueoflegends.com/cdn/${version}/img/spell/${(spellMap[String(id)] || id).replace(/\.png$/, "")}.png" onerror="retryImg(this)">`).join('');
-    const runeIcon = (map, id) => id && map[id] ? `https://ddragon.leagueoflegends.com/cdn/img/${map[id]}` : null;
-    // 1.6.23: 显示完整符文页 (主系 4 + 副系 2), 老缓存只有 perkPrimary 时退回单图标。
-    // 图标只有 12px, 认不出是哪个符文 —— 完整名称放进 title (runePageText)。
-    const runeIds = (Array.isArray(p.perkIds) && p.perkIds.length) ? p.perkIds.filter(id => Number(id) > 0) : [];
-    const runeTip = typeof runePageText === 'function' ? runePageText(p) : '';
-    const runeCells = runeIds.map(id => {
-      const src = runeIcon(perkIconMap, id);
-      return src ? `<img class="ak-rune" src="${src}" onerror="retryImg(this)">` : '';
-    }).join('');
-    const legacyRune = runeIcon(perkIconMap, p.perkPrimary);
-    // 1.6.24: 12px 图标认不出符文, 悬停展开 Akari 那样的符文页卡片 (图标 + 名称 + 本局数值)。
-    // 卡片内嵌在 .ak-runecol 里, 定位由 runeHoverBind 在 mouseenter 时按鼠标位置算。
-    const runeCard = (runeCells && typeof runePageCardHtml === 'function') ? runePageCardHtml(p) : '';
-    const runeHtml = (runeCells || legacyRune)
-      ? `<div class="ak-runecol${runeCard ? ' ak-rune-hoverable' : ''}"${runeCard ? '' : (runeTip ? ` title="${escapeHtml(runeTip)}"` : '')}>`
-        + (runeCells || `<img class="ak-rune" src="${legacyRune}" onerror="retryImg(this)">`)
-        + (runeCard ? `<div class="rune-pop">${runeCard}</div>` : '')
-        + '</div>'
-      : '';
+    // 1.6.93: 概览页不再显示符文列 —— 独立「符文」页已完整列出 10 人符文页,
+    //     这里再放一竖排 12px 图标既占宽度又看不清。符文数据本身仍完整保留供符文页使用。
     const itemHtml = (p.items || []).slice(0, 7).map((id, i) => `<img class="ak-item${i === (p.items || []).length - 1 ? ' ak-trinket' : ''}" src="${itemIcon(id)}" onerror="retryImg(this)">`).join('');
     const posText = hasRealPositions(norm) ? (POS_MAP[p.position] || '') : '';
     const score = rating(p).toFixed(1);
@@ -1487,9 +1522,8 @@ function renderOpggGameDetail(norm, container, options) {
         <span>补刀 <b>${p.cs || 0}</b><em>${csMin}/分</em></span>
         <span>经济 <b>${((p.gold || 0) / 1000).toFixed(1)}k</b><em>${goldMin}/分</em></span>
       </div>
-      ${hasCasts ? `<div class="ak-castslot">${castsHtml(p)}</div>` : ''}
+      ${hasCasts ? `<div class="ak-castslot">${castsHtml(p, idx)}</div>` : ''}
       ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}
-      <div class="ak-runeslot">${runeHtml}</div>
       <div class="ak-radarwrap">${radarPcts(p)}${radarSvg(p)}</div>
       </div>
       ${feats}
@@ -1523,8 +1557,7 @@ function renderOpggGameDetail(norm, container, options) {
         <span class="ak-c-stats">视野 / 补刀 / 经济</span>
         ${hasCasts ? '<span class="ak-c-casts">技能释放</span>' : ''}
         ${hasPings ? '<span class="ak-c-pings">信号</span>' : ''}
-        <span class="ak-c-runes">符文</span>
-        <span class="ak-c-radar">占比</span>
+        <span class="ak-c-radar">能力 / 占比</span>
       </div>
       ${list.map(p => playerRow(p, tid, norm.participants.indexOf(p))).join('')}
     </div>`;
@@ -1613,6 +1646,41 @@ function renderOpggGameDetail(norm, container, options) {
         mode: norm.mode
       });
     });
+  }
+  // 1.6.93: 英雄 Q/W/E/R 技能图标异步补渲染 —— 首屏用字母占位不阻塞,
+  //     拉到 champion detail 后只替换 [data-cast-cell] 里的占位, 不重绘整个详情。
+  //     按英雄 key 去重 + 结果缓存, 10 人同英雄只需一次请求。
+  if (hasCasts && typeof lolAPI !== 'undefined' && typeof lolAPI.getChampionDetail === 'function') {
+    const cells = [...container.querySelectorAll('[data-cast-cell]')];
+    const keys = [...new Set(cells.map(el => el.dataset.champ).filter(Boolean))];
+    const cache = (window.__akChampSpells || (window.__akChampSpells = {}));
+    const tasks = keys.map(async key => {
+      if (cache[key]) return [key, cache[key]];
+      try {
+        const d = await lolAPI.getChampionDetail(version, key);
+        const spells = (d && Array.isArray(d.spells) ? d.spells : [])
+          .slice(0, 4).map(s => (s && s.image && s.image.full) ? s.image.full : '');
+        cache[key] = spells.length ? spells : null;
+        return [key, cache[key]];
+      } catch (e) { cache[key] = null; return [key, null]; }
+    });
+    Promise.all(tasks).then(entries => {
+      const map = Object.fromEntries(entries);
+      for (const el of cells) {
+        const spells = map[el.dataset.champ];
+        if (!spells) continue;
+        for (const ph of el.querySelectorAll('.ak-cast-ph[data-slot]')) {
+          const full = spells[Number(ph.dataset.slot)];
+          if (!full) continue;
+          const img = document.createElement('img');
+          img.className = 'ak-cast-img';
+          img.alt = '';
+          img.src = `${CDN}/${version}/img/spell/${full}`;
+          img.onerror = () => { img.style.visibility = 'hidden'; };
+          ph.replaceWith(img);
+        }
+      }
+    }).catch(() => {});
   }
   // 1.6.91: 强化元数据异步补渲染 —— 首屏不阻塞 CDN, 拉到后只替换强化列 (不重绘整个详情)。
   if (hasAugs && typeof loadHexAugments === 'function') {

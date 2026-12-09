@@ -25,11 +25,17 @@ ok('normalizeGame 两条分支都映射完整符文', () => {
     'SGP 分支不应再手写只取第一个符文的映射');
 });
 
-ok('详情页渲染完整符文 + title', () => {
-  assert.ok(hex.includes('p.perkIds'), '详情页应读 perkIds');
-  assert.ok(hex.includes('runePageText(p)'), '详情页应把符文名称写进 title');
-  assert.ok(hex.includes('ak-runecol'), '沿用 ak-runecol 容器');
-  assert.ok(hex.includes('legacyRune'), '老缓存只有 perkPrimary 时要能退回单图标');
+ok('1.6.93: 独立「符文」页仍完整, 概览页已移除符文列', () => {
+  // 需求变更: 用户明确「战绩详情概览可以不需要符文字段 有单独的页面」。
+  // 概览以前那竖排 12px 小图标看不清又占宽度, 现已从 playerRow / 列头移除;
+  // 10 人完整符文页仍由 ogdRunesHtml + runePageCardHtml 提供, 不能一起删掉。
+  assert.ok(hex.includes('function ogdRunesHtml('), '独立符文页渲染函数应仍在');
+  assert.ok(hex.includes('runePageCardHtml(p)'), '符文页仍复用完整符文卡');
+  assert.ok(hex.includes('data-pane="runes"'), '符文页签应仍在');
+  assert.ok(!hex.includes('ak-runeslot'), '概览页不应再渲染符文列容器');
+  assert.ok(!hex.includes('ak-c-runes'), '概览页列头不应再有「符文」');
+  // 战绩卡 (首页) 的符文悬停卡片是另一处 UI, 不受概览改动影响
+  assert.ok(home.includes('const runeCard = typeof runePageCardHtml'), '首页战绩卡符文卡不受影响');
 });
 
 ok('战绩卡符文列带悬停卡片 (无卡片时才退回 title)', () => {
