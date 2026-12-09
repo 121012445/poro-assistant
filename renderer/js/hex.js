@@ -1410,7 +1410,18 @@ function renderOpggGameDetail(norm, container, options) {
   const withTimeline = !!(options && options.withTimeline);
   const tabs = [['summary', '概览'], ['data', '数据'], ['runes', '符文']];
   if (withTimeline) tabs.push(['events', '事件'], ['curve', '曲线']);
+  // 1.6.90: 战绩长图 —— 用图的视觉语言重排 10 人数据, 可生成 PNG 分享。
+  const hasPoster = (typeof PoroMatchPoster !== 'undefined' && PoroMatchPoster && typeof PoroMatchPoster.build === 'function');
+  if (hasPoster) tabs.push(['poster', '战绩长图']);
   const ctx = { teams, tids, rating };
+  // 长图 HTML: 用 transform 缩放到弹窗宽度内预览 (原图 720px), 不改动 build 的原始输出。
+  const posterHtml = hasPoster
+    ? (() => {
+      const raw = PoroMatchPoster.build(norm, { myPuuid: cachedSummoner && cachedSummoner.puuid, mode: norm.mode });
+      if (!raw) return '<div class="ogd-empty">这局没有可渲染的玩家数据</div>';
+      return `<div class="mp-preview"><div class="mp-genbar"><span>按参考图样式排版的 10 人详情，可直接生成 PNG 分享</span><button class="btn-secondary" type="button" data-gen-poster>生成战绩长图</button></div><div class="mp-preview-stage">${raw}</div></div>`;
+    })()
+    : '';
   container.innerHTML = `
     <div class="ogd-wrap">
       <div class="ogd-top">
@@ -1428,6 +1439,7 @@ function renderOpggGameDetail(norm, container, options) {
       <div class="ogd-pane" data-pane="runes">${ogdRunesHtml(norm, ctx)}</div>
       ${withTimeline ? `<div class="ogd-pane" data-pane="events"><div class="ogd-empty">时间线加载中…</div></div>
       <div class="ogd-pane" data-pane="curve"><div class="ogd-empty">复盘加载中…</div></div>` : ''}
+      ${hasPoster ? `<div class="ogd-pane" data-pane="poster">${posterHtml}</div>` : ''}
     </div>`;
   // 标签切换: 就地显示/隐藏, 不重渲染 —— 详情里的图片与状态都不该被重建。
   // 必须 stopPropagation, 详情整体挂在卡片 onclick 上。
@@ -1465,6 +1477,17 @@ function renderOpggGameDetail(norm, container, options) {
     });
   } else if (bcBtn) {
     bcBtn.remove();
+  }
+  // 1.6.90: 生成战绩长图。必须 stopPropagation —— 详情挂在卡片 onclick 上, 冒泡会折叠详情。
+  const genBtn = container.querySelector('[data-gen-poster]');
+  if (genBtn && hasPoster) {
+    genBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      PoroMatchPoster.save(norm, {
+        myPuuid: cachedSummoner && cachedSummoner.puuid,
+        mode: norm.mode
+      });
+    });
   }
 }
 

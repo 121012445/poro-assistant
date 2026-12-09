@@ -2058,3 +2058,92 @@ body.dark .pp-aug-share em { background: linear-gradient(90deg, #8a6420, #e0b76a
 .pp-aug-f { display: flex; justify-content: space-between; align-items: center; font-size: 10px; }
 .pp-aug-f b { color: var(--pp-ink-2); }
 .pp-aug-f i { font-style: normal; }
+
+/* ========== 战绩长图 (match-poster) 深色科技风 — 固定配色不随主题变 ========== */
+/* 参照第三方战绩详情图: 蓝红分队 / 横向密铺 / 强化词条 / 数据条 / 符文页 */
+.mp-wrap { width: 720px; box-sizing: border-box; padding: 16px 18px 14px; background: #12151f;
+  background-image: radial-gradient(1200px 400px at 50% -10%, #1b2440 0%, transparent 70%);
+  color: #e8ecf5; font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; font-size: 12px; }
+
+.mp-top { display: flex; align-items: flex-start; justify-content: space-between; padding: 2px 2px 14px; border-bottom: 1px solid #2a3350; }
+.mp-tl { display: flex; flex-direction: column; gap: 4px; }
+.mp-tl b { font-size: 22px; font-weight: 700; letter-spacing: .02em; }
+.mp-tl span { font-size: 11px; color: #8b96b3; }
+.mp-score { display: flex; align-items: baseline; gap: 6px; }
+.mp-score b { font-size: 34px; font-weight: 800; color: #7f8aa8; font-variant-numeric: tabular-nums; line-height: 1; }
+.mp-score b.w { color: #fff; }
+.mp-score b:first-child.w { color: #5aa8ff; text-shadow: 0 0 18px rgba(90,168,255,.4); }
+.mp-score b:last-child.w { color: #ff6b7a; text-shadow: 0 0 18px rgba(255,107,122,.4); }
+.mp-score i { font-style: normal; font-size: 22px; color: #55607c; }
+
+.mp-team { margin-top: 12px; border: 1px solid #2a3350; border-radius: var(--radius-xs); overflow: hidden; }
+.mp-team.mp-win { border-color: #2e5a8f; box-shadow: inset 3px 0 0 #4f9bff; }
+.mp-team.mp-loss { border-color: #7a3040; box-shadow: inset 3px 0 0 #d05263; }
+.mp-thead { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 12px;
+  background: linear-gradient(90deg, #1b2740, #161c2c); border-bottom: 1px solid #2a3350; }
+.mp-loss .mp-thead { background: linear-gradient(90deg, #301c28, #1c1620); }
+.mp-side { font-weight: 700; }
+.mp-win .mp-side { color: #6fb0ff; } .mp-loss .mp-side { color: #ff7a8a; }
+.mp-res { padding: 1px 8px; border-radius: var(--radius-xs); font-size: 11px; font-weight: 700; }
+.mp-win .mp-res { color: #6fb0ff; background: rgba(79,155,255,.14); }
+.mp-loss .mp-res { color: #ff7a8a; background: rgba(208,82,99,.14); }
+.mp-kd { color: #cfd7ea; font-variant-numeric: tabular-nums; }
+.mp-gold { color: #e0b76a; font-variant-numeric: tabular-nums; }
+.mp-obj { margin-left: auto; color: #7f8aa8; font-size: 10.5px; }
+
+.mp-row { display: grid; grid-template-columns: 148px 160px 110px 108px 68px 54px; align-items: center; gap: 7px;
+  padding: 7px 10px; border-bottom: 1px solid #232b40; }
+.mp-row:last-child { border-bottom: 0; }
+.mp-row.mp-me { background: rgba(90,168,255,.06); }
+.mp-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mp-champ { position: relative; flex: 0 0 auto; }
+.mp-champ img { width: 44px; height: 44px; border-radius: var(--radius-xs); display: block; background: #1a2133; }
+.mp-lv { position: absolute; bottom: -2px; right: -2px; min-width: 16px; padding: 0 3px; text-align: center;
+  font-size: 10px; font-weight: 700; color: #fff; background: #2b3550; border: 1px solid #3d4a6b; border-radius: var(--radius-xs); }
+.mp-id { min-width: 0; }
+.mp-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-kda { font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.mp-kda b { font-weight: 700; } .mp-kda b:first-child { color: #eaf1ff; }
+.mp-sub { font-size: 10px; color: #8b96b3; margin-top: 1px; white-space: nowrap; }
+
+.mp-augs { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mp-aug { display: flex; align-items: center; gap: 5px; height: 17px; padding: 0 6px; border-radius: var(--radius-xs);
+  background: #1a2233; border-left: 2px solid #4a5a7a; font-size: 10.5px; color: #cdd6e8; }
+.mp-aug img { width: 13px; height: 13px; border-radius: var(--radius-xs); }
+.mp-aug span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-aug[data-r] { border-left-color: #e0b76a; }
+.mp-aug-empty { font-size: 10px; color: #6b7692; }
+
+.mp-mid { display: flex; flex-direction: column; gap: 4px; }
+.mp-spells { display: flex; gap: 3px; }
+.mp-spells img { width: 20px; height: 20px; border-radius: var(--radius-xs); background: #1a2133; }
+.mp-items { display: grid; grid-template-columns: repeat(4, 20px); gap: 2px; }
+.mp-items img { width: 20px; height: 20px; border-radius: var(--radius-xs); background: #1a2133; }
+
+.mp-bars { display: flex; flex-direction: column; gap: 3px; }
+.mp-bar { display: flex; align-items: center; gap: 4px; height: 12px; }
+.mp-bar-v { width: 34px; text-align: right; font-size: 10px; color: #aab4cd; font-variant-numeric: tabular-nums; }
+.mp-bar-t { position: relative; flex: 1; height: 6px; border-radius: var(--radius-xs); background: #222a3e; overflow: hidden; }
+.mp-bar-t em { display: block; height: 100%; border-radius: var(--radius-xs); }
+.mp-dmg .mp-bar-t em { background: linear-gradient(90deg, #b8663f, #e08c5a); }
+.mp-taken .mp-bar-t em { background: linear-gradient(90deg, #3f6fb8, #5b9fd7); }
+.mp-heal .mp-bar-t em { background: linear-gradient(90deg, #3f8a6f, #5fc79a); }
+
+.mp-stats { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #8b96b3; }
+.mp-stats span { display: flex; justify-content: space-between; }
+.mp-stats b { color: #cfd7ea; font-variant-numeric: tabular-nums; }
+.mp-runes { display: flex; flex-wrap: wrap; gap: 2px; align-content: flex-start; }
+.mp-runes img { width: 22px; height: 22px; border-radius: var(--radius-xs); padding: 2px; background: #1a2133;
+  box-shadow: 0 0 0 1px #6d5327, inset 0 0 0 1px #2b3550; }
+.mp-rune-ph { color: #5a6480; }
+
+.mp-foot { margin-top: 12px; text-align: right; font-size: 10px; color: #5f6a86; }
+
+/* 战绩长图预览区 (详情弹窗内) — 只用于主窗口, 缩放适配弹窗宽度 */
+.mp-preview { display: flex; flex-direction: column; gap: 10px; }
+.mp-genbar { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--surface-1); }
+.mp-genbar span { font-size: 11px; color: var(--text-muted); }
+.mp-preview-stage { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 8px;
+  background: #0d1018; display: flex; justify-content: center; }
+.mp-preview-stage .mp-wrap { zoom: .88; flex: 0 0 auto; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
