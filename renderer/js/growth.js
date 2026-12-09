@@ -358,6 +358,93 @@ function growthHistoryHtml(ledger) {
   </section>`;
 }
 
+// ---------- 1.6.84: 反制矩阵 / 赛季战力报告 / 隐藏分 ----------
+let growthCounterState = { myChamp: 0 };
+function growthCounterSet(key, value) {
+  growthCounterState[key] = key === 'myChamp' ? (Number(value) || 0) : value;
+  renderGrowthPage();
+}
+
+// 同局段位校准结果 (用户主动点按钮才产生, 重绘时保留)
+let growthPeerSignal = null;
+let growthCalibrating = false;
+
+// 本机当前排位条目: 只读首页已有的 rankCache, 不发请求 (成长页保持零等待)
+function growthRankEntry(puuid) {
+  try {
+    const cached = (typeof rankCache !== 'undefined' && puuid) ? rankCache[puuid] : null;
+    const qm = cached && (cached.queueMap || cached);
+    return qm && (qm.RANKED_SOLO_5x5 || qm.RANKED_FLEX_SR) || null;
+  } catch (e) { return null; }
+}
+
+function growthMmrHtml(puuid, entry) {
+  if (typeof PoroMmr === 'undefined') return '';
+  if (!entry || !entry.tier) {
+    return `<section class="gw-card"><div class="gw-head"><b>隐藏分估算</b><span>未定级</span></div>
+      <div class="gw-empty">需要先在首页加载到自己的排位段位；没有显示段位就没有可校准的基准，不会给一个凭空数字。</div></section>`;
+  }
+  const samples = (typeof PoroLp !== 'undefined') ? PoroLp.readList() : [];
+  const lp = PoroMmr.inferFromLp(samples, entry, 'RANKED_SOLO_5x5');
+  const result = PoroMmr.combine(lp, growthPeerSignal, entry);
+  const btn = growthCalibrating
+    ? '<button type="button" class="mmr-btn" disabled>校准中…</button>'
+    : `<button type="button" class="mmr-btn" onclick="growthMmrCalibrate()">${growthPeerSignal ? '重新用同局段位校准' : '用同局段位校准'}</button>`;
+  return `<section class="gw-card" id="growthMmrCard">
+    <div class="gw-head"><b>隐藏分估算</b><span>可验证 · 非官方</span></div>
+    ${PoroMmr.panelHtml(result)}
+    <div class="mmr-action">${btn}<span>校准会查询最近几局同场玩家的段位，需要几秒</span></div>
+  </section>`;
+}
+
+/** 主动校准: 读最近对局里其他玩家的段位, 作为独立的第二信号 */
+async function growthMmrCalibrate() {
+  if (growthCalibrating) return;
+  const card = document.getElementById('growthMmrCard');
+  growthCalibrating = true;
+  if (card) {
+    const b = card.querySelector('.mmr-btn');
+    if (b) { b.disabled = true; b.textContent = '校准中…'; }
+  }
+  try {
+    const puuid = (typeof homeGamesOwner === 'string' && homeGamesOwner) || window._myPuuid || '';
+    const games = (Array.isArray(homeGamesData) ? homeGamesData : []).slice(0, 6);
+    const ids = [];
+    const seen = new Set();
+    for (const g of games) {
+      for (const p of (g && g.participants) || []) {
+        if (p && p.puuid && p.puuid !== puuid && !seen.has(p.puuid)) { seen.add(p.puuid); ids.push(p.puuid); }
+      }
+    }
+    if (!ids.length || !lolAPI || !lolAPI.lcuRequest) {
+      growthPeerSignal = { ready: false, reason: '最近战绩里没有其他玩家的段位可查' };
+    } else {
+      const queueMaps = [];
+      // 分批并发, 避免一次 40+ 请求把 LCU 打爆
+      for (let i = 0; i < ids.length && i < 40; i += 6) {
+        const batch = ids.slice(i, i + 6);
+        const got = await Promise.all(batch.map(async id => {
+          try {
+            const r = await lolAPI.lcuRequest('GET', '/lol-ranked/v1/cached-ranked-stats/' + encodeURIComponent(id));
+            return r && (r.queueMap || r) || null;
+          } catch (e) { return null; }
+        }));
+        queueMaps.push(...got.filter(Boolean));
+      }
+      const entry = growthRankEntry(puuid);
+      growthPeerSignal = PoroMmr.inferFromPeers(
+        queueMaps.map(q => q.RANKED_SOLO_5x5 || q.RANKED_FLEX_SR).filter(Boolean),
+        entry
+      );
+    }
+  } catch (e) {
+    growthPeerSignal = { ready: false, reason: '校准失败，请重试' };
+  } finally {
+    growthCalibrating = false;
+    renderGrowthPage();
+  }
+}
+
 function renderGrowthPage() {
   const box = document.getElementById('growthPanel');
   if (!box) return;
@@ -398,6 +485,15 @@ function renderGrowthPage() {
       <div class="gw-head"><b>长期趋势</b><span>本机累计 ${trend.total} 局</span></div>
       ${growthTrendHtml(trend)}
     </section>
+    ${typeof PoroSeason !== 'undefined' ? `<section class="gw-card">
+      <div class="gw-head"><b>赛季战力报告</b><span>近 90 天 vs 前 90 天</span></div>
+      ${PoroSeason.panelHtml(PoroSeason.build(ledger, { now: Date.now() }), growthChampName)}
+    </section>` : ''}
+    ${typeof PoroCounter !== 'undefined' ? `<section class="gw-card">
+      <div class="gw-head"><b>我的反制矩阵</b><span>只统计完整 10 人的对局</span></div>
+      ${PoroCounter.panelHtml(PoroCounter.build(games, puuid), growthCounterState, growthChampName)}
+    </section>` : ''}
+    ${growthMmrHtml(puuid, growthRankEntry(puuid))}
     ${growthMistakesHtml()}
     ${growthAugmentHtml(ledger)}
     ${growthHistoryHtml(ledger)}`;

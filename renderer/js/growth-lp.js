@@ -77,7 +77,11 @@
     const key = s.queue || 'RANKED_SOLO_5x5';
     const day = dayKey(s.t);
     const idx = arr.findIndex(x => (x.queue || 'RANKED_SOLO_5x5') === key && dayKey(x.t) === day);
+    // 1.6.84: 补存赛季累计胜负场数。隐藏分反演需要「这段 LP 变化对应几胜几负」,
+    // 没有这两个数就只能按段位表拍脑袋。老采样没有这两个字段, 读取端会跳过对应区间。
     const rec = { t: s.t, queue: key, tier: s.tier, division: s.division || '', leaguePoints: Number(s.leaguePoints) || 0, abs: absLp(s) };
+    if (s.wins != null && Number.isFinite(Number(s.wins))) rec.wins = Number(s.wins);
+    if (s.losses != null && Number.isFinite(Number(s.losses))) rec.losses = Number(s.losses);
     if (idx >= 0) arr[idx] = rec; else arr.push(rec);
     arr.sort((a, b) => a.t - b.t);
     return arr.length > MAX_SAMPLES ? arr.slice(arr.length - MAX_SAMPLES) : arr;
@@ -199,7 +203,8 @@
     if (!entry || !entry.tier) return;
     const list = appendSample(readList(), {
       t: Date.now(), queue,
-      tier: entry.tier, division: entry.division, leaguePoints: entry.leaguePoints
+      tier: entry.tier, division: entry.division, leaguePoints: entry.leaguePoints,
+      wins: entry.wins, losses: entry.losses
     });
     writeList(list);
   }

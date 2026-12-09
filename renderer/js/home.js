@@ -2172,10 +2172,23 @@ function buildHomeMmr(qm,modeStats,wr,s) {
     }
     const soloWr = seasonWrOfQ(soloQf) ?? recentWrOf(["单双排", "排位·单双排"]) ?? wr;
     const flexWr = seasonWrOfQ(flexQf) ?? recentWrOf(["灵活组排", "排位·灵活组排"]) ?? wr;
-    const soloM = mmrFromRanked(soloQf?.tier, soloQf?.division, soloQf?.leaguePoints, soloWr);
-    if (soloM) mmrChips.push(["单双排", soloM]);
-    const flexM = mmrFromRanked(flexQf?.tier, flexQf?.division, flexQf?.leaguePoints, flexWr);
-    if (flexM) mmrChips.push(["灵活组排", flexM]);
+    // 1.6.84: 排位隐藏分优先用 LP 反演 (可从每胜/每负的 LP 增量反推, 见 mmr-model.js),
+    // 只有采样不够时才退回旧的段位基准公式。成长页还有同局段位的第二信号, 数字可能略有差异。
+    const estimatedMmr = (q, queue, fallbackWr) => {
+      if (typeof PoroMmr !== 'undefined' && typeof PoroLp !== 'undefined') {
+        try {
+          const sig = PoroMmr.inferFromLp(PoroLp.readList(), q, queue);
+          if (sig.ready) return { v: sig.mmr, tip: `LP 反演估算：每胜 +${sig.gainWin} / 每负 ${sig.gainLoss}（非官方，明细见成长页）` };
+        } catch (e) {}
+      }
+      return { v: mmrFromRanked(q?.tier, q?.division, q?.leaguePoints, fallbackWr), tip: '段位基准估算（LP 采样不足，非官方）' };
+    };
+    const se = estimatedMmr(soloQf, 'RANKED_SOLO_5x5', soloWr);
+    const soloM = se.v;
+    if (soloM) mmrChips.push(["单双排", soloM, se.tip]);
+    const fe = estimatedMmr(flexQf, 'RANKED_FLEX_SR', flexWr);
+    const flexM = fe.v;
+    if (flexM) mmrChips.push(["灵活组排", flexM, fe.tip]);
     // 海克斯大乱斗: 优先海斗排位段位 (打过海斗排位时), 否则用 胜率+KDA 独立估算
     const jadeQ = qm.JADE_RANKED_SOLO_5x5;
     const jadeAgg = recentAggOf(["海克斯大乱斗"]);
