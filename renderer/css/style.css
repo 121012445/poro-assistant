@@ -819,7 +819,7 @@ body {
 /* 列头: 列宽与 .ak-rowmain 一一对应 */
 .ak-team { overflow-x: auto; }
 /* 1.6.96: 六项数据竖排一列 (148px), 比 1.6.94 的「三条 + 右侧小格」(252px) 窄 104px */
-.ak-row, .ak-colhead { min-width: 1150px; }
+.ak-row, .ak-colhead { min-width: 1180px; }
 .ak-colhead { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--text-muted); border-bottom: 1px solid var(--border); box-sizing: border-box; }
 .ak-c-player { flex: 1 1 190px; min-width: 165px; }
 .ak-c-augs { flex: 1 1 172px; min-width: 0; }
@@ -829,7 +829,7 @@ body {
 .ak-c-bars i { font-style: normal; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--border); }
 .ak-c-casts { flex: 0 0 80px; }
 .ak-c-pings { flex: 0 0 80px; }
-.ak-c-radar { flex: 0 0 196px; text-align: center; }
+.ak-c-radar { flex: 0 0 220px; text-align: center; }
 .ak-c-panel { flex: 0 0 96px; }
 
 .ak-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm); box-sizing: border-box; }
@@ -914,26 +914,27 @@ body {
 .ak-sbar-l { flex: 0 0 24px; font-size: var(--fs-2xs); color: var(--text-muted); line-height: 14px; }
 .ak-sbar-v { flex: 1 1 auto; text-align: right; font-size: var(--fs-xs); font-weight: 700; color: var(--text-secondary); font-variant-numeric: tabular-nums; line-height: 14px; white-space: nowrap; }
 .ak-sbar-p { flex: 0 0 28px; text-align: right; font-style: normal; font-size: var(--fs-2xs); color: var(--text-muted); font-variant-numeric: tabular-nums; line-height: 14px; }
-.ak-sbar-t { height: 4px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
-.ak-sbar-t em { display: block; height: 100%; border-radius: inherit; }
+.ak-sbar-t { height: 5px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
+/* 参考图的条右端是箭头尖 (左侧圆角保留), 用 clip-path 切一个 5px 尖角 */
+.ak-sbar-t em { display: block; height: 100%; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%); }
 /* 六项语义色 (与参考图一致: 数值本身带颜色, 条同色)。浅色取深一档保证 12px 粗体对比度,
    深色主题在下方统一换成亮一档 —— 两个主题都要能一眼分出六项。 */
 .ak-sbar-dmg .ak-sbar-v { color: #c2410c; }
 .ak-sbar-dmg .ak-sbar-t em { background: #c2410c; }
-.ak-sbar-taken .ak-sbar-v { color: #b91c1c; }
-.ak-sbar-taken .ak-sbar-t em { background: #b91c1c; }
+.ak-sbar-taken .ak-sbar-v { color: var(--data-blue); }
+.ak-sbar-taken .ak-sbar-t em { background: var(--data-blue); }
 .ak-sbar-heal .ak-sbar-v { color: #15803d; }
 .ak-sbar-heal .ak-sbar-t em { background: #15803d; }
 .ak-sbar-vision .ak-sbar-v { color: #0f766e; }
 .ak-sbar-vision .ak-sbar-t em { background: #0f766e; }
-.ak-sbar-cs .ak-sbar-v { color: var(--data-blue); }
-.ak-sbar-cs .ak-sbar-t em { background: var(--data-blue); }
+.ak-sbar-cs .ak-sbar-v { color: var(--text-secondary); }
+.ak-sbar-cs .ak-sbar-t em { background: var(--text-secondary); }
 .ak-sbar-gold .ak-sbar-v { color: var(--data-gold); }
 .ak-sbar-gold .ak-sbar-t em { background: var(--data-gold); }
 body.dark .ak-sbar-dmg .ak-sbar-v { color: #e08c5a; }
 body.dark .ak-sbar-dmg .ak-sbar-t em { background: #e08c5a; }
-body.dark .ak-sbar-taken .ak-sbar-v { color: #e2705f; }
-body.dark .ak-sbar-taken .ak-sbar-t em { background: #e2705f; }
+body.dark .ak-sbar-taken .ak-sbar-v { color: #6aa9f0; }
+body.dark .ak-sbar-taken .ak-sbar-t em { background: #6aa9f0; }
 body.dark .ak-sbar-heal .ak-sbar-v { color: #5fc79a; }
 body.dark .ak-sbar-heal .ak-sbar-t em { background: #5fc79a; }
 body.dark .ak-sbar-vision .ak-sbar-v { color: #4ecdc4; }
@@ -970,18 +971,16 @@ body.dark .ak-sbar-vision .ak-sbar-t em { background: #4ecdc4; }
 .ak-runecol { display: grid; grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 2px; flex-shrink: 0; align-content: center; }
 .ak-rune { width: 12px; height: 12px; border-radius: 50%; background: #1c1c1f; padding: 1px; box-sizing: border-box; display: block; }
 
-/* 1.6.93: 能力图放大到 104px, 六个角外侧标出能力名; 旁列保留伤害/承伤占比 */
-.ak-radarwrap { flex: 0 0 196px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-right: 4px; box-sizing: border-box; }
+/* 1.6.97: 能力图改成参考图的五边形五项 (参团/分均输出/分均承伤/输出转化/承伤转化),
+   每个角两行「能力名 + 真实数值」, 不再在旁边另挂一对百分比。列宽按左右角标签宽度给到 208px。 */
+.ak-radarwrap { flex: 0 0 220px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .ak-radar { flex-shrink: 0; display: block; }
 .ak-radar-grid { fill: none; stroke: var(--border); stroke-width: 1; }
 .ak-radar-spoke { stroke: var(--border); stroke-width: .7; opacity: .7; }
-.ak-radar-lbl { fill: var(--text-secondary); font-size: 11px; font-family: inherit; }
+.ak-radar-lbl { fill: var(--text-muted); font-size: var(--fs-2xs); font-family: inherit; }
+.ak-radar-val { fill: var(--text-primary); font-size: var(--fs-xs); font-weight: 700; font-family: inherit; font-variant-numeric: tabular-nums; }
 .ak-radar-fill { fill: color-mix(in srgb, var(--data-blue) 34%, transparent); stroke: var(--data-blue); stroke-width: 1.4; }
 .ak-loss .ak-radar-fill { fill: color-mix(in srgb, var(--negative) 30%, transparent); stroke: var(--negative); }
-.ak-rpct { display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
-.ak-rpct span { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
-.ak-rpct b { font-weight: 700; color: var(--text-primary); font-size: var(--fs-xs); }
-.ak-rpct i { font-style: normal; color: var(--text-muted); }
 
 /* 1.6.95: 属性面板列 (攻击/法强/护甲/魔抗/生命/移速)
    数据来自 DETAILS 时间轴最后一帧的 championStats; 每格底部绿条是按 10 人 min-max 归一的位置指示。 */

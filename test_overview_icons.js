@@ -63,14 +63,25 @@ ok('概览不再渲染符文列, 符文页照常完整', () => {
     '独立符文页仍在, 用户仍可一次看全 10 人符文');
 });
 
-// ---------- 4) 能力图放大 + 六角能力名 ----------
-ok('雷达图画布放大到 136px, 六角均有中文标签', () => {
-  assert.ok(hex.includes('viewBox="0 0 136 136" width="136" height="136"'), '画布应放大到 136px');
-  assert.ok(hex.includes('ak-radar-lbl'), '应输出角标签');
-  assert.ok(hex.includes('ak-radar-spoke'), '应有六条轴线便于对应角度');
-  assert.ok(css.includes('.ak-radar-lbl'), '角标签应有样式');
-  assert.ok(/\.ak-radarwrap \{[^}]*flex: 0 0 196px/.test(css), '列宽应容纳放大后的雷达');
-  assert.ok(/\.ak-rowmain \{[^}]*min-height: 140px/.test(css), '行高应同步加高, 不然内容被裁');
+// ---------- 4) 1.6.97: 能力图 = 参考图的五边形五项, 每角「名称 + 真实数值」 ----------
+ok('能力图是五边形, 五项分别是 参团/分均输出/分均承伤/输出转化/承伤转化', () => {
+  const seg = hex.slice(hex.indexOf('const RADAR_AXES'), hex.indexOf('const radarMax'));
+  for (const name of ['参团', '分均输出', '分均承伤', '输出转化', '承伤转化']) {
+    assert.ok(seg.includes("'" + name + "'"), '应包含能力 ' + name);
+  }
+  assert.ok(hex.includes('Math.PI * 2 / N') && hex.includes('N = 5'), '应按 5 等分画角');
+  assert.ok(hex.includes('const VBW = 220, VBH = 156'), '画布应容得下两侧文字');
+  assert.ok(hex.includes('ak-radar-val'), '每个角都要输出数值, 不只是名称');
+  assert.ok(css.includes('.ak-radar-val'), '数值应有独立样式');
+  assert.ok(/\.ak-radarwrap \{[^}]*flex: 0 0 220px/.test(css), '列宽应容纳五角标签');
+});
+
+ok('能力图不再用「占全场最高」的六边形, 转化率按参考图口径可复算', () => {
+  assert.ok(!hex.includes("['dmg', '伤害'], ['dmgTaken', '承伤']"), '旧的六维原始值口径应已移除');
+  assert.ok(hex.includes('takenConv') && hex.includes('dmgConv'), '应输出两项转化率');
+  assert.ok(hex.includes("conv(p.dmgTaken, sumTaken)"), '承伤转化 = 承伤占队比 ÷ 经济占队比');
+  assert.ok(hex.includes('0.12 + 0.88 * Math.min(1'), '形状归一应留 12% 下限, 顶点不塌到圆心');
+  assert.ok(!hex.includes('radarPcts'), '旧的旁挂百分比应已移除');
 });
 
 // ---------- 5) 浅色主题强化图标对比度 ----------
@@ -90,7 +101,9 @@ ok('伤害/承伤/治疗/视野/补刀/经济 六项竖排同一列, 每项各�
   assert.ok(!hex.includes('ak-sbar-x'), '1.6.94 的右侧小格应已移除 (数值被拆成两段)');
   assert.ok(hex.includes('class="ak-sbar-top"'), '每项应为「标签|数值|占比」+ 下方整宽条的两行结构');
   assert.ok(/\.ak-bars \{[^}]*flex: 0 0 148px/.test(css), '六行竖排后列宽应收到 148px');
-  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1150px/.test(css), '整行最小宽度应随之收窄');
+  assert.ok(hex.includes("const wFmt = v => (v >= 10000"), '上万数据按参考图用「万」');
+  assert.ok(/\.ak-sbar-t em \{[^}]*clip-path: polygon/.test(css), '条右端应有箭头尖 (参考图形状)');
+  assert.ok(/\.ak-row, \.ak-colhead \{[^}]*min-width: 1180px/.test(css), '整行最小宽度应随五边形列宽调整');
 });
 
 ok('强化词条按稀有度分色 (白银/黄金/棱彩)', () => {
@@ -109,12 +122,15 @@ ok('成就标签按类型分色, 不再统一金色', () => {
 });
 
 // ---------- 7) 1.6.95: 属性面板列 (数据来自 DETAILS 时间轴最后一帧) ----------
-ok('属性面板列接在概览最右, LCU 对局不渲染', () => {
+ok('属性面板紧跟强化词条/技能装备之前 (与参考图同位), LCU 对局不渲染', () => {
+  assert.ok(hex.indexOf('${panelCell(idx)}') > hex.indexOf('data-aug-cell'), '面板应在强化词条之后');
+  assert.ok(hex.indexOf('${panelCell(idx)}') < hex.indexOf('<div class="ak-mid">'), '面板应在技能/装备之前');
   assert.ok(hex.includes('HEX_PANEL_FIELDS'), '应有六项面板字段表');
   assert.ok(hex.includes('data-panel-cell='), '应有可异步补渲染的面板容器');
   assert.ok(hex.includes('const panelOn = !!(options && options.withTimeline'), '只有 SGP 时间轴对局才出该列');
   assert.ok(hex.includes('<span class="ak-c-panel">属性面板</span>'), '列头应存在');
   assert.ok(/\.ak-c-panel \{[^}]*flex: 0 0 96px/.test(css) && /\.ak-panel \{[^}]*flex: 0 0 96px/.test(css), '列宽应一致');
+  assert.ok(hex.indexOf('<span class="ak-c-panel">属性面板</span>') < hex.indexOf('<span class="ak-c-mid">技能 / 装备</span>'), '列头顺序应与行内一致');
 });
 
 ok('面板数据取自 frames 最后一帧的 championStats', () => {

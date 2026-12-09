@@ -1365,41 +1365,64 @@ function renderOpggGameDetail(norm, container, options) {
       + `<div class="ak-sbar-t"><em style="width:${w.toFixed(1)}%"></em></div></div>`;
   };
   const kFmt = v => (v / 1000).toFixed(1) + 'k';
-  // ---- 1.6.92: 补齐参考图里靠真实数据就能做的部分 ----
-  // (a) 六边形雷达: 伤害/承伤/治疗/经济/补刀/视野 六维, 全部按「占全场最高」归一。
-  //     1.6.93: 画布 136px, 六角外侧留足空间放中文能力名 (之前 40px 无标签, 116px 又裁字)。
-  //     参考图那两个斜纹大图标框是大乱斗符文槽占位, SGP/LCU 战报里没有对应字段, 不做。
-  const radarAxes = [['dmg', '伤害'], ['dmgTaken', '承伤'], ['healing', '治疗'], ['gold', '经济'], ['cs', '补刀'], ['visionScore', '视野']];
-  const radarMax = {};
-  for (const [k] of radarAxes) radarMax[k] = Math.max(...norm.participants.map(p => Number(p[k]) || 0), 1);
-  const radarSvg = p => {
-    const R = 33, C = 68, LBL = 49;
-    const pt = (i, ratio) => {
-      const ang = -Math.PI / 2 + i * Math.PI / 3;
-      return `${(C + Math.cos(ang) * R * ratio).toFixed(1)},${(C + Math.sin(ang) * R * ratio).toFixed(1)}`;
+  // 参考图里上万的数据统一用「万」(4.2万 / 1.9万), 比 42,000 更一眼读懂; 不足一万保留原样。
+  const wFmt = v => (v >= 10000 ? (v / 10000).toFixed(1) + '万' : fmtNum(v));
+  // ---- 1.6.97: 能力图按参考图改成「五边形 + 五项真实数值」 ----
+  // 旧版是六边形 (伤害/承伤/治疗/经济/补刀/视野) 按「本场最高」归一: 治疗/视野对非辅助
+  // 常年接近 0, 六边形被压成一条线, 而且只有相对形状、没有绝对值 —— 用户反馈"数据奇怪"。
+  // 参考图口径是 5 项, 每项把真实数值写在角上:
+  //   参团 / 分均输出 / 分均承伤 / 输出转化 / 承伤转化
+  // 「转化」= 该项占全队比 ÷ 经济占全队比 (参考图 承伤 42% ÷ 经济 19% ≈ 219%, 可复算)。
+  // 形状仍按「本场最高」归一 (手里没有分位基准数据, 不编), 但设 0.12 下限, 顶点不会塌进圆心。
+  const gMin = Math.max(1, (Number(norm.dur) || 0) / 60);
+  const shareOf = (v, sum) => (sum ? (Number(v) || 0) / sum : 0);
+  const radarVals = p => {
+    const gs = shareOf(p.gold, sumGold);
+    const tk = teamKills(p.teamId);
+    const conv = (v, sum) => (gs ? shareOf(v, sum) / gs * 100 : 0);
+    return {
+      kp: tk ? (p.k + p.a) / tk * 100 : 0,
+      dmgMin: (Number(p.dmg) || 0) / gMin,
+      takenMin: (Number(p.dmgTaken) || 0) / gMin,
+      dmgConv: conv(p.dmg, sumDmg),
+      takenConv: conv(p.dmgTaken, sumTaken)
     };
-    const outer = radarAxes.map((_, i) => pt(i, 1)).join(' ');
-    const mid = radarAxes.map((_, i) => pt(i, 0.5)).join(' ');
-    const poly = radarAxes.map(([k], i) => pt(i, Math.min(1, (Number(p[k]) || 0) / radarMax[k]))).join(' ');
-    // 六条轴线 + 六个角标签 (标签位置按角度算, 上下居中、左右贴边对齐)
-    const spokes = radarAxes.map((_, i) => `<line class="ak-radar-spoke" x1="${C}" y1="${C}" x2="${pt(i, 1).split(',')[0]}" y2="${pt(i, 1).split(',')[1]}"/>`).join('');
-    const labels = radarAxes.map(([, name], i) => {
-      const ang = -Math.PI / 2 + i * Math.PI / 3;
-      const x = C + Math.cos(ang) * LBL, y = C + Math.sin(ang) * LBL;
-      const cos = Math.cos(ang);
-      const anchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle';
-      const dy = Math.sin(ang) > 0.5 ? 4 : Math.sin(ang) < -0.5 ? -1 : 3;
-      return `<text class="ak-radar-lbl" x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}">${name}</text>`;
-    }).join('');
-    return `<svg class="ak-radar" viewBox="0 0 136 136" width="136" height="136" aria-hidden="true">`
-      + `<polygon class="ak-radar-grid" points="${outer}"/><polygon class="ak-radar-grid" points="${mid}"/>${spokes}`
-      + `<polygon class="ak-radar-fill" points="${poly}"/>${labels}</svg>`;
   };
-  // 雷达旁两个百分比: 伤害占比 / 承伤占比 (参考图 219% / 68% 的位置)。
-  const radarPcts = p => {
-    const dm = Math.round((Number(p.dmg) || 0) / radarMax.dmg * 100);
-    const tk = Math.round((Number(p.dmgTaken) || 0) / radarMax.dmgTaken * 100);
-    return `<div class="ak-rpct"><span><b>${dm}%</b><i>伤害</i></span><span><b>${tk}%</b><i>承伤</i></span></div>`;
+  const RADAR_AXES = [
+    ['kp', '参团', v => Math.round(v) + '%'],
+    ['dmgMin', '分均输出', v => fmtNum(Math.round(v))],
+    ['takenMin', '分均承伤', v => fmtNum(Math.round(v))],
+    ['dmgConv', '输出转化', v => Math.round(v) + '%'],
+    ['takenConv', '承伤转化', v => Math.round(v) + '%']
+  ];
+  const radarMax = {};
+  for (const [k] of RADAR_AXES) radarMax[k] = Math.max(...norm.participants.map(x => radarVals(x)[k] || 0), 1);
+  const radarSvg = p => {
+    const V = radarVals(p);
+    const VBW = 220, VBH = 156, CX = 110, CY = 82, R = 37, LBL = 57, N = 5;
+    const pt = (i, ratio) => {
+      const ang = -Math.PI / 2 + i * Math.PI * 2 / N;
+      return `${(CX + Math.cos(ang) * R * ratio).toFixed(1)},${(CY + Math.sin(ang) * R * ratio).toFixed(1)}`;
+    };
+    const ringPts = r => RADAR_AXES.map((_, i) => pt(i, r)).join(' ');
+    const poly = RADAR_AXES.map(([k], i) => pt(i, 0.12 + 0.88 * Math.min(1, (V[k] || 0) / radarMax[k]))).join(' ');
+    const spokes = RADAR_AXES.map((_, i) => {
+      const xy = pt(i, 1).split(',');
+      return `<line class="ak-radar-spoke" x1="${CX}" y1="${CY}" x2="${xy[0]}" y2="${xy[1]}"/>`;
+    }).join('');
+    // 5 个角各两行: 能力名 (灰) + 数值 (亮)。上/下角居中对齐, 左右角贴边对齐。
+    const labels = RADAR_AXES.map(([k, name, fmt], i) => {
+      const ang = -Math.PI / 2 + i * Math.PI * 2 / N;
+      const cos = Math.cos(ang), sin = Math.sin(ang);
+      const x = CX + cos * LBL, y = CY + sin * LBL;
+      const anchor = cos > 0.35 ? 'start' : cos < -0.35 ? 'end' : 'middle';
+      const ny = sin > 0.5 ? y + 9 : sin < -0.5 ? y - 8 : y + 1;
+      return `<text class="ak-radar-lbl" x="${x.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="${anchor}">${name}</text>`
+        + `<text class="ak-radar-val" x="${x.toFixed(1)}" y="${(ny + 13).toFixed(1)}" text-anchor="${anchor}">${fmt(V[k] || 0)}</text>`;
+    }).join('');
+    return `<svg class="ak-radar" viewBox="0 0 ${VBW} ${VBH}" width="${VBW}" height="${VBH}" aria-hidden="true">`
+      + `<polygon class="ak-radar-grid" points="${ringPts(1)}"/><polygon class="ak-radar-grid" points="${ringPts(0.5)}"/>${spokes}`
+      + `<polygon class="ak-radar-fill" points="${poly}"/>${labels}</svg>`;
   };
   // (b) 行底成就小标签: 只用 normalizeGame 真映射了的字段, 拿不到就不显示。
   //     1.6.94: 按类型分色 —— 之前除了首杀/多杀外全是同一份灰, 一行看下去毫无区分。
@@ -1563,22 +1586,22 @@ function renderOpggGameDetail(norm, container, options) {
         </div>
       </div>
       ${hasAugs ? `<div class="ak-augs" data-aug-cell="${idx}">${augInner(p)}</div>` : ''}
+      ${panelCell(idx)}
       <div class="ak-mid">
         ${spellHtml ? `<div class="ak-spellcol">${spellHtml}</div>` : ''}
         <div class="ak-items">${itemHtml}</div>
       </div>
       <div class="ak-bars">
-        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg')}
-        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken')}
-        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal')}
+        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg', wFmt)}
+        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken', wFmt)}
+        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal', wFmt)}
         ${statBar('视野', p.visionScore || 0, maxVision, sumVision, 'vision')}
         ${statBar('补刀', p.cs || 0, maxCs, sumCs, 'cs', null, csMin + '/分')}
-        ${statBar('经济', p.gold || 0, maxGold, sumGold, 'gold', kFmt, goldMin + '/分')}
+        ${statBar('经济', p.gold || 0, maxGold, sumGold, 'gold', wFmt, goldMin + '/分')}
       </div>
       ${hasCasts ? `<div class="ak-castslot">${castsHtml(p, idx)}</div>` : ''}
       ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}
-      <div class="ak-radarwrap">${radarPcts(p)}${radarSvg(p)}</div>
-      ${panelCell(idx)}
+      <div class="ak-radarwrap">${radarSvg(p)}</div>
       </div>
       ${feats}
     </div>`;
@@ -1606,12 +1629,12 @@ function renderOpggGameDetail(norm, container, options) {
       <div class="ak-colhead">
         <span class="ak-c-player">玩家</span>
         ${hasAugs ? '<span class="ak-c-augs">强化</span>' : ''}
+        ${panelOn ? '<span class="ak-c-panel">属性面板</span>' : ''}
         <span class="ak-c-mid">技能 / 装备</span>
         <span class="ak-c-bars" title="伤害 / 承伤 / 治疗 / 视野 / 补刀 / 经济，右侧百分比为占全队比">六项数据<i>占比</i></span>
         ${hasCasts ? '<span class="ak-c-casts">技能释放</span>' : ''}
         ${hasPings ? '<span class="ak-c-pings">信号</span>' : ''}
-        <span class="ak-c-radar">能力 / 占比</span>
-        ${panelOn ? '<span class="ak-c-panel">属性面板</span>' : ''}
+        <span class="ak-c-radar">能力 / 数值</span>
       </div>
       ${list.map(p => playerRow(p, tid, norm.participants.indexOf(p))).join('')}
     </div>`;
