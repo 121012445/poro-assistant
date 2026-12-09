@@ -39,7 +39,16 @@ const raw = {
     boots: [{ ids: [3047] }, { ids: [3111] }, { ids: [3047] }],
     core_items: [{ ids: [6692, 3071, 3053], pick_rate: 0.123 }, { ids: [6630, 3071], pick_rate: 0.05 }, { ids: ['x', 3053] }, { ids: [1] }],
     last_items: [{ ids: [3026] }, { ids: [3156] }, { ids: [3026] }],
-    prism_items: []
+    prism_items: [],
+    // 1.6.88 技能加点: 长度不足 9 级的行是脏数据, 只认完整的一条; masteries 优先做主升顺序
+    skills: [
+      { order: ['W', 'Q', 'E', 'Q'], play: 5 },
+      { order: ['W', 'Q', 'E', 'Q', 'Q', 'R', 'Q', 'W', 'Q', 'W', 'R', 'W', 'W', 'E', 'E'], play: 9, win: 3, pick_rate: 0.4091 }
+    ],
+    skill_masteries: [
+      { ids: ['Q', 'W'] },
+      { ids: ['W', 'Q', 'E'], play: 18, win: 8, pick_rate: 0.8182 }
+    ]
   },
   meta: { version: '16.19' }
 };
@@ -55,6 +64,16 @@ assert.deepStrictEqual(b.itemBlocks[0].items, [1055, 2003], '出门装去重');
 assert.deepStrictEqual(b.itemBlocks[1].items, [3047, 3111]);
 assert.deepStrictEqual(b.itemBlocks[4].items, [3053], '非法装备 ID 应过滤');
 assert.ok(!b.itemBlocks.some(x => x.title === '棱彩装备'), '空分组不输出');
+// 技能加点: 主升顺序取 skill_masteries, 逐级顺序取 skills, 样本/占比跟着主升那条走
+assert.strictEqual(b.skills.primary, 'W>Q>E', '主升顺序必须来自 skill_masteries');
+assert.deepStrictEqual(b.skills.order.slice(0, 3), ['W', 'Q', 'E'], '逐级顺序来自 skills[].order');
+assert.strictEqual(b.skills.order.length, 15, '脏行(不足 9 级)必须跳过');
+assert.strictEqual(b.skills.games, 18);
+assert.strictEqual(b.skills.pickRate, 0.8182);
+// 没有 masteries 时按逐级顺序反推主升: 次数多的优先, 同次数按首次出现早的优先
+const derived = normalizeBuild({ data: { summary: { id: 1 }, skills: [{ order: ['Q', 'W', 'E', 'Q', 'Q', 'R', 'Q', 'W', 'Q', 'W', 'R', 'W', 'W', 'E', 'E'] }] } });
+assert.strictEqual(derived.skills.primary, 'Q>W>E');
+assert.strictEqual(normalizeBuild({ data: { summary: { id: 1 } } }).skills, null, '没有加点数据时返回 null, 不编造');
 // rune_pages 结构 (另一种返回格式)
 const b2 = normalizeBuild({ data: { summary: { id: 1 }, rune_pages: [{ builds: [runeBuild({ primary_page_id: 8200 })] }] } });
 assert.strictEqual(b2.runes.primaryStyleId, 8200, '也应支持 rune_pages[].builds');

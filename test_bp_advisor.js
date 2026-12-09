@@ -328,6 +328,19 @@ const num = (v, d) => Number(v.toFixed(d == null ? 2 : d));
       assert(read('renderer/css/v4.css').includes('.bp-personal'), '主窗口缺少我的对位样式');
       assert(read('renderer/bp-overlay.html').includes('.bp-personal'), '浮窗缺少我的对位样式');
 
+      // ---------- 15. 1.6.88: 技能加点（英雄数据页） ----------
+      const sk = { primary: 'W>Q>E', order: ['W', 'Q', 'E', 'Q', 'Q', 'R', 'Q', 'W', 'Q'], pickRate: 0.41, games: 9 };
+      const skHtml = without.api.dataHtml({ good: [], bad: [] }, 1, 'mid', statsOf(0.5, 5000), false, sk);
+      assert(skHtml.includes('技能加点'), '有加点数据时要出技能块');
+      assert(skHtml.includes('主 W → Q → E'), '主升顺序要显示成箭头形式');
+      assert(skHtml.includes('sk-chip'), '逐级顺序要用小格子渲染');
+      assert(skHtml.includes('不会自动加点'), '必须说明不会代点');
+      assert(!without.api.dataHtml({ good: [], bad: [] }, 1, 'mid', statsOf(0.5, 5000), false, null).includes('技能加点'),
+        '没有加点数据时整块不渲染, 不留空壳');
+      assert(read('renderer/css/v4.css').includes('.sk-block'), '主窗口缺少加点样式');
+      assert(read('renderer/bp-overlay.html').includes('.sk-block'), '浮窗缺少加点样式');
+      assert(/getOpggBuild/.test(read('renderer/js/bp-advisor.js')), '加点数据应复用 opgg:build, 不新开接口');
+
       console.log('BP 对位建议测试通过');
     })
     .catch(e => { console.error(e); process.exitCode = 1; });

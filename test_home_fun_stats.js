@@ -204,4 +204,54 @@ assert.match(styleCss, /\.home-layout\s*\{[^}]*overflow-anchor:\s*none;/s,
 assert.ok(searchSource.indexOf('preserveHomeScroll(puuid)') < searchSource.indexOf("panel.innerHTML = '<div class=\"meta-loading\">正在查询该召唤师战绩...</div>'"),
   '查询其他玩家时必须在替换旧页面之前保存滚动位置');
 
+// ---------- 1.6.88: 固定队友 / 英雄池体检 ----------
+const { heroPoolVerdict, buildDuoReport, buildHeroPoolCheck } = require('./renderer/js/home');
+assert.strictEqual(heroPoolVerdict(6, 2).key, 'drop', '5 场以上且胜率 <45% 判该弃');
+assert.strictEqual(heroPoolVerdict(6, 4).key, 'keep', '5 场以上且胜率 >=55% 判保持');
+assert.strictEqual(heroPoolVerdict(3, 2).key, 'train', '2–4 场且胜率 >=60% 判该练');
+assert.strictEqual(heroPoolVerdict(6, 3).key, 'watch', '45–55% 之间判观察');
+assert.strictEqual(heroPoolVerdict(1, 1).key, 'small', '不到 2 场不出结论');
+
+const duoRows = [];
+for (let i = 0; i < 4; i++) {
+  duoRows.push({
+    game: {
+      dur: 1800, time: base + i * 3600000,
+      participants: [
+        { puuid: 'me', teamId: 100, championId: 1, k: 3, d: 2, a: 5 },
+        { puuid: 'p1', name: '小明', tagLine: '1234', teamId: 100, championId: 2, k: 2, d: 2, a: 4 },
+        { puuid: 'e1', teamId: 200, championId: 3, k: 1, d: 4, a: 2 }
+      ]
+    },
+    me: { puuid: 'me', win: i < 3, championId: 1, teamId: 100, k: 3, d: 2, a: 5 }
+  });
+}
+const duoStats = deriveHomeFunStats(duoRows);
+assert.strictEqual(duoStats.duoReport.length, 1, '同一队友 4 场应进入固定队友');
+assert.strictEqual(duoStats.duoReport[0].games, 4);
+assert.strictEqual(duoStats.duoReport[0].wins, 3);
+assert.ok(duoStats.duoReport[0].best, '同队 4 场的同一对英雄要给出最佳组合');
+assert.strictEqual(duoStats.duoReport[0].best.myChamp, 1);
+assert.strictEqual(duoStats.duoReport[0].best.theirChamp, 2);
+assert.strictEqual(duoStats.duoReport[0].best.games, 4);
+
+const poolRows = [];
+const pushPool = (cid, wins, games) => {
+  for (let i = 0; i < games; i++) poolRows.push({ game: { dur: 600, time: base + i * 3600000 }, me: { win: i < wins, championId: cid, k: 1, d: 1, a: 1 } });
+};
+pushPool(4, 2, 5);   // 40% → 该弃
+pushPool(5, 4, 5);   // 80% → 保持
+pushPool(6, 2, 2);   // 100%, 2 场 → 该练
+pushPool(7, 5, 5);   // 100%, 5 场 → 保持
+const poolStats = deriveHomeFunStats(poolRows).heroPoolCheck;
+assert.strictEqual(poolStats.counts.drop, 1);
+assert.strictEqual(poolStats.counts.keep, 2);
+assert.strictEqual(poolStats.counts.train, 1);
+assert.strictEqual(poolStats.rows[0].key, 'drop', '该弃排在最前, 先处理负收益英雄');
+assert.ok(poolStats.rows.every(r => r.key !== 'small'), '样本不足的不进体检列表');
+
+const emptyDuo = buildDuoReport(new Map(), new Map());
+assert.deepStrictEqual(emptyDuo, [], '没有队友时返回空数组');
+assert.deepStrictEqual(buildHeroPoolCheck(new Map()).rows, []);
+
 console.log('首页趣味数据计算测试通过');

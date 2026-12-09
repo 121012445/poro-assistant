@@ -505,6 +505,29 @@
     return benchStatsOf(b, numId, pos) || statsOf(numId, pos);
   }
 
+  // 技能加点：OP.GG 的 build 接口顺带返回（skills / skill_masteries），和符文/出装同一次请求。
+  // 只在"有英雄可看"时取，按 (模式, 英雄, 分路) 缓存 10 分钟 —— 选人期间反复重推不重复请求。
+  const _skillCache = new Map();
+  const SKILL_CACHE_MS = 10 * 60 * 1000;
+  async function loadSkills(numId, pos) {
+    const api = root.lolAPI;
+    const id = +numId;
+    if (!id || !api || typeof api.getOpggBuild !== 'function') return null;
+    const fam = modeOfSession();
+    const mode = fam === 'mayhem' ? 'aram_mayhem' : fam === 'aram' ? 'aram' : 'ranked';
+    const position = mode === 'ranked' ? String(pos || '') : 'none';
+    if (mode === 'ranked' && !position) return null;
+    const key = mode + '|' + id + '|' + position;
+    const hit = _skillCache.get(key);
+    if (hit && Date.now() - hit.t <= SKILL_CACHE_MS) return hit.data;
+    try {
+      const build = await api.getOpggBuild(mode, id, position);
+      const data = build && !build.__error ? (build.skills || null) : null;
+      _skillCache.set(key, { t: Date.now(), data });
+      return data;
+    } catch (e) { return null; }
+  }
+
   // 一格 = 头像 32px + 胜率 + 样本。密度照 League Akari 的 champion-data 网格
   // （46px 宽、gap 8px），一屏能扫完 40+ 个对位，而不是四列大卡片翻半天。
   function cntCells(rows) {
@@ -528,8 +551,28 @@
     return { text: 'T' + n, cls: 't' + n };
   }
 
+  // 技能加点条：主升顺序 + 前 6 级逐级顺序。只提示，LCU 没有加点接口，不代点。
+  function skillsHtml(s) {
+    if (!s || (!s.primary && !(Array.isArray(s.order) && s.order.length))) return '';
+    const pct = s.pickRate > 0 ? Math.round(s.pickRate * 100) + '%' : '';
+    const seq = (Array.isArray(s.order) ? s.order : []).slice(0, 6);
+    const chips = seq.map((k, i) => '<i class="sk-chip' + (k === 'R' ? ' is-r' : '') + '" title="第 ' + (i + 1) + ' 级">' + esc(k) + '</i>').join('');
+    const full = (Array.isArray(s.order) ? s.order : []).join(' ');
+    return '<div class="sk-block">'
+      + '<div class="sk-head"><span>技能加点</span>'
+      + (pct ? '<em>' + pct + ' 玩家</em>' : '')
+      + (s.games ? '<em>样本 ' + s.games + ' 场</em>' : '')
+      + '</div>'
+      + '<div class="sk-body">'
+      + (s.primary ? '<b class="sk-main">主 ' + esc(String(s.primary).split('>').join(' → ')) + '</b>' : '')
+      + (chips ? '<span class="sk-seq"' + (full ? ' title="' + esc(full) + '"' : '') + '>' + chips + '</span>' : '')
+      + '</div>'
+      + '<div class="sk-foot">1–6 级顺序 · 不会自动加点，只做提示</div>'
+      + '</div>';
+  }
+
   // 英雄数据页 = 概要条（梯队/位置/胜率/登场率/禁用率）+ 劣势/优势两段密集网格。
-  function dataHtml(counters, myId, pos, stats, guessed) {
+  function dataHtml(counters, myId, pos, stats, guessed, skills) {
     const id = +myId;
     const key = id ? champKeyOf(id) : '';
     if (!key) return '';
@@ -569,7 +612,7 @@
       : '';
     const foot = '<div class="bp-foot">胜率 = 你拿这个英雄对位他时的胜率（OP.GG 韩服排位，样本 ≥'
       + CNT_MIN_PLAY + ' 场）· 蓝色 ≥50%，红色 &lt;50% · 只做参考，不替你点</div>';
-    return hero + note
+    return hero + skillsHtml(skills) + note
       + sec('劣势对位', '打不过', 'bad', c.bad, '这一路没有明显打不过的对手')
       + sec('优势对位', '好打', 'good', c.good, '这一路没有明显优势对位')
       + foot;
@@ -823,7 +866,7 @@
     const e = extra || {};
     const bpAvailable = e.bpAvailable !== false;
     // 1.6.78: 没亮英雄时 dataHtml 返回空，改用综合排名填住英雄数据页，不让它空着。
-    const data = dataHtml(e.counters, e.counterHeroId, e.counterPos, e.counterStats, e.posGuessed);
+    const data = dataHtml(e.counters, e.counterHeroId, e.counterPos, e.counterStats, e.posGuessed, e.skills);
     return {
       html: bpAvailable ? buildHtml(state, picks, bans, Object.assign({}, e, { counters: null, counterHeroId: 0 })) : '',
       cnt: data || String(e.rankHtml || ''),
@@ -1063,11 +1106,12 @@
       const posGuessed = _filters.position === 'auto' && !state.myPosition && !!dataPosGuess;
       const counters = counterHeroId ? await loadCounters(counterHeroId, counterPos) : null;
       const counterStats = counterHeroId ? await loadStats(counterHeroId, counterPos) : null;
+      const skills = counterHeroId ? await loadSkills(counterHeroId, counterPos) : null;
       // 1.6.78: 没英雄可分析时拉一份综合排名填数据页；口径跟随筛选条。
       const rankHtml = counterHeroId ? '' : await buildRankHtml();
       const panels = buildPanels(state, picks, bans, {
         ally: state.ally, enemy: state.enemy, mode: modeOfSession(), reviewHints, team, posPicks,
-        counters, counterHeroId, counterPos, counterStats, posGuessed, rankHtml,
+        counters, counterHeroId, counterPos, counterStats, posGuessed, rankHtml, skills,
         bpAvailable: !noLane
       });
       // 连综合排名都没拿到（榜单还没加载完），至少给一句说明，不能留空白。
@@ -1101,7 +1145,7 @@
 
   // 换版本/换会话时清缓存（英雄池与对位表都会变）。筛选选择本身跨会话保留。
   function reset() {
-    _tables.clear(); _failed.clear(); _cntCache.clear();
+    _tables.clear(); _failed.clear(); _cntCache.clear(); _skillCache.clear();
     _benchCache = null; _lastKey = '';
   }
 

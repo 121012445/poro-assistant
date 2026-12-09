@@ -187,6 +187,48 @@ function pickSpells(data) {
   return null;
 }
 
+// 技能加点：OP.GG 同时给两种结构
+//   skills[]          → { order: ['W','Q','E',...] (逐级, 实测 15 条), play, win, pick_rate }
+//   skill_masteries[] → { ids: ['W','Q','E'] (主升顺序), play, win, pick_rate, builds[] }
+// 只认 Q/W/E/R 四个键；顺序长度不足 9 级的行当作脏数据丢掉，不猜。
+const SKILL_KEYS = ['Q', 'W', 'E', 'R'];
+function skillKey(v) {
+  const k = String(v || '').toUpperCase();
+  return SKILL_KEYS.includes(k) ? k : '';
+}
+function pickSkills(data) {
+  const masters = Array.isArray(data.skill_masteries) ? data.skill_masteries : [];
+  const master = masters.find(m => {
+    const ids = Array.isArray(m && m.ids) ? m.ids.map(skillKey) : [];
+    return ids.length === 3 && ids.every(Boolean) && ids.indexOf('R') < 0;
+  });
+  const list = Array.isArray(data.skills) ? data.skills : [];
+  const row = list.find(r => {
+    const order = Array.isArray(r && r.order) ? r.order.map(skillKey) : [];
+    return order.length >= 9 && order.every(Boolean);
+  });
+  if (!master && !row) return null;
+  let primary = master ? master.ids.map(skillKey).join('>') : '';
+  const order = row ? row.order.map(skillKey).slice(0, 18) : [];
+  if (!primary && order.length) {
+    // 没有 masteries 时按逐级顺序反推：非 R 技能出现次数多的先升，同次数按首次出现早的优先
+    const count = new Map(), first = new Map();
+    order.forEach((k, i) => {
+      if (k === 'R') return;
+      count.set(k, (count.get(k) || 0) + 1);
+      if (!first.has(k)) first.set(k, i);
+    });
+    primary = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || first.get(a) - first.get(b)).join('>');
+  }
+  const src = master || row;
+  return {
+    primary,
+    order,
+    pickRate: Number(src && src.pick_rate) || 0,
+    games: Number(src && src.play) || 0
+  };
+}
+
 function uniqueIds(rows, maxRows, maxIds) {
   const out = [];
   for (const row of (Array.isArray(rows) ? rows : []).slice(0, maxRows)) {
@@ -219,6 +261,7 @@ function normalizeBuild(raw) {
     version: String((raw.meta && raw.meta.version) || '').slice(0, 20),
     runes: pickRunes(data),
     spells: pickSpells(data),
+    skills: pickSkills(data),
     itemBlocks: pickItemBlocks(data)
   };
 }
@@ -265,7 +308,7 @@ function createOpggClient(options) {
     if (hit && now() - hit.t < BUILD_TTL_MS) return hit.value;
     const raw = await httpGet(HOST, `/api/global/champions/${m}/${id}/${pos}`);
     const value = normalizeBuild(raw);
-    if (!value || (!value.runes && !value.spells && !value.itemBlocks.length)) throw new Error('OP.GG 暂无该英雄数据');
+    if (!value || (!value.runes && !value.spells && !value.itemBlocks.length && !value.skills)) throw new Error('OP.GG 暂无该英雄数据');
     value.championId = value.championId || id;
     value.mode = m;
     value.position = pos;

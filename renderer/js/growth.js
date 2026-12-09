@@ -445,6 +445,56 @@ async function growthMmrCalibrate() {
   }
 }
 
+// 固定队友（1.6.88）。战报只有"同队"没有"双排"标记，措辞上不冒充组队数据。
+function growthDuoHtml(duo) {
+  const minGames = (typeof DUO_MIN_GAMES === 'number') ? DUO_MIN_GAMES : 3;
+  const minCombo = (typeof DUO_COMBO_MIN === 'number') ? DUO_COMBO_MIN : 2;
+  if (!Array.isArray(duo) || !duo.length) {
+    return `<section class="gw-card">
+      <div class="gw-head"><b>固定队友</b><span>同一队友 ≥${minGames} 场</span></div>
+      <div class="gw-empty">还没有重复同队的队友。这里按"同一队友重复出现在我方"统计，样本到 ${minGames} 场才出。</div>
+    </section>`;
+  }
+  const rows = duo.map(d => {
+    const wr = Math.round(d.wins / d.games * 100);
+    const best = d.best
+      ? `你 ${growthChampName(d.best.myChamp)} · 他 ${growthChampName(d.best.theirChamp)} · ${d.best.games} 场 ${Math.round(d.best.wins / d.best.games * 100)}%`
+      : `暂无 ≥${minCombo} 场的英雄组合`;
+    return `<div class="gw-duo-row">
+      <div class="gw-duo-main"><b>${escapeHtml(d.name || '未知队友')}${d.tagLine ? ' #' + escapeHtml(d.tagLine) : ''}</b>
+      <span>同队 ${d.games} 场 · ${wr}% 胜率</span></div>
+      <em>${escapeHtml(best)}</em>
+    </div>`;
+  }).join('');
+  return `<section class="gw-card">
+      <div class="gw-head"><b>固定队友</b><span>按重复同队统计 · 战报不含组队标记</span></div>
+      ${rows}
+      <div class="gw-foot">只统计同一队友重复出现在我方的对局（≥${minGames} 场），英雄组合要求同一对英雄 ≥${minCombo} 场。数据来自本机战绩，看别人档案时不出。</div>
+    </section>`;
+}
+
+// 英雄池体检（1.6.88）：该弃 / 该练 / 保持，只按场次与胜率，不看对局细节。
+function growthPoolHtml(pool) {
+  if (!pool || !Array.isArray(pool.rows) || !pool.rows.length) {
+    return `<section class="gw-card">
+      <div class="gw-head"><b>英雄池体检</b><span>按场次与胜率给结论</span></div>
+      <div class="gw-empty">还没有足够的英雄样本。每个英雄至少打 2 场才会进入体检；5 场以上才判"该弃/保持"。</div>
+    </section>`;
+  }
+  const c = pool.counts || {};
+  const rows = pool.rows.map(r => `<div class="gw-pool-row is-${r.key}">
+      <b>${escapeHtml(growthChampName(r.id))}</b>
+      <span>${escapeHtml(r.detail)}</span>
+      <em class="gw-pool-tag">${escapeHtml(r.label)}</em>
+      <i>${escapeHtml(r.reason)}</i>
+    </div>`).join('');
+  return `<section class="gw-card">
+      <div class="gw-head"><b>英雄池体检</b><span>该弃 ${c.drop || 0} · 该练 ${c.train || 0} · 保持 ${c.keep || 0}</span></div>
+      ${rows}
+      <div class="gw-foot">只看本机场次与胜率：≥5 场且 &lt;45% 判该弃，≥5 场且 ≥55% 判保持，2–4 场且 ≥60% 判该练（样本小，仅建议再验证）。不看对局细节，也不预测胜负。</div>
+    </section>`;
+}
+
 function renderGrowthPage() {
   const box = document.getElementById('growthPanel');
   if (!box) return;
@@ -467,6 +517,17 @@ function renderGrowthPage() {
   const ledger = growthLedger();
   const plan = PoroGrowth.buildTrainingPlan({ reviews, games, puuid, now: Date.now() });
   const trend = PoroGrowth.buildTrend(ledger, Date.now());
+  // 固定队友 / 英雄池体检复用首页那份统计（home.js 先加载），不重复扫对局；
+  // 单测里只加载 growth.js 时拿不到 deriveHomeFunStats，此时两张卡整块不出。
+  let fun = null;
+  try {
+    if (typeof deriveHomeFunStats === 'function') {
+      fun = deriveHomeFunStats(games, {
+        champions: (typeof allChampions !== 'undefined' ? allChampions : null),
+        items: (typeof allItems !== 'undefined' ? allItems : null)
+      });
+    }
+  } catch (e) { fun = null; }
 
   const reviewHint = plan.reviewed
     ? `近 ${plan.windowSize} 局 · ${plan.reviewed} 局已复盘`
@@ -494,6 +555,8 @@ function renderGrowthPage() {
       ${PoroCounter.panelHtml(PoroCounter.build(games, puuid), growthCounterState, growthChampName)}
     </section>` : ''}
     ${growthMmrHtml(puuid, growthRankEntry(puuid))}
+    ${fun ? growthDuoHtml(fun.duoReport) : ''}
+    ${fun ? growthPoolHtml(fun.heroPoolCheck) : ''}
     ${growthMistakesHtml()}
     ${growthAugmentHtml(ledger)}
     ${growthHistoryHtml(ledger)}`;

@@ -421,6 +421,48 @@ function classifyCombatStyle(performance, participation, avgDamage, avgTaken) {
   return { label: '均衡适应型', detail: `KDA ${performance.averageKda.toFixed(2)} · 参团 ${participation ? Math.round(participation) + '%' : '--'}` };
 }
 
+// 固定队友报告（1.6.88）。
+// 战报里没有"双排"标记（LCU 只给 teamId），所以不声称双排，只统计"重复同队"：
+// 同一队友 >=3 场才算固定队友，最佳组合要求同一对英雄 >=2 场 —— 1 场不叫最佳。
+const DUO_MIN_GAMES = 3;
+const DUO_COMBO_MIN = 2;
+function buildDuoReport(partners, combos) {
+  const list = [...(partners ? partners.values() : [])]
+    .filter(p => p.games >= DUO_MIN_GAMES)
+    .sort((a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games || String(a.name).localeCompare(String(b.name)))
+    .slice(0, 3);
+  return list.map(p => {
+    const best = [...(combos ? combos.values() : [])]
+      .filter(c => c.key === p.key && c.games >= DUO_COMBO_MIN)
+      .sort((a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games)[0] || null;
+    return { key: p.key, name: p.name, tagLine: p.tagLine, games: p.games, wins: p.wins, best };
+  });
+}
+
+// 英雄池体检（1.6.88）：只看本机场次与胜率给结论，不看对局细节，也不预测。
+// 阈值故意粗：>=5 场且 <45% 判"该弃"；>=5 场且 >=55% 判"保持"；
+// 2~4 场且 >=60% 判"该练"（样本小，只说值得再验证）；其余观察/样本不足。
+const HERO_POOL_MIN_GAMES = 5;
+function heroPoolVerdict(games, wins) {
+  const n = +games || 0, w = +wins || 0;
+  const pct = n ? Math.round(w / n * 100) : 0;
+  const detail = `${n} 场 ${pct}%`;
+  if (n >= HERO_POOL_MIN_GAMES && pct < 45) return { key: 'drop', label: '该弃', detail, reason: '场次够多，胜率明显偏低' };
+  if (n >= HERO_POOL_MIN_GAMES && pct >= 55) return { key: 'keep', label: '保持', detail, reason: '场次和胜率都站得住' };
+  if (n >= 2 && n < HERO_POOL_MIN_GAMES && pct >= 60) return { key: 'train', label: '该练', detail, reason: '样本还小，胜率不错，值得多打几局验证' };
+  if (n >= HERO_POOL_MIN_GAMES) return { key: 'watch', label: '观察', detail, reason: '胜率在 45–55% 之间，暂不调整' };
+  return { key: 'small', label: '样本不足', detail, reason: `不到 ${HERO_POOL_MIN_GAMES} 场，先攒样本` };
+}
+function buildHeroPoolCheck(champions) {
+  const rows = [...(champions ? champions.values() : [])]
+    .map(c => Object.assign({ id: c.id, games: c.games, wins: c.wins }, heroPoolVerdict(c.games, c.wins)));
+  const order = { drop: 0, train: 1, keep: 2, watch: 3, small: 4 };
+  rows.sort((a, b) => order[a.key] - order[b.key] || b.games - a.games || a.id - b.id);
+  const counts = { drop: 0, train: 0, keep: 0 };
+  for (const r of rows) if (counts[r.key] != null) counts[r.key]++;
+  return { rows: rows.filter(r => r.key !== 'small').slice(0, 8), counts };
+}
+
 function deriveHomeFunStats(rows, catalogs = {}) {
   const list = Array.isArray(rows) ? rows.filter(row => row?.game && row?.me) : [];
   const periods = [
@@ -444,6 +486,7 @@ function deriveHomeFunStats(rows, catalogs = {}) {
   const itemTriples = new Map();
   const roleStats = new Map();
   const partners = new Map();
+  const partnerCombos = new Map();
   const nemeses = new Map();
   // 历史通常按新→旧返回；反转后按真实时间方向计算连续胜场。
   for (const row of list.slice().reverse()) {
@@ -486,6 +529,15 @@ function deriveHomeFunStats(rows, catalogs = {}) {
       if (player?.name) partner.name = player.name;
       if (player?.tagLine) partner.tagLine = player.tagLine;
       partners.set(key, partner);
+      // 固定队友的英雄组合：我玩什么 + 他玩什么。两个英雄都已知才记，
+      // 同一组合 >=2 场才在成长页展示（1 场不叫"最佳组合"）。
+      const myChamp = +me.championId || 0, theirChamp = +player?.championId || 0;
+      if (myChamp && theirChamp) {
+        const ckey = key + '|' + myChamp + '|' + theirChamp;
+        const combo = partnerCombos.get(ckey) || { key, myChamp, theirChamp, games: 0, wins: 0 };
+        combo.games++; combo.wins += me.win ? 1 : 0;
+        partnerCombos.set(ckey, combo);
+      }
     }
     const enemies = Array.isArray(game.participants)
       ? game.participants.filter(player => String(player?.teamId) !== String(me.teamId))
@@ -570,7 +622,7 @@ function deriveHomeFunStats(rows, catalogs = {}) {
   const avgTaken = performance.averageDamageTaken || 0;
   // 分类见前面的 classifyCombatStyle()
   const combatStyle = classifyCombatStyle(performance, participation, avgDamage, avgTaken);
-  return { sampleSize: list.length, longestWinStreak, zeroDeaths, uniqueChampions: champions.size, favoritePeriod, bestPeriod, maxDamage, bestKda, longestGame, luckyChampion, favoriteItem, favoriteTriple, favoriteRole, goldenPartner, nemesis, heroPoolProfile, combatStyle, performance };
+  return { sampleSize: list.length, longestWinStreak, zeroDeaths, uniqueChampions: champions.size, favoritePeriod, bestPeriod, maxDamage, bestKda, longestGame, luckyChampion, favoriteItem, favoriteTriple, favoriteRole, goldenPartner, nemesis, heroPoolProfile, combatStyle, performance, duoReport: buildDuoReport(partners, partnerCombos), heroPoolCheck: buildHeroPoolCheck(champions) };
 }
 
 function homeFunChampionName(championId) {
@@ -3646,4 +3698,4 @@ async function expandOpggGame(el, gameId) {
   })();
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { deriveHomeFunStats, isHomeSignatureItem, pickFunHighlights, classifyHeroPool, classifyCombatStyle };
+if (typeof module !== 'undefined' && module.exports) module.exports = { deriveHomeFunStats, isHomeSignatureItem, pickFunHighlights, classifyHeroPool, classifyCombatStyle, buildDuoReport, heroPoolVerdict, buildHeroPoolCheck, DUO_MIN_GAMES, DUO_COMBO_MIN, HERO_POOL_MIN_GAMES };
