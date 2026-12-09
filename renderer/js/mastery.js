@@ -112,11 +112,20 @@
       try { c = await lolAPI.lcuRequest('GET', '/lol-challenges/v1/challenges/local-player'); } catch (e) {}
     }
     loading = false;
-    box.innerHTML = html(m, c, {
+    const opts = {
       limit: 8,
       champName: id => (typeof champNameOf === 'function' ? champNameOf(id) : ''),
       champImg: id => (typeof champImg === 'function' ? champImg(id) : '')
-    });
+    };
+    box.innerHTML = html(m, c, opts) + masteryTierHtml(m, opts);
+  }
+
+  // 版本体检: 熟练度投入 × OP.GG 梯队。opggMap 是 app.js 顶层的 let, 这里只在运行时读,
+  // 单独 require 本文件的测试里没有它, 用 typeof 守卫; 模块缺失也直接降级为空串。
+  function masteryTierHtml(masteryRaw, opts) {
+    if (typeof PoroMasteryTier === 'undefined' || !PoroMasteryTier || typeof PoroMasteryTier.html !== 'function') return '';
+    const map = (typeof opggMap !== 'undefined' && opggMap) ? opggMap : {};
+    try { return PoroMasteryTier.html(rows(masteryRaw), map, opts || {}); } catch (e) { return ''; }
   }
 
   return { rows, top, buckets, challengeSummary, html, load };
