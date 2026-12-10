@@ -25,6 +25,8 @@ module.exports = Object.assign({}, base, {
   // 独立输出目录：否则构建受限版会覆盖 dist/win-unpacked 里正式版的可执行文件，
   // 破坏"验证新代码到底进没进包"的流程（那个流程依赖 dist/win-unpacked 是正式版）。
   directories: Object.assign({}, base.directories, { output: 'dist-limited' }),
+  nsis: Object.assign({}, base.nsis, { artifactName: '${productName}-Setup-${version}-limited.${ext}' }),
+  nsis: Object.assign({}, base.nsis, { artifactName: '${productName}-Setup-${version}-limited.${ext}' }),
   win: Object.assign({}, base.win, {
     requestedExecutionLevel: 'asInvoker',
     // 安装包文件名必须一眼能分辨，否则发错包 = 用户继续闪退

@@ -1,13 +1,14 @@
 {
   "name": "poro-assistant",
-  "version": "1.7.17",
+  "version": "1.7.19",
   "description": "Poro - 英雄联盟游戏助手",
   "main": "main/index.js",
   "author": "Agnes",
   "license": "ISC",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis --x64"
+    "dist": "electron-builder --win nsis --x64",
+    "build:limited": "electron-builder --config electron-builder.limited.js --win nsis --x64"
   },
   "dependencies": {
     "koffi": "^3.3.1",
@@ -37,7 +38,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.ico"

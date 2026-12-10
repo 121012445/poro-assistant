@@ -174,7 +174,7 @@ async function beChromaLoad() {
       champName[Number(x.itemId)] = beChromaName(x);
     }
     const items = [];
-    const stats = { dup: 0, noIp: 0, noOffer: 0, champ: 0, rune: 0, skip: 0 };
+    const stats = { dup: 0, noIp: 0, noOffer: 0, champ: 0, rune: 0, skip: 0, inactive: 0 };
     const seenKey = new Set(); // 同一商品多条 offer 只留最低价那条
     for (const x of cat) {
       const norm = beChromaNormType(x && x.subInventoryType);
@@ -191,8 +191,14 @@ async function beChromaLoad() {
       let priceAll = (x.prices || []).filter(p => p && p.currency === 'IP').map(p => Number(p.cost) || 0);
       if (!priceAll.some(c => c > 0)) { stats.noIp++; continue; }
       const cur = Math.min.apply(null, priceAll);
-      // 1.7.0: 限时活动商品在目录里往往 active=false (靠促销在售展示), 放宽收录,
-      // 实际能不能买由服务器下单时判断 (失败自动停的兜底逻辑不变)
+      // 1.7.19: 目录 active=false = 服务器 offer 已不匹配在售状态, 下单必被拒
+      // (实测报 offer.notFoundWithMatchingActive, 且这些商品游戏商城也不展示 ——
+      // inactiveDate 过期的 2019 老炫彩共 32 件)。1.7.0 的"放宽收录"是错误决定,
+      // 撤销: active=false 一律不列。active 缺失时用 inactiveDate 兜底判断。
+      if (x.active === false
+        || (x.active == null && x.inactiveDate && Date.parse(String(x.inactiveDate)) < Date.now())) {
+        stats.inactive++; continue;
+      }
       if (!x.offerId) { stats.noOffer++; continue; }
       const itemName = beChromaName(x);
       // 1.7.4: 礼包拥有 = 该系列全部单品已拥有 (基础星碑/第一系列星碑的库存只记礼包 ID)
@@ -246,6 +252,7 @@ async function beChromaLoad() {
       + Object.keys(kindCount).map(k => k + ' ' + kindCount[k]).join(' / ')
       + '）· 已拥有 ' + stats.dup
       + ' · 买不了已隐藏 ' + (stats.noIp + stats.noOffer) + '（无精粹价 ' + stats.noIp + ' / 无下单凭证 ' + stats.noOffer + '）'
+      + (stats.inactive ? ' · 已下架隐藏 ' + stats.inactive : '')
       + ' · 英雄 ' + stats.champ
       + (stats.rune ? ' · 符文页礼包已排除 ' + stats.rune : '')
       + (promoN ? ' · 目录标促 ' + promoN + ' 件' : ' · 当前无促销折扣'));
@@ -529,7 +536,17 @@ async function beChromaBuy() {
         // 1.7.17: 明确被拒(余额不足/价格变动/限流)也继续买后面的 —— 失败的单不扣钱,
         // 停批毫无收益; 逐件记录原因, 完成时一次性汇报
         s.fail++;
-        const reason = e && e.message ? e.message : String(e);
+        // 1.7.18: 服务器原始报错是整坨 JSON —— 归类成一句话
+        let reason = e && e.message ? e.message : String(e);
+        if (/notFoundWithMatchingActive/i.test(reason)) {
+          reason = '服务器拒收订单（404 凭证不匹配）';
+        } else if (/cap orders/i.test(reason)) {
+          reason = '服务器拒绝下单（500，疑似触发当日购买上限/风控）';
+        } else if (/balance|insufficient/i.test(reason)) {
+          reason = '精粹余额不足';
+        } else if (reason.length > 100) {
+          reason = reason.slice(0, 100) + '…';
+        }
         lastError = x.name + '：' + reason;
         failList.push(x.name + '（' + reason + '）');
       }
@@ -607,7 +624,15 @@ async function beChromaBuy() {
           // 没扣对应的钱 = 这几笔是"假订单", 退回列表并计失败 (不会白扣钱)
           s.done -= left.length;
           s.fail += left.length;
-          lastError = '服务器未履约（未扣款未入库）：' + left.map(x => x.name).join('、');
+          if (left.length === bought.length) {
+            // 1.7.18: 整批全军覆没且分文未扣 —— 实测特征与"当日购买上限/风控"一致
+            // (2026-12-10 验证: 单笔全新炫彩也 200 但不扣款), 资金安全, 换个时间再买
+            lastError = '整批 ' + bought.length + ' 单全部未被服务器履约（分文未扣，资金安全）。'
+              + '结合报错特征，疑似触发服务器当日购买上限/风控——建议明天再试、减少单批数量，或改在客户端商城逐件购买。'
+              + '已退回列表：' + left.map(x => x.name).join('、');
+          } else {
+            lastError = '服务器未履约（未扣款未入库）：' + left.map(x => x.name).join('、');
+          }
           for (const x of left) s.items.push(x);
         }
       }
