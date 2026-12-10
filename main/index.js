@@ -3464,6 +3464,14 @@ ipcMain.handle('update:openPage', async e => {
   try { await require('electron').shell.openExternal(info.pageUrl); return { ok: true }; } catch (err) { return { __error: err.message }; }
 });
 
+// 1.7.8: 通用外链 (仅 https; 精粹商城等网页商城入口用)
+ipcMain.handle('app:openExternal', async (e, url) => {
+  if (!fromMainWindow(e)) return { __error: '调用来源无效' };
+  if (typeof url !== 'string' || !/^https:\/\/[^\s"'<>]+$/.test(url)) return { __error: '仅允许 https 外链' };
+  try { await require('electron').shell.openExternal(url); return { ok: true }; }
+  catch (err) { return { __error: err.message }; }
+});
+
 ipcMain.handle('app:version', async () => {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'));

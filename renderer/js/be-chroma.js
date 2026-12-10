@@ -9,7 +9,8 @@ const BE_CHROMA_STATE = {
   balance: 0,
   selected: new Set(),
   loaded: false,
-  busy: false,
+  loading: false,
+  buying: false,
   stop: false,
   filter: '',
   tier: 'all',
@@ -68,11 +69,10 @@ const BE_CHROMA_KINDS = {
   RECOLOR: '炫彩', CHAMPION_SKIN: '皮肤', SUMMONER_ICON: '图标',
   WARD_SKIN: '守卫', EMOTE: '表情', COMPANION: '小小英雄',
   REGALIA_BANNER: '旗帜', SKIN_BORDER: '边框', NEXUS_FINISHER: '终结特效',
-  BUNDLES: '礼包', RUNE_PAGE_BUNDLE: '符文页', STATSTONE: '星碑', SPELL_BOOK_PAGE: '符文页'
+  BUNDLES: '礼包', RUNE_PAGE_BUNDLE: '符文页', STATSTONE: '星碑', SPELL_BOOK_PAGE: '符文页',
+  ACHIEVEMENT_TITLE: '头衔'
 };
-// 类型名变体归一 (国服 catalog/sales 的 subInventoryType 命名不一定按标准)
-// 1.7.2: 哪些类型的 cost=0 条目算"客户端有精粹入口、价格待公布"而不是噪音
-const BE_CHROMA_PENDING_KINDS = ['炫彩', '皮肤', '图标', '守卫', '表情', '小小英雄', '旗帜'];
+// 1.7.10: 删除"待定占位"逻辑 —— 买不了的商品不再列进列表 (用户要求不能买的直接不显示)
 const BE_CHROMA_KIND_ALIASES = {
   CHAMPION_CHROMA: 'RECOLOR', ICON: 'SUMMONER_ICON', SUMMONER_ICONS: 'SUMMONER_ICON',
   WARD: 'WARD_SKIN', WARDSKIN: 'WARD_SKIN', EMOTES: 'EMOTE',
@@ -91,13 +91,17 @@ function beChromaKindOf(subType) {
 // 未知类型回退同名库存
 function beChromaInvTypesOf(subType) {
   const t = beChromaNormType(subType);
-  return t === 'RECOLOR' ? ['CHAMPION_SKIN'] : [t];
+  if (!t) return [];
+  // 炫彩入库在 CHAMPION_SKIN；皮肤本体也在 CHAMPION_SKIN，两条都落到同一库存
+  if (t === 'RECOLOR' || t === 'CHAMPION_SKIN') return ['CHAMPION_SKIN'];
+  return [t];
 }
 
 async function beChromaLoad() {
   const s = BE_CHROMA_STATE;
-  if (s.busy) return;
-  s.busy = true;
+  if (s.loading) return;
+  if (s.buying) { beChromaStatus('购买进行中，不能刷新列表。'); return; }
+  s.loading = true;
   beChromaStatus('正在读取商店目录 / 已拥有物品 / 精粹余额…');
   try {
     // 1.7.0d: 两条"接口自省"的路实测都走不通 (2026-12-10 在国服已登录客户端逐条验证),
@@ -112,6 +116,9 @@ async function beChromaLoad() {
     //     全 400 —— 参数名和枚举都试遍了, 国服这条路由不对外。
     // 折扣改看目录本身: catalog 条目自带 sale 字段和 prices[].discount
     // (当前全服无促销, 两项都是空/0; 将来有促销会随目录一起下来, 不用另开接口)。
+    // 1.7.7: 删掉 1.7.5 的战利品补价 —— loot.value 是"物品价值"不是售价。
+    // 表情/图标/守卫/旗帜在目录里根本没有 IP 支付选项, 拿它当价格会造成假购买:
+    // 实测(2026-12-10) purchaseOffer 返回 HTTP 200 + orderDto, 但不扣精粹也不入库。
     const [cat, champInv, bal] = await Promise.all([
       beChromaLcu('GET', '/lol-store/v1/catalog'),
       beChromaLcu('GET', '/lol-inventory/v2/inventory/CHAMPION'),
@@ -121,19 +128,39 @@ async function beChromaLoad() {
     const ownedChamp = new Set(Array.isArray(champInv) ? champInv.map(x => Number(x.itemId)).filter(Boolean) : []);
     // 收集目录里出现过的全部商品类型, 动态拉同名库存做去重
     // (不靠固定名单 —— 国服的类型名不一定按标准, 猜名字永远猜不完)
+    // 1.7.3: subInventoryType 与 inventoryType 都要收 —— 1.7.2 只收前者,
+    // 导致 sub 为空的目录项(星碑/旗帜/图标/守卫/表情/小小英雄...)所属库存根本没拉,
+    // 已拥有物品全部被当成未拥有显示可购买。
     const typeSet = new Set();
-    for (const x of cat) typeSet.add(beChromaNormType(x && x.subInventoryType));
+    for (const x of cat) {
+      for (const raw of [x && x.subInventoryType, x && x.inventoryType]) {
+        const t = beChromaNormType(raw);
+        if (t) typeSet.add(t);
+      }
+    }
     typeSet.delete('');
-    const invTypes = [...typeSet].map(t => t === 'RECOLOR' ? 'CHAMPION_SKIN' : t);
-    const invTypesUniq = [...new Set(invTypes)];
+    const invTypesUniq = [...new Set([...typeSet].flatMap(t => beChromaInvTypesOf(t)))];
     const invsArr = await Promise.all(invTypesUniq.map(t =>
       beChromaLcu('GET', '/lol-inventory/v2/inventory/' + t).catch(() => [])));
     const ownedBy = {};
     invTypesUniq.forEach((t, i) => {
       ownedBy[t] = new Set(Array.isArray(invsArr[i]) ? invsArr[i].map(x => Number(x && x.itemId)).filter(Boolean) : []);
     });
+    if (!ownedBy.CHAMPION_SKIN) ownedBy.CHAMPION_SKIN = new Set();
     const ownedAnyOf = (subType, itemId) =>
       beChromaInvTypesOf(subType).some(t => ownedBy[t] && ownedBy[t].has(itemId));
+    // 1.7.4: "全英雄XX星碑礼包"在库存里只记礼包 ID, 它解锁的单品 ID 不会逐个出现在库存。
+    // 已拥有礼包却仍把该系列单品列成可购买, 就是用户说的"明明都有还在卖"。
+    const bundledSeries = [];
+    if (ownedBy.STATSTONE) {
+      for (const x of cat) {
+        if (beChromaNormType(x && x.inventoryType) !== 'STATSTONE') continue;
+        if (!ownedBy.STATSTONE.has(Number(x.itemId))) continue;
+        const nm = beChromaName(x);
+        const m = nm.match(/^全英雄(.+?)礼包$/);
+        if (m && /星碑/.test(m[1])) bundledSeries.push(m[1]);
+      }
+    }
     // 皮肤 id -> 名称: 用来告诉用户"缺的是哪张原皮肤" (炫彩的 itemRequirements 只给 id)
     const skinName = {};
     for (const x of cat) {
@@ -147,7 +174,7 @@ async function beChromaLoad() {
       champName[Number(x.itemId)] = beChromaName(x);
     }
     const items = [];
-    const stats = { dup: 0, noIp: 0, noOffer: 0, champ: 0, rune: 0, pending: 0, skip: 0 };
+    const stats = { dup: 0, noIp: 0, noOffer: 0, champ: 0, rune: 0, skip: 0 };
     const seenKey = new Set(); // 同一商品多条 offer 只留最低价那条
     for (const x of cat) {
       const norm = beChromaNormType(x && x.subInventoryType);
@@ -158,24 +185,21 @@ async function beChromaLoad() {
       // 英雄不收 (玩家不缺英雄, 客户端也不按精粹卖英雄)
       // 1.7.2: 英雄条目的 subInventoryType 是 null, 得看顶层 inventoryType 才认得出
       if (norm === 'CHAMPION' || invTop === 'CHAMPION') { stats.champ++; continue; }
-      // 1.7.2: 收录条件改成"目录给了 IP 价字段" —— 不再要求 subInventoryType 非空,
-      // 否则 subInventoryType=null 的旗帜/皮肤条目会被整类丢掉 (这就是"旗帜不显示"的原因)。
-      // cost=0 表示客户端有精粹入口但价格未公布, 单独标 pending 且不默认勾选。
-      const priceAll = (x.prices || []).filter(p => p && p.currency === 'IP').map(p => Number(p.cost) || 0);
-      if (!priceAll.length) { stats.noIp++; continue; }
+      // 1.7.12: 只收"真实 IP 价 + 有下单凭证"的商品。表情/头衔的精粹通道在客户端内嵌
+      // 网页商城 (window-messenger 桥, LCU 无精粹价也无法接口代购) —— 用户确认占位行
+      // 也是噪音, 一律不列; 旗帜等无售渠道类型同理隐藏。
+      let priceAll = (x.prices || []).filter(p => p && p.currency === 'IP').map(p => Number(p.cost) || 0);
+      if (!priceAll.some(c => c > 0)) { stats.noIp++; continue; }
       const cur = Math.min.apply(null, priceAll);
-      const pending = !cur;
-      // 1.7.2: cost=0 只对"精粹商店里真会摆出来的品类"留位 (图标/守卫/表情/皮肤/旗帜/炫彩/小小英雄),
-      // 其余 cost=0 条目 (STATSTONE 174、各类礼包、神秘皮肤、赠送好友) 是目录噪音, 不进列表。
-      if (pending) {
-        const pk = beChromaKindOf(norm || invTop);
-        if (BE_CHROMA_PENDING_KINDS.indexOf(pk) < 0) { stats.skip++; continue; }
-        stats.pending++;
-      }
       // 1.7.0: 限时活动商品在目录里往往 active=false (靠促销在售展示), 放宽收录,
       // 实际能不能买由服务器下单时判断 (失败自动停的兜底逻辑不变)
       if (!x.offerId) { stats.noOffer++; continue; }
-      if (ownedAnyOf(norm || invTop, Number(x.itemId))) { stats.dup++; continue; }
+      const itemName = beChromaName(x);
+      // 1.7.4: 礼包拥有 = 该系列全部单品已拥有 (基础星碑/第一系列星碑的库存只记礼包 ID)
+      if (ownedAnyOf(norm || invTop, Number(x.itemId))
+        || (invTop === 'STATSTONE' && bundledSeries.some(series => itemName.indexOf(series) >= 0))) {
+        stats.dup++; continue;
+      }
       const kind = beChromaKindOf(norm || invTop);
       const key = kind + ':' + Number(x.itemId);
       if (seenKey.has(key)) {
@@ -184,7 +208,6 @@ async function beChromaLoad() {
         if (prev && cur < prev.price) {
           prev.price = cur;
           prev.offerId = x.offerId;
-          prev.pending = pending;
         }
         continue;
       }
@@ -194,11 +217,10 @@ async function beChromaLoad() {
         itemId: Number(x.itemId),
         offerId: x.offerId,
         price: cur,
-        name: beChromaName(x),
+        name: itemName,
         icon: x.iconUrl || '',
         kind,
         invType: norm || invTop,
-        pending,
         noBase: !!miss,
         // 缺的到底是哪张原皮肤 / 哪个英雄, 直接写给人看
         missText: !miss ? ''
@@ -210,7 +232,7 @@ async function beChromaLoad() {
     items.sort((a, b) => a.price - b.price || a.name.localeCompare(b.name, 'zh-CN'));
     s.items = items;
     s.balance = bal;
-    s.selected = new Set(items.filter(x => !x.noBase && !x.noOffer && !x.pending && x.kind === '炫彩').map(x => x.itemId));
+    s.selected = new Set(items.filter(x => !x.noBase && !x.noOffer && x.kind === '炫彩').map(x => x.itemId));
     s.loaded = true;
     s.done = 0;
     s.fail = 0;
@@ -220,18 +242,22 @@ async function beChromaLoad() {
     // 促销: 只认目录自带的折扣标记 (sale 或 prices[].discount > 0), 没有就是没有
     const promoN = cat.filter(x => x.sale
       || (x.prices || []).some(q => Number(q.discount) > 0)).length;
-    beChromaStatus('已加载 ' + items.length + ' 件未拥有的精粹商品（'
+    beChromaStatus('已加载 ' + items.length + ' 件可精粹直购商品（'
       + Object.keys(kindCount).map(k => k + ' ' + kindCount[k]).join(' / ')
-      + '）· 已拥有 ' + stats.dup + ' · 无精粹价 ' + stats.noIp + ' · 英雄 ' + stats.champ
+      + '）· 已拥有 ' + stats.dup
+      + ' · 买不了已隐藏 ' + (stats.noIp + stats.noOffer) + '（无精粹价 ' + stats.noIp + ' / 无下单凭证 ' + stats.noOffer + '）'
+      + ' · 英雄 ' + stats.champ
       + (stats.rune ? ' · 符文页礼包已排除 ' + stats.rune : '')
-      + (stats.pending ? ' · 精粹价待定 ' + stats.pending : '')
       + (promoN ? ' · 目录标促 ' + promoN + ' 件' : ' · 当前无促销折扣'));
   } catch (e) {
     s.loaded = false;
     beChromaStatus('加载失败：' + (e && e.message ? e.message : e));
     beChromaRender();
   } finally {
-    s.busy = false;
+    s.loading = false;
+    // 加载期间最后一次 render 时 loading 还是 true, 这里必须恢复按钮状态,
+    // 否则"刷新列表"会一直保持 disabled —— 用户看到的就是按钮失效。
+    beChromaUpdateSummary();
   }
 }
 
@@ -239,6 +265,35 @@ function beChromaStatus(text) {
   const el = document.getElementById('beChromaStatus');
   if (el) el.textContent = text;
 }
+
+// 1.7.3: 用页面内非阻塞确认层替代原生 alert/confirm。
+// Poro 常在游戏下层, 原生模态框会被全屏客户端挡住, 用户看到的就是"卡死+按钮全失效"。
+let beChromaModalResolve = null;
+function beChromaCloseModal(value) {
+  const wrap = document.getElementById('beChromaModal');
+  if (wrap) wrap.hidden = true;
+  const done = beChromaModalResolve;
+  beChromaModalResolve = null;
+  if (done) done(value);
+}
+function beChromaShowModal(text, confirmOnly) {
+  return new Promise(resolve => {
+    const wrap = document.getElementById('beChromaModal');
+    const txt = document.getElementById('beChromaModalText');
+    const ok = document.getElementById('beChromaModalOk');
+    const cancel = document.getElementById('beChromaModalCancel');
+    if (!wrap || !txt || !ok || !cancel) { resolve(false); return; }
+    txt.textContent = text;
+    cancel.hidden = !!confirmOnly;
+    wrap.hidden = false;
+    beChromaModalResolve = resolve;
+    ok.onclick = () => beChromaCloseModal(true);
+    cancel.onclick = () => beChromaCloseModal(false);
+    ok.focus();
+  });
+}
+function beChromaConfirm(text) { return beChromaShowModal(text, false); }
+function beChromaAlert(text) { return beChromaShowModal(text, true); }
 
 function beChromaVisible() {
   const s = BE_CHROMA_STATE;
@@ -267,6 +322,7 @@ function beChromaRender() {
   const box = document.getElementById('beChromaList');
   const summary = document.getElementById('beChromaSummary');
   if (!box) return;
+  const scrollTop = box.scrollTop; // 1.7.3: 全量重绘后保留滚动位置
   const s = BE_CHROMA_STATE;
   const balEl = document.getElementById('beChromaBalance');
   if (balEl) balEl.textContent = beChromaFmt(s.balance);
@@ -287,7 +343,7 @@ function beChromaRender() {
     }
   }
   const baseEl = document.getElementById('beChromaBaseCount');
-  if (baseEl) baseEl.textContent = s.items.length ? String(s.items.filter(x => !x.noBase && !x.noOffer && !x.pending).length) : '—';
+  if (baseEl) baseEl.textContent = s.items.length ? String(s.items.filter(x => !x.noBase && !x.noOffer).length) : '—';
 
   if (!s.loaded) {
     box.innerHTML = '<div class="bc-empty">点「刷新列表」读取商店数据。需要英雄联盟客户端处于已登录状态。</div>';
@@ -302,27 +358,34 @@ function beChromaRender() {
         // 能不能成由服务器说了算; 缺价/缺凭证才是真不能点。
         // 实测 (2026-12-10): 缺原皮肤时下单会被服务端静默吞掉 (HTTP 200 但余额不动、库存不入),
         // 所以商店这条路走不通 —— 战利品能换是因为走的是战利品发放通道, 不是商店下单。
-        const dis = (x.noOffer || x.pending || x.noBase) ? ' disabled' : '';
-        const note = x.noOffer ? '<span class="bc-nobase">无下单凭证，请进客户端购买</span>'
-          : x.pending ? '<span class="bc-nobase">精粹价未公布</span>' : '';
+        const dis = (x.noOffer || x.noBase) ? ' disabled' : '';
+        const note = x.noOffer ? '<span class="bc-nobase">无下单凭证，请进客户端购买</span>' : '';
         // 1.7.2: 缺原皮肤的提示单独占一行 —— 挤在名字后面会被 ellipsis 吃掉, 只剩"缺原皮肤：…"
-        const miss = (x.noBase && !x.noOffer && !x.pending)
+        const miss = (x.noBase && !x.noOffer)
           ? '<span class="bc-miss">' + escapeHtml(x.missText || '缺前置') + '（有皮肤才能买）</span>' : '';
         const cls = 'bc-row' + (sel ? ' is-sel' : '')
           + (x.noBase ? ' is-nobase' : '') + (miss ? ' has-miss' : '')
-          + ((x.noOffer || x.pending) ? ' is-disabled' : '');
-        return '<label class="' + cls + '">'
+          + ((x.noOffer) ? ' is-disabled' : '');
+        return '<label class="' + cls + '" data-item-id="' + x.itemId + '">'
           + '<input type="checkbox"' + (sel ? ' checked' : '') + dis
           + ' onchange="beChromaToggle(' + x.itemId + ', this.checked)">'
           + '<span class="bc-kind" data-kind="' + x.kind + '">' + x.kind + '</span>'
           + '<span class="bc-name">' + escapeHtml(x.name) + note + '</span>'
           + '<span class="bc-id">#' + x.itemId + '</span>'
-          + '<span class="bc-price">' + (x.pending ? '待定' : beChromaFmt(x.price)) + '</span>'
+          + '<span class="bc-price">' + beChromaFmt(x.price) + '</span>'
           + miss
           + '</label>';
       }).join('');
     }
   }
+  box.scrollTop = scrollTop;
+  beChromaUpdateSummary();
+}
+
+// 1.7.3: 汇总与按钮状态单独抽出, 勾选单行时不再重建整个列表
+function beChromaUpdateSummary() {
+  const s = BE_CHROMA_STATE;
+  const summary = document.getElementById('beChromaSummary');
   if (summary) {
     const sel = beChromaSelected();
     const cost = beChromaCost(sel);
@@ -335,28 +398,43 @@ function beChromaRender() {
   const btn = document.getElementById('beChromaBuy');
   if (btn) {
     const sel = beChromaSelected();
-    btn.disabled = !sel.length || s.busy || beChromaCost(sel) > s.balance;
+    btn.disabled = !sel.length || s.buying || beChromaCost(sel) > s.balance;
   }
+  const refresh = document.getElementById('beChromaRefresh');
+  if (refresh) refresh.disabled = s.loading || s.buying;
   const all = document.getElementById('beChromaAll');
   if (all) {
-    const vis = beChromaVisible().filter(x => !x.noOffer && !x.pending && !x.noBase);
+    const vis = beChromaVisible().filter(x => !x.noOffer && !x.noBase);
     all.checked = vis.length > 0 && vis.every(x => s.selected.has(x.itemId));
+    all.disabled = s.buying;
   }
+  const fit = document.querySelector('#page-bechroma .bc-link');
+  if (fit) fit.disabled = s.buying;
   const stop = document.getElementById('beChromaStop');
-  if (stop) stop.disabled = !s.busy;
+  if (stop) stop.disabled = !s.buying;
 }
 
 function beChromaToggle(itemId, checked) {
   const s = BE_CHROMA_STATE;
-  if (checked) s.selected.add(Number(itemId));
-  else s.selected.delete(Number(itemId));
-  beChromaRender();
+  const id = Number(itemId);
+  if (checked) s.selected.add(id);
+  else s.selected.delete(id);
+  // 1.7.3: 只改这一行的 DOM —— 全量 innerHTML 重建会让 mousedown/mouseup 之间的
+  // 节点被换掉, click 被吞掉, 表现为"复选框/按钮突然点不动"。
+  const box = document.getElementById('beChromaList');
+  const row = box && box.querySelector('.bc-row[data-item-id="' + id + '"]');
+  if (row) {
+    row.classList.toggle('is-sel', checked);
+    const input = row.querySelector('input[type="checkbox"]');
+    if (input) input.checked = checked;
+  }
+  beChromaUpdateSummary();
 }
 
 function beChromaSelectVisible(checked) {
   const s = BE_CHROMA_STATE;
   for (const x of beChromaVisible()) {
-    if (x.noOffer || x.pending || x.noBase) continue;
+    if (x.noOffer || x.noBase) continue;
     if (checked) s.selected.add(x.itemId); else s.selected.delete(x.itemId);
   }
   beChromaRender();
@@ -385,7 +463,7 @@ function beChromaSetKind(value) {
 // 余额不够时, 按价格从低到高保留能买得起的那些
 function beChromaFitBalance() {
   const s = BE_CHROMA_STATE;
-  const sorted = s.items.filter(x => !x.noOffer && !x.pending && !x.noBase).slice().sort((a, b) => a.price - b.price);
+  const sorted = s.items.filter(x => !x.noOffer && !x.noBase).slice().sort((a, b) => a.price - b.price);
   let left = s.balance;
   const next = new Set();
   for (const x of sorted) {
@@ -401,75 +479,154 @@ function beChromaSleep(ms) {
 
 async function beChromaBuy() {
   const s = BE_CHROMA_STATE;
-  if (s.busy) return;
+  if (s.buying) return;
+  if (s.loading) { beChromaStatus('列表加载中，稍后再试。'); return; }
   const list = beChromaSelected();
   if (!list.length) return;
   const cost = beChromaCost(list);
   if (cost > s.balance) {
-    if (typeof alert === 'function') alert('精粹不够：还差 ' + beChromaFmt(cost - s.balance) + '。');
+    await beChromaAlert('精粹不够：还差 ' + beChromaFmt(cost - s.balance) + '。');
     return;
   }
-  const ok = typeof confirm === 'function'
-    ? confirm('将花费 ' + beChromaFmt(cost) + ' 蓝色精粹，购买 ' + list.length + ' 件商品。\n购买不可撤销，确定继续吗？')
-    : true;
+  // 1.7.3: 页面内确认, 不用原生 confirm —— 被游戏全屏挡住时不会假死
+  const ok = await beChromaConfirm(
+    '将花费 ' + beChromaFmt(cost) + ' 蓝色精粹，购买 ' + list.length + ' 件商品。\n购买不可撤销，确定继续吗？');
   if (!ok) return;
 
-  s.busy = true;
+  s.buying = true;
   s.stop = false;
   s.done = 0;
   s.fail = 0;
+  let lastError = '', anyPending = false;
+  const bought = [];   // 1.7.16: 已提交订单的商品, 尾部统一对账
+  const failList = []; // 1.7.17: 逐件失败明细 (名称+原因), 完成时一次性汇报
+  let w0 = null;       // 批次前真实钱包
   beChromaRender();
-  let lastError = '';
-  for (let i = 0; i < list.length; i++) {
-    if (s.stop) break;
-    const x = list[i];
-    beChromaStatus('购买中 ' + (i + 1) + ' / ' + list.length + '：' + x.name);
-    try {
-      const r = await beChromaLcu('POST', '/lol-purchase-widget/v3/purchaseOffer', {
-        offerId: x.offerId,
-        currencyType: 'IP',
-        quantity: 1,
-        price: x.price
-      });
-      if (r && typeof r === 'object' && (r.errorCode || r.orderState === 'FAIL' || r.orderState === 'IN_PROGRESS')) {
-        throw new Error(r.message || r.errorCode || '下单未成功');
+  try {
+    // ===== 阶段一: 流水线下单 —— 每笔只等下单本身, 不做任何轮询 =====
+    try { w0 = await beChromaWallet(); } catch (e) {}
+    for (let i = 0; i < list.length; i++) {
+      if (s.stop) break;
+      const x = list[i];
+      beChromaStatus('下单中 ' + (i + 1) + ' / ' + list.length + '：' + x.name);
+      try {
+        const r = await beChromaLcu('POST', '/lol-purchase-widget/v3/purchaseOffer', {
+          offerId: x.offerId, currencyType: 'IP', quantity: 1, price: x.price
+        });
+        // 1.7.3: IN_PROGRESS 是异步下单已受理, 不是失败
+        if (r && typeof r === 'object' && (r.errorCode || r.orderState === 'FAIL')) {
+          throw new Error(r.message || r.errorCode || '下单未成功');
+        }
+        if (r && typeof r === 'object' && r.orderState === 'IN_PROGRESS') anyPending = true;
+        // 服务器受理了才计入流水; 假订单(实测不扣款不入库)留到对账阶段按证据定论
+        bought.push(x);
+        s.done++;
+        s.balance = Math.max(0, (s.balance || 0) - x.price);
+        const at = s.items.findIndex(y => y.itemId === x.itemId);
+        if (at >= 0) s.items.splice(at, 1);
+        s.selected.delete(x.itemId);
+      } catch (e) {
+        // 1.7.17: 明确被拒(余额不足/价格变动/限流)也继续买后面的 —— 失败的单不扣钱,
+        // 停批毫无收益; 逐件记录原因, 完成时一次性汇报
+        s.fail++;
+        const reason = e && e.message ? e.message : String(e);
+        lastError = x.name + '：' + reason;
+        failList.push(x.name + '（' + reason + '）');
       }
-      s.done++;
-      s.balance = Math.max(0, s.balance - x.price);
-      const at = s.items.findIndex(y => y.itemId === x.itemId);
-      if (at >= 0) s.items.splice(at, 1);
-      s.selected.delete(x.itemId);
-    } catch (e) {
-      s.fail++;
-      lastError = e && e.message ? e.message : String(e);
-      s.stop = true; // 第一笔失败就停, 不在可能已失效的状态下继续扣钱
+      beChromaRender();
+      if (!s.stop && i < list.length - 1) await beChromaSleep(250);
     }
-    beChromaRender();
-    if (!s.stop && i < list.length - 1) await beChromaSleep(450);
-  }
-  // 以客户端为准重新对账, 不用本地推算值覆盖 —— 按列表里实际出现过的类型清各自库存
-  try { s.balance = await beChromaWallet(); } catch (e) {}
-  const sweepTypes = [...new Set(s.items.map(x => x.invType === 'RECOLOR' ? 'CHAMPION_SKIN' : x.invType).filter(Boolean))];
-  for (const t of sweepTypes) {
-    try {
-      const inv = await beChromaLcu('GET', '/lol-inventory/v2/inventory/' + t);
-      if (Array.isArray(inv)) {
-        const owned = new Set(inv.map(x => Number(x.itemId)).filter(Boolean));
-        s.items = s.items.filter(x =>
-          (x.invType === 'RECOLOR' ? 'CHAMPION_SKIN' : x.invType) !== t || !owned.has(x.itemId));
+    // ===== 阶段二: 一次性对账 —— 钱包扣款总额 + 库存入库逐件核对 =====
+    if (bought.length) {
+      const cost = bought.reduce((a, x) => a + x.price, 0);
+      beChromaStatus('已提交 ' + bought.length + ' 笔订单，核对扣款…');
+      // 钱包: 小响应, 最多 8s 等扣款到位 (w0 - cost 即全部履约)
+      let w = null, paid = false;
+      const wDead = Date.now() + 8000;
+      while (Date.now() < wDead) {
+        try {
+          const x = await beChromaWallet();
+          if (x > 0) { w = x; if (w0 == null || w <= w0 - cost + 0.5) { paid = true; break; } }
+        } catch (e) {}
+        await beChromaSleep(300);
       }
-    } catch (e) {}
+      if (w != null) s.balance = w;
+      // 库存: 大响应, 逐件核对入库, 最多 12s
+      const left = bought.slice();
+      const t0 = Date.now();
+      let invChecked = false;
+      while (left.length && Date.now() - t0 < 12000) {
+        await beChromaSleep(invChecked ? 1200 : 400);
+        invChecked = true;
+        beChromaStatus('核对入库 ' + (bought.length - left.length) + ' / ' + bought.length + ' …');
+        const types = [...new Set(left.flatMap(x => beChromaInvTypesOf(x.invType)))];
+        for (const t of types) {
+          try {
+            const inv = await beChromaLcu('GET', '/lol-inventory/v2/inventory/' + t);
+            if (Array.isArray(inv)) {
+              const owned = new Set(inv.map(y => Number(y && y.itemId)).filter(Boolean));
+              for (let k = left.length - 1; k >= 0; k--) {
+                if (beChromaInvTypesOf(left[k].invType).includes(t) && owned.has(Number(left[k].itemId))) left.splice(k, 1);
+              }
+            }
+          } catch (e) {}
+        }
+        if (!left.length) break;
+      }
+      if (left.length && !paid) {
+        // 1.7.17: 二次复核 —— 服务器入账经常迟于对账窗口, 直接判失败会冤枉真买了的单;
+        // 再等 5s 重查一次钱包与库存, 仍无扣款/入库证据才定论
+        beChromaStatus('入账延迟，二次复核 ' + left.length + ' 件…');
+        await beChromaSleep(5000);
+        try {
+          const w2 = await beChromaWallet();
+          if (w2 > 0) {
+            w = w2; s.balance = w2;
+            if (w0 != null && w2 <= w0 - cost + 0.5) paid = true;
+          }
+        } catch (e) {}
+        if (!paid) {
+          const types = [...new Set(left.flatMap(x => beChromaInvTypesOf(x.invType)))];
+          const invs = await Promise.all(types.map(t => beChromaLcu('GET', '/lol-inventory/v2/inventory/' + t).catch(() => null)));
+          types.forEach((t, i) => {
+            const inv = invs[i];
+            if (Array.isArray(inv)) {
+              const owned = new Set(inv.map(y => Number(y && y.itemId)).filter(Boolean));
+              for (let k = left.length - 1; k >= 0; k--) {
+                if (beChromaInvTypesOf(left[k].invType).includes(t) && owned.has(Number(left[k].itemId))) left.splice(k, 1);
+              }
+            }
+          });
+        }
+      }
+      if (left.length) {
+        if (paid) {
+          // 钱包已按总额扣款 = 履约, 只是入库显示延迟
+          beChromaStatus('已扣款 ' + cost + ' 精粹，剩 ' + left.length + ' 件入库显示延迟，客户端稍后自动到账。');
+        } else {
+          // 没扣对应的钱 = 这几笔是"假订单", 退回列表并计失败 (不会白扣钱)
+          s.done -= left.length;
+          s.fail += left.length;
+          lastError = '服务器未履约（未扣款未入库）：' + left.map(x => x.name).join('、');
+          for (const x of left) s.items.push(x);
+        }
+      }
+    }
+  } finally {
+    // 任何意外路径都必须释放状态, 否则按钮永久 disabled
+    s.buying = false;
+    s.stop = false;
+    beChromaRender();
   }
-  s.busy = false;
-  s.stop = false;
-  beChromaRender();
   const msg = '完成：成功 ' + s.done + ' 个，失败 ' + s.fail + ' 个。'
-    + (lastError ? '\n最后一个错误：' + lastError : '');
+    + (failList.length ? '\n失败明细：\n· ' + failList.join('\n· ') : '')
+    + (!failList.length && lastError ? '\n最后一个错误：' + lastError : '');
   beChromaStatus(msg);
-  if (typeof alert === 'function' && s.fail) alert(msg);
+  if (s.fail) await beChromaAlert(msg);
 }
 
 function beChromaStop() {
+  if (!BE_CHROMA_STATE.buying) return;
   BE_CHROMA_STATE.stop = true;
   beChromaStatus('正在停止…（当前这一笔完成后停下）');
 }
@@ -477,5 +634,16 @@ function beChromaStop() {
 function beChromaInit() {
   // 只做事件接线, 不在这里发请求 —— 进页面时才加载
   const search = document.getElementById('beChromaSearch');
-  if (search) search.addEventListener('input', e => beChromaSetFilter(e.target.value));
+  // 1.7.3: 每次切页都会调用 init, 重复 addEventListener 会让一次输入触发多次重绘
+  if (search && !search.dataset.bcBound) {
+    search.dataset.bcBound = '1';
+    search.addEventListener('input', e => beChromaSetFilter(e.target.value));
+  }
+  // 1.7.10: 网页商城入口已移除 —— 旧页下线、道聚城不卖精粹商品, 留按钮只会误导
+  if (!beChromaInit.escBound) {
+    beChromaInit.escBound = true;
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && beChromaModalResolve) beChromaCloseModal(false);
+    });
+  }
 }

@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld('lolAPI', {
   importBackup: () => ipcRenderer.invoke('backup:import'),
   getUserData: () => ipcRenderer.invoke('app:userData'),
   getAppVersion: () => ipcRenderer.invoke('app:version'),
+  // 1.7.8: 打开系统浏览器访问 https 外链 (官方精粹商城入口)
+  openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
