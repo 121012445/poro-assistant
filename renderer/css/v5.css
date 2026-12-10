@@ -9,8 +9,7 @@
    theme 切换按钮保留（两档都是暗色微调，后续再拆）。
    ========================================================================== */
 
-/* ---- 令牌总覆盖：浅色变量 + v4 表面 + dark 主题，三处同源 ---- */
-:root,
+/* ---- 令牌总覆盖（1.7.19 修正）: 暗色只挂在 body.dark 上, :root 恢复真正的浅色 ---- */
 body.dark {
   /* 老三代表面变量（style.css 一系在用） */
   --bg-primary: #0b0f14;
@@ -59,8 +58,8 @@ body.dark {
   --data-gold: #d9b45b;
 }
 
-/* ---- 全局底色：暗 + 顶部青金氛围光 ---- */
-body {
+/* ---- 全局底色：暗色主题才有青金氛围光; 浅色回到 v4 浅色画布 ---- */
+body.dark {
   background:
     radial-gradient(900px 260px at 78% -6%, rgba(63, 208, 212, 0.10), transparent 62%),
     radial-gradient(640px 220px at 12% -8%, rgba(217, 180, 91, 0.06), transparent 60%),
@@ -85,6 +84,16 @@ body {
 .sidebar-status-log { color: var(--ink-3); }
 .theme-picker-btn { color: var(--ink-3); }
 .theme-picker-btn:hover { color: var(--accent); background: var(--surface-2); }
+
+/* ---- 侧栏底部：按钮一行 + 版本号独占一行（修复长期存在的遮挡） ---- */
+.sidebar-extras { flex-wrap: wrap; row-gap: 5px; }
+.sidebar-extras .version {
+  flex: 1 1 100%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ---- 空状态 / 加载占位：统一成"图标 + 文案"的居中卡 ---- */
 .meta-loading {

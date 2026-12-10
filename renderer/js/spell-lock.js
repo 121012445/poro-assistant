@@ -82,6 +82,37 @@
       );
       _lastKey = key;
       _lastAt = now;
+      // 1.7.19: 写入后复核 —— PATCH 200 不等于生效, 重读一次, 不一致补一枪再复核;
+      // 复核仍失败就记入自动化记录 (此前静默, 用户只看到"不生效"没线索)
+      if (r.ok && r.changed) {
+        const get = () => lolAPI.lcuRequest('GET', '/lol-champ-select/v1/session/my-selection');
+        const patch = body => lolAPI.lcuRequest('PATCH', '/lol-champ-select/v1/session/my-selection', body);
+        const dead = c => c && (c.httpStatus === 404 || /No active delegate/i.test(String(c.message || '')));
+        let cur2 = null;
+        try { cur2 = await get(); } catch (e) { cur2 = null; }
+        if (!dead(cur2) && !matches(cur2, ids)) {
+          try { await patch({ spell1Id: ids[0], spell2Id: ids[1] }); } catch (e) {}
+          let cur3 = null;
+          try { cur3 = await get(); } catch (e) { cur3 = null; }
+          if (!dead(cur3) && !matches(cur3, ids)) {
+            if (typeof automationLog === 'function') {
+              automationLog('召唤师技能锁定', '失败', 'PATCH 后复核仍未生效: ' + (cur3 ? (cur3.spell1Id + '/' + cur3.spell2Id) : (cur3 && cur3.message) || '无会话'));
+            }
+            return { ok: false, error: '服务器未应用技能修改（已重试一次）' };
+          }
+        }
+        if (typeof automationLog === 'function') {
+          const nm = id => {
+            const s = (typeof allSpells === 'object' && allSpells)
+              ? Object.values(allSpells).find(x => Number(x && x.key) === Number(id)) : null;
+            return (s && s.name) || ('技能' + id);
+          };
+          automationLog('召唤师技能锁定', '已写入', nm(ids[0]) + ' / ' + nm(ids[1]));
+        }
+      }
+      if (r && r.error && typeof automationLog === 'function') {
+        automationLog('召唤师技能锁定', '失败', r.error);
+      }
       if (r.changed && typeof showToast === 'function') {
         const n = id => {
           const s = (typeof allSpells === 'object' && allSpells)

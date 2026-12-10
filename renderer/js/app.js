@@ -137,8 +137,7 @@ function applyUiTheme(v, persist = true) {
     const p = v.split(':');
     st = { mode: p[0], accent: p[1] };
   }
-  // 1.5.154: BinanceGUI 化 —— 旧 store 存过的浅色偏好一次性迁移为深色 (可设置里切回)
-  if (st && st.mode === 'light') st = { mode: 'dark', accent: st.accent };
+  // 1.7.19: 撤销强制迁移 —— v5 恢复了真正的浅色主题, 用户可在弹窗里自由切浅/深
   applyThemeState(st || { mode: 'dark', accent: 'blue' }, persist);
 }
 
