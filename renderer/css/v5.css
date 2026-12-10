@@ -1,0 +1,257 @@
+/* ============================================================================
+   Poro UI v5 — 「海克斯暗色」
+   ----------------------------------------------------------------------------
+   加载在 v4 之后，职责：把全应用收敛到暗色电竞主题（对标 Akari 级观感）。
+   原则沿袭 v4：颜色只承载语义；表面三级 + 1px 高光分层；4px 栅格；
+   控件 28/32 两档；动效 ≤150ms、位移 ≤1px。
+   与 v4 的差别：暗色为默认（v4 的浅色令牌在此全部被覆盖），强调色换成
+   海克斯青 #3fd0d4，段位金 #d9b45b 作为荣誉色。浅色主题暂由暗色接管，
+   theme 切换按钮保留（两档都是暗色微调，后续再拆）。
+   ========================================================================== */
+
+/* ---- 令牌总覆盖：浅色变量 + v4 表面 + dark 主题，三处同源 ---- */
+:root,
+body.dark {
+  /* 老三代表面变量（style.css 一系在用） */
+  --bg-primary: #0b0f14;
+  --bg-secondary: #10151b;
+  --bg-card: #151c24;
+  --bg-hover: #1a232d;
+  --border: rgba(255, 255, 255, 0.07);
+
+  /* 文字三级 */
+  --text-primary: #e8eef4;
+  --text-secondary: #9fb0bf;
+  --text-muted: #647482;
+
+  /* 强调：海克斯青 = 唯一可交互色；金 = 荣誉/段位 */
+  --accent: #3fd0d4;
+  --accent-deep: #2fb9bd;
+  --accent2: rgba(63, 208, 212, 0.14);
+  --accent-bright: #7fe3e6;
+  --gold: #d9b45b;
+
+  --positive: #4ade80;
+  --negative: #f87171;
+  --warning: #fbbf24;
+
+  /* v4 表面阶梯 */
+  --surface-canvas: #0b0f14;
+  --surface-1: #151c24;
+  --surface-2: #1a232d;
+  --surface-3: #202b37;
+  --surface-inset: #10151b;
+  --line-subtle: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --ink-1: #e8eef4;
+  --ink-2: #9fb0bf;
+  --ink-3: #647482;
+
+  /* 阴影与光 */
+  --shadow: 0 8px 26px rgba(0, 0, 0, 0.38), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --shadow-soft: 0 4px 14px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --gradient-gold: linear-gradient(135deg, #3fd0d4 0%, #3a8fd9 100%);
+
+  /* 数据色（图表） */
+  --data-blue: #3fd0d4;
+  --data-teal: #3fd0d4;
+  --data-gold: #d9b45b;
+}
+
+/* ---- 全局底色：暗 + 顶部青金氛围光 ---- */
+body {
+  background:
+    radial-gradient(900px 260px at 78% -6%, rgba(63, 208, 212, 0.10), transparent 62%),
+    radial-gradient(640px 220px at 12% -8%, rgba(217, 180, 91, 0.06), transparent 60%),
+    var(--surface-canvas);
+  color: var(--ink-1);
+}
+
+/* ---- 标题栏 ---- */
+.window-bar { background: rgba(16, 21, 27, 0.92); border-bottom: 1px solid var(--line); }
+
+/* ---- 侧栏 ---- */
+.sidebar { background: var(--bg-secondary); border-right: 1px solid var(--line); }
+.nav-item { color: var(--ink-2); border-radius: var(--r-sm, 8px); transition: background 0.15s, color 0.15s; }
+.nav-item:hover { background: var(--surface-2); color: var(--ink-1); }
+.nav-item.active {
+  background: var(--accent2);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.sidebar-extras .version { color: var(--ink-3); }
+.sidebar-status-log { color: var(--ink-3); }
+.theme-picker-btn { color: var(--ink-3); }
+.theme-picker-btn:hover { color: var(--accent); background: var(--surface-2); }
+
+/* ---- 空状态 / 加载占位：统一成"图标 + 文案"的居中卡 ---- */
+.meta-loading {
+  margin: 26px auto;
+  max-width: 560px;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 13px;
+  background: var(--surface-1);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg, 16px);
+  padding: 34px 26px;
+}
+.meta-loading::before {
+  content: "";
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  background: var(--accent2);
+  border: 1px solid rgba(63, 208, 212, 0.3);
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'><path d='M12 8v4l2.5 2.5'/><circle cx='12' cy='12' r='9'/></svg>") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'><path d='M12 8v4l2.5 2.5'/><circle cx='12' cy='12' r='9'/></svg>") center / contain no-repeat;
+  background-color: var(--accent);
+}
+
+/* ---- 卡片通用：内高光 + 深阴影替代边框感 ---- */
+.home-fun-card, .tool-card, .kpi-card, .stat-card, .pp-card {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+  transition: background 0.15s, transform 0.15s, border-color 0.15s;
+}
+.home-fun-card:hover, .tool-card:hover {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+/* ---- 趣味档案：图标座 + 双行排版强调 ---- */
+.home-fun-card i {
+  background: var(--accent2);
+  border-radius: 9px;
+  color: var(--accent);
+}
+.home-fun-card b { color: var(--ink-1); }
+.home-fun-card small, .home-fun-card em { color: var(--ink-3); }
+.home-fun-head span b { color: var(--ink-1); }
+
+/* ---- 表格（英雄库/成长基准等） ---- */
+table { color: var(--ink-2); }
+th { color: var(--ink-3); font-weight: 600; }
+tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
+tbody tr:hover { background: var(--surface-2) !important; }
+.champ-table-wrap { border-color: var(--line); }
+
+/* ---- 控件：select / input / button 三件套 ---- */
+select, input[type="text"], input[type="search"], input:not([type]) {
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  color: var(--ink-1);
+  border-radius: var(--r-sm, 8px);
+  transition: border-color 0.15s, background 0.15s;
+}
+select:hover, input:hover { border-color: var(--line-strong); }
+select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(63, 208, 212, 0.18); }
+select option { background: var(--surface-1); color: var(--ink-1); }
+button { font-family: inherit; }
+.bc-btn, .sidebar-status-reconnect, .tool-select, .tool-input {
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  color: var(--ink-1);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.bc-btn:hover, .sidebar-status-reconnect:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.bc-buy { background: var(--accent); border-color: var(--accent); color: #06282a; font-weight: 700; }
+.bc-buy:hover { background: var(--accent-bright); }
+.bc-buy:disabled { opacity: 0.45; filter: grayscale(0.4); }
+
+/* ---- 开关 / 复选 ---- */
+input[type="checkbox"] { accent-color: var(--accent); }
+input[type="range"] { accent-color: var(--accent); }
+
+/* ---- 滚动条 ---- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #263340; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #33455a; }
+
+/* ---- 链接与强调文字 ---- */
+a { color: var(--accent); }
+
+/* ---- 语义色 reinforcement：胜率/涨跌在暗底上更亮 ---- */
+.positive-text, .win-text, .up { color: var(--positive) !important; }
+.negative-text, .lose-text, .down { color: var(--negative) !important; }
+
+/* ---- 图表描边统一青色（折线/面积由 JS 生成，取色走 CSS 变量的场景生效） ---- */
+.trend-svg path[stroke], .trend-svg polyline[stroke], .trend-svg circle[fill] { /* 由各自 js 控制颜色，这里不强改 */ }
+
+/* ---- 工具箱：分区标题与运行状态条 ---- */
+.tools-section > * { color: inherit; }
+.tool-state { color: var(--ink-3); }
+.tool-msg { color: var(--ink-2); }
+
+/* ---- 精粹商店：长说明与状态收敛为弱化文本 ---- */
+.bc-desc, .bc-warn { color: var(--ink-3); }
+.bc-status { color: var(--ink-2); }
+.bc-summary { color: var(--ink-2); }
+
+/* ---- 弹窗 ---- */
+.bc-modal > div, .modal-content {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+}
+
+/* ---- 首页/画像 Hero 氛围：面板顶部青金渐层 ---- */
+#playerPanel::before, #profilePanel::before {
+  content: "";
+  display: block;
+  height: 0;
+}
+
+/* ---- P1: 画像页 Hero（玩家身份 + 四大指标） ---- */
+.home-hero {
+  display: flex; align-items: center; gap: 20px;
+  background: linear-gradient(120deg, rgba(63, 208, 212, 0.10), rgba(16, 21, 27, 0.55) 55%), var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg, 16px);
+  padding: 18px 22px; margin-bottom: 18px;
+  box-shadow: var(--shadow-soft);
+  position: relative; overflow: hidden;
+}
+.home-hero::after {
+  content: ""; position: absolute; right: -40px; top: -60px;
+  width: 260px; height: 200px;
+  background: radial-gradient(closest-side, rgba(63, 208, 212, 0.16), transparent);
+  pointer-events: none;
+}
+.home-hero-avatar {
+  width: 62px; height: 62px; border-radius: 50%;
+  border: 2px solid var(--gold); flex-shrink: 0;
+  background: var(--surface-3); object-fit: cover;
+  display: grid; place-items: center;
+  font-size: 24px; font-weight: 800; color: var(--gold);
+}
+.home-hero-id { flex: 1; min-width: 0; }
+.home-hero-name { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.home-hero-meta { font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
+.home-hero-meta b { color: var(--ink-1); }
+.home-hero-stats { display: flex; gap: 22px; }
+.home-hero .hstat { text-align: center; min-width: 76px; }
+.home-hero .hstat .num { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; font-family: 'Segoe UI', system-ui, sans-serif; }
+.home-hero .hstat .num i { font-style: normal; font-size: 12px; color: var(--ink-3); }
+.home-hero .hstat .lbl { font-size: 10.5px; color: var(--ink-3); margin-top: 2px; }
+.home-hero .num.g { color: var(--positive); }
+.home-hero .num.r { color: var(--negative); }
+.home-hero .num.cy { color: var(--accent); }
+.home-hero .num.gold { color: var(--gold); }
+.rank-tag {
+  font-size: 11px; padding: 3px 10px; border-radius: 999px;
+  background: rgba(217, 180, 91, 0.14);
+  border: 1px solid rgba(217, 180, 91, 0.35);
+  color: var(--gold); font-weight: 600;
+}
+.rank-tag.is-other { background: var(--accent2); border-color: rgba(63, 208, 212, 0.3); color: var(--accent); }

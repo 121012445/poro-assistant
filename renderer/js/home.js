@@ -770,6 +770,43 @@ function buildHomeTrendChart(games, summoner) {
     + '</svg></section>';
 }
 
+// 1.7.19 P1: 画像页 Hero —— 玩家身份 + 四大指标。数据全部来自已加载对局, 不发新请求。
+function buildHomeHero(games, owner) {
+  if (!games?.length || !owner) return '';
+  const rows = [];
+  for (const g of games) {
+    const me = (g.participants || []).find(p => p.puuid === owner);
+    if (me) rows.push({ win: !!me.win, k: me.k || 0, d: me.d || 0, a: me.a || 0, icon: me.profileIconId, champ: me.championName || '' });
+  }
+  if (!rows.length) return '';
+  const n = rows.length, wins = rows.filter(r => r.win).length;
+  const wr = Math.round(wins / n * 100);
+  const kd = rows.reduce((s, r) => s + r.k + r.a, 0) / Math.max(1, rows.reduce((s, r) => s + r.d, 0));
+  const cc = {};
+  for (const r of rows) { if (r.champ) cc[r.champ] = (cc[r.champ] || 0) + 1; }
+  const tops = Object.entries(cc).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]).join(' / ');
+  const withIcon = rows.find(r => typeof r.icon === 'number' && r.icon >= 0);
+  const avatar = (withIcon && typeof profileIcon === 'function')
+    ? `<img class="home-hero-avatar" src="${profileIcon(withIcon.icon)}" alt="">`
+    : `<div class="home-hero-avatar">${escapeHtml((homeGamesOwnerLabel || 'P').slice(0, 1))}</div>`;
+  const ownerTag = homeGamesOwnerIsSelf
+    ? '<span class="rank-tag">◆ 单例 · 你自己</span>'
+    : `<span class="rank-tag is-other">查看中 · ${escapeHtml(homeGamesOwnerLabel || '其他玩家')} 的数据</span>`;
+  return `<section class="home-hero">
+    ${avatar}
+    <div class="home-hero-id">
+      <div class="home-hero-name">${escapeHtml(homeGamesOwnerLabel || '玩家')} ${ownerTag}</div>
+      <div class="home-hero-meta">近 ${n} 场对局${tops ? ' · 常用 <b>' + escapeHtml(tops) + '</b>' : ''}</div>
+    </div>
+    <div class="home-hero-stats">
+      <div class="hstat"><div class="num ${wr >= 50 ? 'g' : 'r'}">${wr}<i>%</i></div><div class="lbl">胜率 · ${wins}胜${n - wins}负</div></div>
+      <div class="hstat"><div class="num cy">${kd.toFixed(1)}</div><div class="lbl">场均 KDA</div></div>
+      <div class="hstat"><div class="num">${n}<i>场</i></div><div class="lbl">已加载样本</div></div>
+      <div class="hstat"><div class="num gold">${Math.round(rows.reduce((s, r) => s + r.k, 0) / n * 10) / 10}</div><div class="lbl">场均击杀</div></div>
+    </div>
+  </section>`;
+}
+
 function renderProfilePage() {
   const host = profileHost();
   if (!host) return;
@@ -778,7 +815,7 @@ function renderProfilePage() {
     delete host.dataset.owner;
   } else {
     const s = { puuid: homeGamesOwner };
-    host.innerHTML = buildHomeFunStats(homeGamesData, s) + buildHomeTrendChart(homeGamesData, s) + buildHomeCoach(homeGamesData, s);
+    host.innerHTML = buildHomeHero(homeGamesData, homeGamesOwner) + buildHomeFunStats(homeGamesData, s) + buildHomeTrendChart(homeGamesData, s) + buildHomeCoach(homeGamesData, s);
     host.dataset.owner = homeGamesOwner;
   }
   renderProfileOwnerNote();
