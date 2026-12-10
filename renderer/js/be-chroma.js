@@ -52,12 +52,13 @@ function beChromaName(x) {
 function beChromaMissingBase(x, ownedSkin, ownedChamp) {
   // 前置要求逐条按类型查库存: 炫彩要原皮肤(CHAMPION_SKIN), 皮肤/英雄条目要英雄(CHAMPION)。
   // 只查有库存类型的, 免得误伤自选英雄这类无前置条目。
-  return (x.itemRequirements || []).some(r => {
+  // 1.7.2: 返回缺的那一条本身 (要显示"缺哪张原皮肤"), 没有前置返回 null。
+  return (x.itemRequirements || []).find(r => {
     if (!r) return false;
     if (r.inventoryType === 'CHAMPION_SKIN') return !ownedSkin.has(Number(r.itemId));
     if (r.inventoryType === 'CHAMPION') return !ownedChamp.has(Number(r.itemId));
     return false;
-  });
+  }) || null;
 }
 
 // 1.7.0: 蓝色精粹商店里能精粹买的不止炫彩 —— 皮肤/图标/守卫/表情/小小英雄一并列出
@@ -65,9 +66,13 @@ function beChromaMissingBase(x, ownedSkin, ownedChamp) {
 // 避免批量购买误买大额皮肤。
 const BE_CHROMA_KINDS = {
   RECOLOR: '炫彩', CHAMPION_SKIN: '皮肤', SUMMONER_ICON: '图标',
-  WARD_SKIN: '守卫', EMOTE: '表情', COMPANION: '小小英雄'
+  WARD_SKIN: '守卫', EMOTE: '表情', COMPANION: '小小英雄',
+  REGALIA_BANNER: '旗帜', SKIN_BORDER: '边框', NEXUS_FINISHER: '终结特效',
+  BUNDLES: '礼包', RUNE_PAGE_BUNDLE: '符文页', STATSTONE: '星碑', SPELL_BOOK_PAGE: '符文页'
 };
 // 类型名变体归一 (国服 catalog/sales 的 subInventoryType 命名不一定按标准)
+// 1.7.2: 哪些类型的 cost=0 条目算"客户端有精粹入口、价格待公布"而不是噪音
+const BE_CHROMA_PENDING_KINDS = ['炫彩', '皮肤', '图标', '守卫', '表情', '小小英雄', '旗帜'];
 const BE_CHROMA_KIND_ALIASES = {
   CHAMPION_CHROMA: 'RECOLOR', ICON: 'SUMMONER_ICON', SUMMONER_ICONS: 'SUMMONER_ICON',
   WARD: 'WARD_SKIN', WARDSKIN: 'WARD_SKIN', EMOTES: 'EMOTE',
@@ -80,7 +85,7 @@ function beChromaNormType(t) {
 }
 function beChromaKindOf(subType) {
   const t = beChromaNormType(subType);
-  return BE_CHROMA_KINDS[t] || t;
+  return BE_CHROMA_KINDS[t] || t || '其他';
 }
 // 商品条目 inventoryType → 拥有后所在的库存类型 (炫彩入库后在 CHAMPION_SKIN 库存, 1.6.102 真机验证);
 // 未知类型回退同名库存
@@ -129,24 +134,49 @@ async function beChromaLoad() {
     });
     const ownedAnyOf = (subType, itemId) =>
       beChromaInvTypesOf(subType).some(t => ownedBy[t] && ownedBy[t].has(itemId));
+    // 皮肤 id -> 名称: 用来告诉用户"缺的是哪张原皮肤" (炫彩的 itemRequirements 只给 id)
+    const skinName = {};
+    for (const x of cat) {
+      if (beChromaNormType(x && x.subInventoryType)) continue;
+      if (beChromaNormType(x && x.inventoryType) !== 'CHAMPION_SKIN') continue;
+      skinName[Number(x.itemId)] = beChromaName(x);
+    }
+    const champName = {};
+    for (const x of cat) {
+      if (beChromaNormType(x && x.inventoryType) !== 'CHAMPION') continue;
+      champName[Number(x.itemId)] = beChromaName(x);
+    }
     const items = [];
-    const stats = { dup: 0, noIp: 0, noOffer: 0, champ: 0 };
+    const stats = { dup: 0, noIp: 0, noOffer: 0, champ: 0, rune: 0, pending: 0, skip: 0 };
     const seenKey = new Set(); // 同一商品多条 offer 只留最低价那条
     for (const x of cat) {
       const norm = beChromaNormType(x && x.subInventoryType);
-      if (!norm) continue;
-      const kind = beChromaKindOf(norm);
+      const invTop = beChromaNormType(x && x.inventoryType);
+      // 1.7.2: 符文页大礼包不收 (用户明确不要, 12600 精粹买两张符文页没意义)
+      if (norm === 'RUNE_PAGE_BUNDLE' || invTop === 'RUNE_PAGE_BUNDLE'
+        || invTop === 'SPELL_BOOK_PAGE') { stats.rune++; continue; }
       // 英雄不收 (玩家不缺英雄, 客户端也不按精粹卖英雄)
-      if (norm === 'CHAMPION') { stats.champ++; continue; }
+      // 1.7.2: 英雄条目的 subInventoryType 是 null, 得看顶层 inventoryType 才认得出
+      if (norm === 'CHAMPION' || invTop === 'CHAMPION') { stats.champ++; continue; }
+      // 1.7.2: 收录条件改成"目录给了 IP 价字段" —— 不再要求 subInventoryType 非空,
+      // 否则 subInventoryType=null 的旗帜/皮肤条目会被整类丢掉 (这就是"旗帜不显示"的原因)。
+      // cost=0 表示客户端有精粹入口但价格未公布, 单独标 pending 且不默认勾选。
+      const priceAll = (x.prices || []).filter(p => p && p.currency === 'IP').map(p => Number(p.cost) || 0);
+      if (!priceAll.length) { stats.noIp++; continue; }
+      const cur = Math.min.apply(null, priceAll);
+      const pending = !cur;
+      // 1.7.2: cost=0 只对"精粹商店里真会摆出来的品类"留位 (图标/守卫/表情/皮肤/旗帜/炫彩/小小英雄),
+      // 其余 cost=0 条目 (STATSTONE 174、各类礼包、神秘皮肤、赠送好友) 是目录噪音, 不进列表。
+      if (pending) {
+        const pk = beChromaKindOf(norm || invTop);
+        if (BE_CHROMA_PENDING_KINDS.indexOf(pk) < 0) { stats.skip++; continue; }
+        stats.pending++;
+      }
       // 1.7.0: 限时活动商品在目录里往往 active=false (靠促销在售展示), 放宽收录,
       // 实际能不能买由服务器下单时判断 (失败自动停的兜底逻辑不变)
       if (!x.offerId) { stats.noOffer++; continue; }
-      if (ownedAnyOf(norm, Number(x.itemId))) { stats.dup++; continue; }
-      const price = (x.prices || []).filter(p => p && p.currency === 'IP')
-        .map(p => Number(p.cost) || 0).filter(n => n > 0);
-      // 目录给的 IP 价取最低 (同一商品多条 offer 时)
-      const cur = price.length ? Math.min.apply(null, price) : 0;
-      if (!cur) { stats.noIp++; continue; }
+      if (ownedAnyOf(norm || invTop, Number(x.itemId))) { stats.dup++; continue; }
+      const kind = beChromaKindOf(norm || invTop);
       const key = kind + ':' + Number(x.itemId);
       if (seenKey.has(key)) {
         // 已收过同一商品: 只保留更便宜的那条 offer
@@ -154,11 +184,12 @@ async function beChromaLoad() {
         if (prev && cur < prev.price) {
           prev.price = cur;
           prev.offerId = x.offerId;
-          prev.saleOnly = !price.length;
+          prev.pending = pending;
         }
         continue;
       }
       seenKey.add(key);
+      const miss = beChromaMissingBase(x, ownedBy.CHAMPION_SKIN, ownedChamp);
       items.push({
         itemId: Number(x.itemId),
         offerId: x.offerId,
@@ -166,15 +197,20 @@ async function beChromaLoad() {
         name: beChromaName(x),
         icon: x.iconUrl || '',
         kind,
-        invType: norm,
-        saleOnly: !price.length,
-        noBase: beChromaMissingBase(x, ownedBy.CHAMPION_SKIN, ownedChamp)
+        invType: norm || invTop,
+        pending,
+        noBase: !!miss,
+        // 缺的到底是哪张原皮肤 / 哪个英雄, 直接写给人看
+        missText: !miss ? ''
+          : miss.inventoryType === 'CHAMPION_SKIN'
+            ? ('缺原皮肤：' + (skinName[Number(miss.itemId)] || ('#' + miss.itemId)))
+            : ('缺英雄：' + (champName[Number(miss.itemId)] || ('#' + miss.itemId)))
       });
     }
     items.sort((a, b) => a.price - b.price || a.name.localeCompare(b.name, 'zh-CN'));
     s.items = items;
     s.balance = bal;
-    s.selected = new Set(items.filter(x => !x.noBase && !x.noOffer && x.kind === '炫彩').map(x => x.itemId));
+    s.selected = new Set(items.filter(x => !x.noBase && !x.noOffer && !x.pending && x.kind === '炫彩').map(x => x.itemId));
     s.loaded = true;
     s.done = 0;
     s.fail = 0;
@@ -187,6 +223,8 @@ async function beChromaLoad() {
     beChromaStatus('已加载 ' + items.length + ' 件未拥有的精粹商品（'
       + Object.keys(kindCount).map(k => k + ' ' + kindCount[k]).join(' / ')
       + '）· 已拥有 ' + stats.dup + ' · 无精粹价 ' + stats.noIp + ' · 英雄 ' + stats.champ
+      + (stats.rune ? ' · 符文页礼包已排除 ' + stats.rune : '')
+      + (stats.pending ? ' · 精粹价待定 ' + stats.pending : '')
       + (promoN ? ' · 目录标促 ' + promoN + ' 件' : ' · 当前无促销折扣'));
   } catch (e) {
     s.loaded = false;
@@ -249,7 +287,7 @@ function beChromaRender() {
     }
   }
   const baseEl = document.getElementById('beChromaBaseCount');
-  if (baseEl) baseEl.textContent = s.items.length ? String(s.items.filter(x => !x.noBase && !x.noOffer).length) : '—';
+  if (baseEl) baseEl.textContent = s.items.length ? String(s.items.filter(x => !x.noBase && !x.noOffer && !x.pending).length) : '—';
 
   if (!s.loaded) {
     box.innerHTML = '<div class="bc-empty">点「刷新列表」读取商店数据。需要英雄联盟客户端处于已登录状态。</div>';
@@ -260,16 +298,27 @@ function beChromaRender() {
     } else {
       box.innerHTML = vis.map(x => {
         const sel = s.selected.has(x.itemId);
-        const dis = (x.noBase || x.noOffer) ? ' disabled' : '';
-        const note = x.noBase ? '<span class="bc-nobase">未拥有原皮肤</span>'
-          : x.noOffer ? '<span class="bc-nobase">无下单凭证，请进客户端购买</span>' : '';
-        return '<label class="bc-row' + (sel ? ' is-sel' : '') + ((x.noBase || x.noOffer) ? ' is-disabled' : '') + '">'
+        // 1.7.2: 无原皮的炫彩改成"可勾选" —— 战利品商店能这么换, 商店下单也照做,
+        // 能不能成由服务器说了算; 缺价/缺凭证才是真不能点。
+        // 实测 (2026-12-10): 缺原皮肤时下单会被服务端静默吞掉 (HTTP 200 但余额不动、库存不入),
+        // 所以商店这条路走不通 —— 战利品能换是因为走的是战利品发放通道, 不是商店下单。
+        const dis = (x.noOffer || x.pending || x.noBase) ? ' disabled' : '';
+        const note = x.noOffer ? '<span class="bc-nobase">无下单凭证，请进客户端购买</span>'
+          : x.pending ? '<span class="bc-nobase">精粹价未公布</span>' : '';
+        // 1.7.2: 缺原皮肤的提示单独占一行 —— 挤在名字后面会被 ellipsis 吃掉, 只剩"缺原皮肤：…"
+        const miss = (x.noBase && !x.noOffer && !x.pending)
+          ? '<span class="bc-miss">' + escapeHtml(x.missText || '缺前置') + '（有皮肤才能买）</span>' : '';
+        const cls = 'bc-row' + (sel ? ' is-sel' : '')
+          + (x.noBase ? ' is-nobase' : '') + (miss ? ' has-miss' : '')
+          + ((x.noOffer || x.pending) ? ' is-disabled' : '');
+        return '<label class="' + cls + '">'
           + '<input type="checkbox"' + (sel ? ' checked' : '') + dis
           + ' onchange="beChromaToggle(' + x.itemId + ', this.checked)">'
           + '<span class="bc-kind" data-kind="' + x.kind + '">' + x.kind + '</span>'
           + '<span class="bc-name">' + escapeHtml(x.name) + note + '</span>'
           + '<span class="bc-id">#' + x.itemId + '</span>'
-          + '<span class="bc-price">' + beChromaFmt(x.price) + '</span>'
+          + '<span class="bc-price">' + (x.pending ? '待定' : beChromaFmt(x.price)) + '</span>'
+          + miss
           + '</label>';
       }).join('');
     }
@@ -290,7 +339,7 @@ function beChromaRender() {
   }
   const all = document.getElementById('beChromaAll');
   if (all) {
-    const vis = beChromaVisible().filter(x => !x.noBase && !x.noOffer);
+    const vis = beChromaVisible().filter(x => !x.noOffer && !x.pending && !x.noBase);
     all.checked = vis.length > 0 && vis.every(x => s.selected.has(x.itemId));
   }
   const stop = document.getElementById('beChromaStop');
@@ -307,7 +356,7 @@ function beChromaToggle(itemId, checked) {
 function beChromaSelectVisible(checked) {
   const s = BE_CHROMA_STATE;
   for (const x of beChromaVisible()) {
-    if (x.noBase || x.noOffer) continue;
+    if (x.noOffer || x.pending || x.noBase) continue;
     if (checked) s.selected.add(x.itemId); else s.selected.delete(x.itemId);
   }
   beChromaRender();
@@ -336,7 +385,7 @@ function beChromaSetKind(value) {
 // 余额不够时, 按价格从低到高保留能买得起的那些
 function beChromaFitBalance() {
   const s = BE_CHROMA_STATE;
-  const sorted = s.items.filter(x => !x.noBase && !x.noOffer).slice().sort((a, b) => a.price - b.price);
+  const sorted = s.items.filter(x => !x.noOffer && !x.pending && !x.noBase).slice().sort((a, b) => a.price - b.price);
   let left = s.balance;
   const next = new Set();
   for (const x of sorted) {

@@ -503,6 +503,14 @@ body.dark .bc-kind[data-kind="表情"] { color: #f5a623; }
 body.dark .bc-kind[data-kind="小小英雄"] { color: #b18cff; }
 .bc-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
 .bc-nobase { margin-left: 5px; font-size: var(--fs-2xs); color: var(--negative); }
+/* 1.7.2: 无原皮肤但可买 (照战利品商店的口径) —— 用警示色, 和真·不能买的红字区分开 */
+.bc-base { margin-left: 5px; font-size: var(--fs-2xs); color: var(--warn, #a86612); }
+/* 1.7.2: 缺原皮肤的行改成两行 —— 第二行整宽写清"缺的是哪张皮肤", 不再被名称的 ellipsis 吃掉 */
+.bc-row.has-miss { flex-wrap: wrap; row-gap: 3px; }
+/* 名字按剩余宽度收缩 (basis 0), 否则它会把 ID / 价格挤到第二行 */
+.bc-row.has-miss .bc-name { flex: 1 1 0; }
+.bc-row.has-miss .bc-miss { flex: 1 1 100%; order: 9; font-size: var(--fs-2xs); line-height: 1.35; color: var(--warn, #a86612); }
+.bc-row.is-nobase { opacity: .78; cursor: not-allowed; }
 .bc-id { flex: 0 0 auto; font-size: var(--fs-2xs); color: var(--text-muted); }
 .bc-price { flex: 0 0 auto; font-size: var(--fs-xs); color: var(--accent); font-variant-numeric: tabular-nums; }
 .bc-empty { grid-column: 1 / -1; padding: 28px 6px; text-align: center; color: var(--text-muted); font-size: var(--fs-sm); }

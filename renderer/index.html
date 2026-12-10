@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org; connect-src 'self' https://ddragon.leagueoflegends.com https://raw.communitydragon.org; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <title>Poro - 英雄联盟</title>
-<link rel="stylesheet" href="css/style.css?v=2026121026">
-<link rel="stylesheet" href="css/extras.css?v=2026121026">
-<link rel="stylesheet" href="css/dark.css?v=2026121026">
-<link rel="stylesheet" href="css/premium.css?v=2026121026">
-<link rel="stylesheet" href="css/ui-polish.css?v=2026121026">
-<link rel="stylesheet" href="css/ui-system-v3.css?v=2026121026">
-<link rel="stylesheet" href="css/v4.css?v=2026121026">
-<link rel="stylesheet" href="css/poro-1630.css?v=2026121026">
-<link rel="stylesheet" href="css/poro-1632.css?v=2026121026">
+<link rel="stylesheet" href="css/style.css?v=2026121027">
+<link rel="stylesheet" href="css/extras.css?v=2026121027">
+<link rel="stylesheet" href="css/dark.css?v=2026121027">
+<link rel="stylesheet" href="css/premium.css?v=2026121027">
+<link rel="stylesheet" href="css/ui-polish.css?v=2026121027">
+<link rel="stylesheet" href="css/ui-system-v3.css?v=2026121027">
+<link rel="stylesheet" href="css/v4.css?v=2026121027">
+<link rel="stylesheet" href="css/poro-1630.css?v=2026121027">
+<link rel="stylesheet" href="css/poro-1632.css?v=2026121027">
 </head>
 <body>
 
@@ -708,7 +708,7 @@
   <div class="page" id="page-bechroma">
     <div class="page-header">
       <h2>精粹商店</h2>
-      <p class="bc-desc">批量兑换客户端商店里可用蓝色精粹购买的商品：炫彩、皮肤、图标、守卫、表情、小小英雄。只会动精粹，不会扣点券。默认只勾炫彩，其余请自行勾选。</p>
+      <p class="bc-desc">批量兑换客户端商店里可用蓝色精粹购买的商品：炫彩、皮肤、图标、守卫、表情、旗帜、星碑。只会动精粹，不会扣点券。默认只勾炫彩，其余请自行勾选；缺原皮肤的商品不能买（服务端会拒绝），行尾会写出缺的是哪张皮肤。</p>
     </div>
     <div class="bc-bar">
       <button id="beChromaRefresh" type="button" class="bc-btn" onclick="beChromaLoad()">刷新列表</button>
@@ -725,10 +725,12 @@
         <option value="守卫">守卫</option>
         <option value="表情">表情</option>
         <option value="小小英雄">小小英雄</option>
+        <option value="旗帜">旗帜</option>
+        <option value="星碑">星碑</option>
       </select>
       <select id="beChromaBase" class="bc-select" onchange="beChromaSetBase(this.value)">
         <option value="owned">无前置（可直购）</option>
-        <option value="missing">缺前置</option>
+        <option value="missing">缺前置（看缺哪张皮肤）</option>
         <option value="all">全部</option>
       </select>
       <select id="beChromaTier" class="bc-select" onchange="beChromaSetTier(this.value)">
@@ -750,7 +752,7 @@
     <div class="bc-actions">
       <button id="beChromaBuy" type="button" class="bc-btn bc-buy" onclick="beChromaBuy()">批量购买</button>
       <button id="beChromaStop" type="button" class="bc-btn" onclick="beChromaStop()" disabled>停止</button>
-      <span class="bc-warn">购买不可撤销。逐笔下单，每笔间隔 450ms；任一笔失败立即停止。缺前置的商品默认不勾选，炫彩之外的商品也不默认勾选。</span>
+      <span class="bc-warn">购买不可撤销。逐笔下单，每笔间隔 450ms；任一笔失败立即停止。缺原皮肤/缺英雄的商品不能勾选——实测服务端会静默拒绝（返回成功但不扣精粹、不入库），战利品商店能换是因为走的是发放通道。炫彩之外的商品不默认勾选。</span>
     </div>
   </div>
 
@@ -860,94 +862,94 @@
   </div>
 </div>
 
-<script src="js/utils.js?v=2026121026"></script>
-<script src="js/player-index.js?v=2026121026"></script>
-<script src="js/local-cache.js?v=2026121026"></script>
-<script src="js/icons.js?v=2026121026"></script>
-<script src="js/data-model.js?v=2026121026"></script>
-<script src="js/session-state.js?v=2026121026"></script>
-<script src="js/performance.js?v=2026121026"></script>
-<script src="js/diagnostics.js?v=2026121026"></script>
-<script src="js/balance.js?v=2026121026"></script>
-<script src="js/behavior-tags.js?v=2026121026"></script>
-<script src="js/smurf-tags.js?v=2026121026"></script>
-<script src="js/bench.js?v=2026121026"></script>
-<script src="js/champions.js?v=2026121026"></script>
-<script src="js/progress-report.js?v=2026121026"></script>
-<script src="js/review-bp-bridge.js?v=2026121026"></script>
-<script src="js/session-form.js?v=2026121026"></script>
-<script src="js/home.js?v=2026121026"></script>
-<script src="js/automation-log.js?v=2026121026"></script>
-<script src="js/automation-matrix.js?v=2026121026"></script>
-<script src="js/home-status.js?v=2026121026"></script>
-<script src="js/ai-markdown.js?v=2026121026"></script>
-<script src="js/repeat-mistakes.js?v=2026121026"></script>
-<script src="js/review.js?v=2026121026"></script>
-<script src="js/theme.js?v=2026121026"></script>
+<script src="js/utils.js?v=2026121027"></script>
+<script src="js/player-index.js?v=2026121027"></script>
+<script src="js/local-cache.js?v=2026121027"></script>
+<script src="js/icons.js?v=2026121027"></script>
+<script src="js/data-model.js?v=2026121027"></script>
+<script src="js/session-state.js?v=2026121027"></script>
+<script src="js/performance.js?v=2026121027"></script>
+<script src="js/diagnostics.js?v=2026121027"></script>
+<script src="js/balance.js?v=2026121027"></script>
+<script src="js/behavior-tags.js?v=2026121027"></script>
+<script src="js/smurf-tags.js?v=2026121027"></script>
+<script src="js/bench.js?v=2026121027"></script>
+<script src="js/champions.js?v=2026121027"></script>
+<script src="js/progress-report.js?v=2026121027"></script>
+<script src="js/review-bp-bridge.js?v=2026121027"></script>
+<script src="js/session-form.js?v=2026121027"></script>
+<script src="js/home.js?v=2026121027"></script>
+<script src="js/automation-log.js?v=2026121027"></script>
+<script src="js/automation-matrix.js?v=2026121027"></script>
+<script src="js/home-status.js?v=2026121027"></script>
+<script src="js/ai-markdown.js?v=2026121027"></script>
+<script src="js/repeat-mistakes.js?v=2026121027"></script>
+<script src="js/review.js?v=2026121027"></script>
+<script src="js/theme.js?v=2026121027"></script>
 <script src="assets/augments-meta.js?v=2026111604"></script>
-<script src="js/match-poster.js?v=2026121026"></script>
-<script src="js/hex.js?v=2026121026"></script>
-<script src="js/history.js?v=2026121026"></script>
-<script src="js/enemy-intel.js?v=2026121026"></script>
-<script src="js/live-insights.js?v=2026121026"></script>
-<script src="js/draft-coach.js?v=2026121026"></script>
-<script src="js/bp-fusion.js?v=2026121026"></script>
-<script src="js/bp-advisor.js?v=2026121026"></script>
-<script src="js/growth-model.js?v=2026121026"></script>
-<script src="js/mmr-model.js?v=2026121026"></script>
-<script src="js/counter-matrix.js?v=2026121026"></script>
-<script src="js/season-report.js?v=2026121026"></script>
-<script src="js/growth.js?v=2026121026"></script>
-<script src="js/battle-card.js?v=2026121026"></script>
-<script src="js/build-engine.js?v=2026121026"></script>
-<script src="js/player-habits.js?v=2026121026"></script>
-<script src="js/gank-tags.js?v=2026121026"></script>
-<script src="js/thigh-tag.js?v=2026121026"></script>
-<script src="js/live.js?v=2026121026"></script>
-<script src="js/weekly.js?v=2026121026"></script>
-<script src="js/profile-poster.js?v=2026121026"></script>
-<script src="js/friends.js?v=2026121026"></script>
-<script src="js/compliance.js?v=2026121026"></script>
-<script src="js/blacklist.js?v=2026121026"></script>
-<script src="js/social.js?v=2026121026"></script>
-<script src="js/chat.js?v=2026121026"></script>
-<script src="js/translate.js?v=2026121026"></script>
-<script src="js/spell-lock.js?v=2026121026"></script>
-<script src="js/autobp.js?v=2026121026"></script>
-<script src="js/pick-guard.js?v=2026121026"></script>
-<script src="js/lcu-events.js?v=2026121026"></script>
-<script src="js/opgg-loadout.js?v=2026121026"></script>
-<script src="js/update.js?v=2026121026"></script>
-<script src="js/autoflow.js?v=2026121026"></script>
-<script src="js/chat-status.js?v=2026121026"></script>
-<script src="js/settings.js?v=2026121026"></script>
-<script src="js/persist.js?v=2026121026"></script>
-<script src="js/hotkeys.js?v=2026121026"></script>
-<script src="js/live-metrics.js?v=2026121026"></script>
-<script src="js/live-tips.js?v=2026121026"></script>
-<script src="js/autoreturn.js?v=2026121026"></script>
-<script src="js/sona-extra.js?v=2026121026"></script>
-<script src="i18n/zh-CN.js?v=2026121026"></script>
-<script src="js/i18n.js?v=2026121026"></script>
-<script src="js/position-kpi.js?v=2026121026"></script>
-<script src="js/rank-bench.js?v=2026121026"></script>
-<script src="js/scout-report.js?v=2026121026"></script>
-<script src="js/duty-board.js?v=2026121026"></script>
-<script src="js/game-cd.js?v=2026121026"></script>
-<script src="js/growth-lp.js?v=2026121026"></script>
-<script src="js/mastery-tier.js?v=2026121026"></script>
-<script src="js/mastery.js?v=2026121026"></script>
-<script src="js/recent-players.js?v=2026121026"></script>
-<script src="js/replay-marks.js?v=2026121026"></script>
-<script src="js/account-drift.js?v=2026121026"></script>
-<script src="js/hex-cross.js?v=2026121026"></script>
-<script src="js/challenge-badge.js?v=2026121026"></script>
-<script src="js/friends-panel.js?v=2026121026"></script>
-<script src="js/home-splash.js?v=2026121026"></script>
-<script src="js/bp-team.js?v=2026121026"></script>
-<script src="js/tools-nav.js?v=2026121026"></script>
-<script src="js/tools-overview.js?v=2026121026"></script>
-<script src="js/be-chroma.js?v=2026121026"></script>
-<script src="js/app.js?v=2026121026"></script>
+<script src="js/match-poster.js?v=2026121027"></script>
+<script src="js/hex.js?v=2026121027"></script>
+<script src="js/history.js?v=2026121027"></script>
+<script src="js/enemy-intel.js?v=2026121027"></script>
+<script src="js/live-insights.js?v=2026121027"></script>
+<script src="js/draft-coach.js?v=2026121027"></script>
+<script src="js/bp-fusion.js?v=2026121027"></script>
+<script src="js/bp-advisor.js?v=2026121027"></script>
+<script src="js/growth-model.js?v=2026121027"></script>
+<script src="js/mmr-model.js?v=2026121027"></script>
+<script src="js/counter-matrix.js?v=2026121027"></script>
+<script src="js/season-report.js?v=2026121027"></script>
+<script src="js/growth.js?v=2026121027"></script>
+<script src="js/battle-card.js?v=2026121027"></script>
+<script src="js/build-engine.js?v=2026121027"></script>
+<script src="js/player-habits.js?v=2026121027"></script>
+<script src="js/gank-tags.js?v=2026121027"></script>
+<script src="js/thigh-tag.js?v=2026121027"></script>
+<script src="js/live.js?v=2026121027"></script>
+<script src="js/weekly.js?v=2026121027"></script>
+<script src="js/profile-poster.js?v=2026121027"></script>
+<script src="js/friends.js?v=2026121027"></script>
+<script src="js/compliance.js?v=2026121027"></script>
+<script src="js/blacklist.js?v=2026121027"></script>
+<script src="js/social.js?v=2026121027"></script>
+<script src="js/chat.js?v=2026121027"></script>
+<script src="js/translate.js?v=2026121027"></script>
+<script src="js/spell-lock.js?v=2026121027"></script>
+<script src="js/autobp.js?v=2026121027"></script>
+<script src="js/pick-guard.js?v=2026121027"></script>
+<script src="js/lcu-events.js?v=2026121027"></script>
+<script src="js/opgg-loadout.js?v=2026121027"></script>
+<script src="js/update.js?v=2026121027"></script>
+<script src="js/autoflow.js?v=2026121027"></script>
+<script src="js/chat-status.js?v=2026121027"></script>
+<script src="js/settings.js?v=2026121027"></script>
+<script src="js/persist.js?v=2026121027"></script>
+<script src="js/hotkeys.js?v=2026121027"></script>
+<script src="js/live-metrics.js?v=2026121027"></script>
+<script src="js/live-tips.js?v=2026121027"></script>
+<script src="js/autoreturn.js?v=2026121027"></script>
+<script src="js/sona-extra.js?v=2026121027"></script>
+<script src="i18n/zh-CN.js?v=2026121027"></script>
+<script src="js/i18n.js?v=2026121027"></script>
+<script src="js/position-kpi.js?v=2026121027"></script>
+<script src="js/rank-bench.js?v=2026121027"></script>
+<script src="js/scout-report.js?v=2026121027"></script>
+<script src="js/duty-board.js?v=2026121027"></script>
+<script src="js/game-cd.js?v=2026121027"></script>
+<script src="js/growth-lp.js?v=2026121027"></script>
+<script src="js/mastery-tier.js?v=2026121027"></script>
+<script src="js/mastery.js?v=2026121027"></script>
+<script src="js/recent-players.js?v=2026121027"></script>
+<script src="js/replay-marks.js?v=2026121027"></script>
+<script src="js/account-drift.js?v=2026121027"></script>
+<script src="js/hex-cross.js?v=2026121027"></script>
+<script src="js/challenge-badge.js?v=2026121027"></script>
+<script src="js/friends-panel.js?v=2026121027"></script>
+<script src="js/home-splash.js?v=2026121027"></script>
+<script src="js/bp-team.js?v=2026121027"></script>
+<script src="js/tools-nav.js?v=2026121027"></script>
+<script src="js/tools-overview.js?v=2026121027"></script>
+<script src="js/be-chroma.js?v=2026121027"></script>
+<script src="js/app.js?v=2026121027"></script>
 </body>
 </html>

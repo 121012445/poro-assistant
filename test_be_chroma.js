@@ -78,10 +78,10 @@ ok('逐笔下单 + 首错即停', () => {
 });
 
 ok('已拥有 / 缺前置的不会误买', () => {
-  assert.ok(js.includes('ownedAnyOf(norm, Number(x.itemId))'), '已拥有的要过滤');
+  assert.ok(js.includes('ownedAnyOf(norm || invTop, Number(x.itemId))'), '已拥有的要过滤 (类型可能是 subInventoryType 或 inventoryType)');
   assert.ok(js.includes('beChromaMissingBase(x, ownedBy.CHAMPION_SKIN, ownedChamp)'), '应检查前置皮肤');
   assert.ok(js.includes("r.inventoryType === 'CHAMPION_SKIN'") && js.includes("r.inventoryType === 'CHAMPION'"), '前置按皮肤/英雄分类型查');
-  assert.ok(html.includes('缺前置的商品默认不勾选'), '界面应说明');
+  assert.ok(html.includes('缺原皮肤'), '界面应说明缺原皮肤不能买');
 });
 
 ok('买完重新对账, 不靠本地推算', () => {
@@ -109,9 +109,36 @@ ok('界面提供筛选与余额精简', () => {
 });
 
 ok('版本与缓存戳一致', () => {
-  assert.strictEqual(pkg.version, '1.7.1');
-  assert.ok(html.includes('js/be-chroma.js?v=2026121026'), '模块也要带新戳');
-  assert.ok(!html.includes('?v=2026121025'), '旧戳应全部替换');
+  assert.strictEqual(pkg.version, '1.7.2');
+  assert.ok(html.includes('js/be-chroma.js?v=2026121027'), '模块也要带新戳');
+  assert.ok(!html.includes('?v=2026121026'), '旧戳应全部替换');
+});
+
+ok('1.7.2: 符文页礼包不进列表', () => {
+  assert.ok(js.includes("norm === 'RUNE_PAGE_BUNDLE' || invTop === 'RUNE_PAGE_BUNDLE'"), '符文页X2大礼包应排除');
+  assert.ok(js.includes("invTop === 'SPELL_BOOK_PAGE'"), '额外的符文页(SPELL_BOOK_PAGE)也应排除');
+  assert.ok(js.includes("stats.rune++"), '状态栏应记录排除了几件');
+});
+
+ok('1.7.2: 收录不再依赖 subInventoryType (旗帜/皮肤之前被整类丢掉)', () => {
+  assert.ok(!js.includes('const norm = beChromaNormType(x && x.subInventoryType);\n      if (!norm) continue;'), '不应再因为 subInventoryType 为空就跳过');
+  assert.ok(js.includes("invTop === 'CHAMPION'"), '英雄改用顶层 inventoryType 判定');
+  assert.ok(js.includes('const priceAll = (x.prices || []).filter(p => p && p.currency === \'IP\')'), '收录条件改成目录给了 IP 价字段');
+});
+
+ok('1.7.2: cost=0 只在精粹商店品类留位, 噪音不进列表', () => {
+  assert.ok(js.includes('BE_CHROMA_PENDING_KINDS'), '应有待定价白名单');
+  assert.ok(js.includes("['炫彩', '皮肤', '图标', '守卫', '表情', '小小英雄', '旗帜']"), '白名单应覆盖商店品类');
+  assert.ok(js.includes('stats.skip++'), '白名单外的 cost=0 条目应被跳过');
+  assert.ok(js.includes("(x.pending ? '待定' : beChromaFmt(x.price))"), '待定价应显示「待定」而不是 0');
+});
+
+ok('1.7.2: 缺原皮肤写明缺哪张, 且不能勾选', () => {
+  assert.ok(js.includes('missText'), '应算出缺的是哪张皮肤');
+  assert.ok(js.includes("'缺原皮肤：'") && js.includes("'缺英雄：'"), '区分缺皮肤与缺英雄');
+  assert.ok(js.includes('bc-miss') && js.includes('has-miss'), '提示应单独占一行, 不被名称 ellipsis 吃掉');
+  assert.ok(js.includes('x.noOffer || x.pending || x.noBase'), '缺前置的行仍是禁用状态');
+  assert.ok(/\.bc-row\.has-miss \.bc-miss \{[^}]*flex: 1 1 100%/.test(css), '提示行应整宽');
 });
 
 console.log('\nPASS ' + pass + ' cases');
