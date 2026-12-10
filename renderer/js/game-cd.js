@@ -119,5 +119,21 @@
     return Math.floor(sec / 60) + 'm' + (sec % 60 ? String(sec % 60).padStart(2, '0') + 's' : '');
   }
 
-  return { SPELL_CD, SPELL_ID_CN, spellById, spellCd, applyHaste, ultCdOf, rowsFor, stateOf, fmt };
+  // 生成团队报点文本: 方便复制/发送给队友 (e.g. "敌方 亚索 闪现 冷却中 (约4:32)")
+  function formatCallout(row, slot, remainingSec) {
+    const who = (row && (row.champName || row.name)) || '敌方';
+    let label = slot === 'R' ? '大招' : slot;
+    if (slot !== 'R' && row && Array.isArray(row.spells)) {
+      const hit = row.spells.find(s => s && s.slot === slot);
+      if (hit && hit.name) label = hit.name;
+    }
+    const left = Math.max(0, Math.round(Number(remainingSec) || 0));
+    if (left <= 0) return `敌方 ${who} ${label} 已就绪`;
+    const timeText = left >= 60
+      ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+      : left + '秒';
+    return `敌方 ${who} ${label} 冷却中 (约${timeText})`;
+  }
+
+  return { SPELL_CD, SPELL_ID_CN, spellById, spellCd, applyHaste, ultCdOf, rowsFor, stateOf, fmt, formatCallout };
 });

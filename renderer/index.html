@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/v5.css?v=2026121023">
 <link rel="stylesheet" href="css/poro-1630.css?v=2026121023">
 <link rel="stylesheet" href="css/poro-1632.css?v=2026121023">
+<link rel="stylesheet" href="css/poro-1720.css?v=2026121024">
 </head>
 <body>
 
@@ -233,6 +234,11 @@
         </div>
       </div>
     </div>
+    <div class="tools-presets" id="toolsPresets">
+      <span class="tools-presets-label">场景预设</span>
+      <div class="tools-presets-list" id="toolsPresetsList"></div>
+      <span class="tools-preset-hint" id="toolsPresetHint">一键切换常用组合</span>
+    </div>
     <div class="tools-overview" id="toolsOverview" aria-live="polite">
       <div class="tools-overview-main"><span class="tools-overview-dot" id="toolsOverviewDot"></span><b id="toolsOverviewTitle">运行状态</b><span id="toolsOverviewSummary">正在读取设置…</span></div>
       <div class="tools-overview-chips" id="toolsOverviewChips"></div>
@@ -310,17 +316,16 @@
       <div class="tools-section" id="tools-sec-pick" data-cat="选人与对局辅助">选人与对局辅助</div>
       <div class="tool-card">
         <h3>选人助手浮窗（克制关系 / 阵容 BP）</h3>
-        <p>排位/征召选人时自动浮在客户端旁边，不用切回主窗口就能看：<b>己方每个还空着的位置各给几个候选</b>、<b>推荐 Pick / Ban</b>（按敌方已亮英雄的对位胜率算），以及<b>你当前英雄的克制与被克制</b>。内容与以前软件内的「克制关系」页完全一致，1.6.70 起那一页已下线，全部由这个浮窗承载。</p>
-        <p class="tool-state">浮窗可拖动，位置会记住；标题栏的 × 只收本局，下次进选人自动再出现。若客户端最大化导致旁边没有空间，浮窗会压在客户端右缘（与 Akari 同款行为）。</p>
+        <p>排位/征召选人时自动贴在客户端旁边，实时给出各空位候选、推荐 Pick/Ban 与克制关系。</p>
         <div class="tool-row">
           <span id="bpOverlayState" class="tool-state">已开启（选人时浮在客户端旁边）</span>
           <label class="switch"><input type="checkbox" id="bpOverlayToggle" onchange="toggleBpOverlay(this.checked)"><span class="slider"></span></label>
         </div>
+        <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>内容与原「克制关系」页一致（1.6.70 起全部收归浮窗）。浮窗可拖动并记忆位置；标题栏 × 只收起本局，下次进选人自动恢复。客户端最大化时会自动贴靠右缘。</p></div></details>
       </div>
       <div class="tool-card">
         <h3>备战区助手（大乱斗 / 海斗）</h3>
-        <p>英雄列表只在<b>选人浮窗</b>里显示与点击（浮窗贴在客户端旁边，免切窗口）；这个页面只负责开关与运行状态，不再铺一长串英雄按钮 —— 英雄多时会互相挤压。助手一律先出手问服务器，<b>不做本地等待</b>：<b>备选</b>（抽卡池）里的英雄开局就固定、从无冷却；<b>备战席</b>里绝大多数也能立即换到，只有<b>刚被骰子重随进备战席</b>的那个带 3 秒保护期（官方 14.13 起）。被拒了才当作保护期、精确等到结束自动再换。</p>
-        <p class="tool-warn">⚠ 那 3 秒保护期由服务器判定，本助手无法也不尝试缩短它，只是把"等"和"重试"从你身上挪走；浮窗里只列出服务器当前允许你选择的英雄。使用第三方辅助工具仍可能违反游戏规则，请自行评估账号风险。</p>
+        <p>通过选人浮窗快速抢选/换取备战席与抽卡池英雄，遇保护期自动精准重试。</p>
         <div class="tool-row">
           <span id="benchAlertState" class="tool-state">已关闭</span>
           <label class="switch"><input type="checkbox" id="benchAlertToggle" onchange="toggleBenchAlert(this.checked)"><span class="slider"></span></label>
@@ -331,11 +336,11 @@
         </div>
         <div id="benchSwapState" class="tool-state bench-swap-state"></div>
         <div id="benchDiag" class="tool-state bench-diag"></div>
+        <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>英雄列表仅在选人浮窗展示与点击；助手直接向服务器发起换人请求（备选池无冷却，仅刚被骰子重随进备战席的英雄有官方 3 秒保护期，被拒后自动在到期瞬间重试）。</p><p>⚠ 保护期由服务器判定，助手不尝试缩短；请自行确认所在服务器规则与账号风险。</p></div></details>
       </div>
       <div class="tool-card">
         <h3>选人保底（防超时随机）</h3>
-        <p>轮到你选人时，如果你还没悬停任何英雄，助手替你<b>先悬停一个</b>，避免倒计时结束时被随机分配。补的只是<b>悬停</b>，<b>不会锁定</b>，你之后随时能换。</p>
-        <p class="tool-state">英雄来源：优先用「自动 BP」里配置的出战英雄池；池子为空时按你客户端里的英雄熟练度取前 10，不配置也能用。</p>
+        <p>轮到你选人且未悬停任何英雄时先替你补悬停，避免倒计时结束被随机分配。</p>
         <div class="tool-row">
           <span id="pickGuardState" class="tool-state">已关闭</span>
           <label class="switch"><input type="checkbox" id="pickGuardToggle" onchange="togglePickGuard(this.checked)"><span class="slider"></span></label>
@@ -348,7 +353,7 @@
             <option value="12">超时锁定: 剩余 12 秒</option>
           </select>
         </div>
-        <p class="tool-warn">⚠ 补位只写你本机客户端，不发聊天、不改队友。开启「超时锁定」后助手会替你把悬停的英雄锁死，请确认池子里的顺序是你愿意接受的结果。</p>
+        <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>英雄来源优先读取「自动 BP」的出战英雄池；为空时按客户端英雄熟练度前 10 自动补位。</p><p>⚠ 默认只补悬停不锁定；开启「超时锁定」后会在倒计时临近时自动锁死，请先确认顺位。</p></div></details>
       </div>
       <div class="tool-card">
         <h3>组队提示</h3>
@@ -409,8 +414,7 @@
           <div class="gt-setup-body">游戏里按 <b>ESC</b> → 设置 → <b>画面</b> → 「窗口模式」选 <b>无边框</b>（选「窗口」也行）。<br>
             独占全屏时 Windows 不合成其它窗口，浮窗永远压不上去 —— 这是系统限制，不是功能没生效。</div>
         </div>
-        <p>对局中双向翻译：队友的外语翻成中文贴在聊天区上方（点击穿透不挡操作）；<b>你在游戏里打的中文</b>会自动翻成外语补发一条给队友，<b>你打的英文</b>也会翻成中文显示出来，确认自己那句话在对面眼里是什么意思。</p>
-        <p class="tool-state" style="line-height:1.6;">短句走内置 LoL 术语表（上路差距=top gap、大龙=baron、没闪=no ss）；长句走「AI 复盘设置」的接口，没配就用免费机翻。</p>
+        <p>对局中双向实时翻译：队友外语自动译成中文悬浮显示，自己打的中文可自动译成外语补发给队友。</p>
         <div class="tool-row">
           <span id="gameTranslateState" class="tool-state">已关闭</span>
           <label class="switch"><input type="checkbox" id="gameTranslateToggle" onchange="toggleGameTranslate(this.checked)"><span class="slider"></span></label>
@@ -439,7 +443,7 @@
         </div>
         <div id="translateTestOut" class="tool-state"></div>
         <div id="gtReadState" class="tool-state"></div>
-        <p class="tool-warn">自动补发会以你的名义发出第二条消息 (原文 + 译文各一条)：两条之间至少隔 1.5 秒，同一句 5 秒内不重发，每局最多 40 条；击杀播报之类的系统消息永远不会被翻译或补发。译文里若还残留中文, 助手不会发, 免得队友看到半截乱码。合规模式下发送全部不可用, 接收展示不受影响。</p>
+        <details class="tool-help-fold"><summary>术语表与风控说明</summary><div class="tool-help-body"><p>短句走内置 LoL 术语表（如上路差距=top gap、没闪=no ss）；长句走「AI 复盘设置」接口或免费机翻。</p><p>自动补发两条间隔至少 1.5 秒、同句 5 秒内不重发、每局上限 40 条；系统播报不翻译；译文含残留中文时不发送；合规模式下停用发送。</p></div></details>
       </div>
       <div class="tool-card">
         <h3>好友助手</h3>
@@ -460,7 +464,7 @@
       </div>
       <div class="tool-card">
         <h3>自定义热键</h3>
-        <p>对局功能键位随你改：点击按钮后按下想要的新组合即可。字母/数字必须搭配 Ctrl、Alt 或 Shift；F1-F12、Home/End/PageUp/PageDown/Insert/Delete 可以单独用。改完即时生效，与游戏自带键位冲突时游戏行为优先。</p>
+        <p>点击下方按键并按下新组合即可改键，即时生效（与游戏冲突时游戏优先）。</p>
         <div class="tool-row" style="flex-direction:column;align-items:stretch;gap:7px;">
           <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
             <span id="hkLabel_f6" style="flex:1;font-size:12px;">强化识别 (海克斯三选一重扫)</span>
@@ -526,11 +530,12 @@
       </div>
       <div class="tool-card">
         <h3>观战召唤师</h3>
-        <p>输入完整 名字#Tag 启动观战 (官方功能)。国服客户端的观战查询接口已停用, 观战密钥只能从好友列表获取, 因此仅支持观战<b>好友列表中正在对局</b>的好友; 对局开始数分钟后官方才开放接入; 客户端有未退出的房间时会询问是否自动退出。</p>
+        <p>输入完整 名字#Tag 对正在对局中的好友启动观战。</p>
         <div class="tool-row">
           <input type="text" id="spectateName" placeholder="召唤师名称 (名字#Tag)" class="tool-input">
           <button class="btn-primary" onclick="startSpectate()">观战</button>
         </div>
+        <details class="tool-help-fold"><summary>国服限制说明</summary><div class="tool-help-body"><p>国服客户端公开观战查询接口已停用，仅支持观战好友列表中正在对局的好友；开局数分钟后才开放接入，若客户端已有房间会提示是否退出。</p></div></details>
       </div>
       <div class="tools-section" id="tools-sec-account" data-cat="账号与外观">账号与外观</div>
       <div class="tool-card">
@@ -562,7 +567,7 @@
       </div>
       <div class="tool-card">
         <h3>头像框与勋章</h3>
-        <p>「卸下头像框」需要召唤师等级 525 级以上才生效——低于这个等级客户端不给关闭边框的权限，硬写只会把边框换成另一款（看起来像自己变了）。勋章与挑战代币和等级无关，任何账号都能清空。第一次卸下前会自动备份你原来的边框，随时可以点「恢复原头像框」还原。</p>
+        <p>卸下/恢复生涯头像框与挑战勋章（首次卸下会自动备份原头像框）。</p>
         <div class="tool-row">
           <button class="btn-secondary" onclick="removePrestigeCrest()">卸下头像框</button>
           <button class="btn-secondary" onclick="removeChallengeTokens()">清空勋章</button>
@@ -571,6 +576,7 @@
           <button class="btn-secondary" onclick="removeAllRegalia()">两个都做</button>
           <button class="btn-secondary" onclick="restoreRegalia()">恢复原头像框</button>
         </div>
+        <details class="tool-help-fold"><summary>等级条件与备份说明</summary><div class="tool-help-body"><p>「卸下头像框」需要召唤师等级 525 级以上客户端才允许关闭边框（低于该等级强行写入只会切换为另一款边框）；清空勋章与挑战代币无等级限制。</p></div></details>
       </div>
       <div class="tool-card">
         <h3>在线状态与个性签名</h3>
@@ -956,6 +962,7 @@
 <script src="js/bp-team.js?v=2026121023"></script>
 <script src="js/tools-nav.js?v=2026121023"></script>
 <script src="js/tools-overview.js?v=2026121023"></script>
+<script src="js/tools-presets.js?v=2026121024"></script>
 <script src="js/be-chroma.js?v=2026121023"></script>
 <script src="js/app.js?v=2026121023"></script>
 </body>

@@ -5,72 +5,77 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src https://ddragon.leagueoflegends.com data:">
 <title>Poro 对局战报</title>
 <style>
-  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent; color:#f5f0e7; font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; user-select:none; }
-  .panel { box-sizing:border-box; width:100%; height:100%; padding:10px 11px; border-radius:14px; overflow:hidden;
-    background:linear-gradient(145deg,rgba(15,36,49,.95),rgba(24,24,37,.93)); border:1px solid rgba(91,220,217,.45);
-    box-shadow:0 12px 32px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.08); display:flex; flex-direction:column; gap:6px; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent; color:#e8eef4; font-family:"Segoe UI Variable Text","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif; user-select:none; }
+  .panel { box-sizing:border-box; width:100%; height:100%; padding:10px 11px; border-radius:10px; overflow:hidden;
+    background:rgba(19,24,32,.95); border:1px solid rgba(63,208,212,.26);
+    box-shadow:0 10px 28px rgba(0,0,0,.44),inset 0 1px rgba(255,255,255,.06); display:flex; flex-direction:column; gap:6px; }
   .head { display:flex; align-items:center; gap:7px; height:22px; flex-shrink:0; }
-  .poro { width:19px; height:19px; border-radius:50%; display:grid; place-items:center; background:#e9fbfa; color:#177f91; font-size:11px; font-weight:900; }
-  .title { font-size:12px; font-weight:800; }
-  .tip { margin-left:auto; color:#7f979d; font-size:10px; }
+  .poro { width:19px; height:19px; border-radius:6px; display:grid; place-items:center; background:rgba(63,208,212,.16); border:1px solid rgba(63,208,212,.4); color:#3fd0d4; font-size:11px; font-weight:800; }
+  .title { font-size:12px; font-weight:700; }
+  .tip { margin-left:auto; color:#6f8090; font-size:10px; }
   .teams { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:7px; }
   .team { min-width:0; display:flex; flex-direction:column; gap:4px; }
-  .team-head { font-size:10px; font-weight:800; padding:3px 7px; border-radius:7px; text-align:center; }
-  .t100 .team-head { background:linear-gradient(100deg,rgba(70,150,220,.30),rgba(70,150,220,.14)); color:#9ecdf5; }
-  .t200 .team-head { background:linear-gradient(100deg,rgba(230,110,100,.30),rgba(230,110,100,.14)); color:#f3b3ab; }
+  .team-head { font-size:10px; font-weight:700; padding:3px 7px; border-radius:6px; text-align:center; }
+  .t100 .team-head { background:rgba(63,208,212,.14); color:#7fe3e6; border:1px solid rgba(63,208,212,.24); }
+  .t200 .team-head { background:rgba(248,113,113,.14); color:#fca5a5; border:1px solid rgba(248,113,113,.24); }
   .rows { flex:1; display:flex; flex-direction:column; gap:4px; }
   .row { min-height:0; flex:1; display:flex; align-items:center; gap:6px; padding:3px 6px; box-sizing:border-box;
-    border-radius:8px; background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.07); overflow:hidden; }
-  .row.self { border-color:rgba(224,183,106,.55); background:rgba(224,183,106,.10); }
+    border-radius:6px; background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.07); overflow:hidden; }
+  .row.self { border-color:rgba(217,180,91,.55); background:rgba(217,180,91,.10); }
   .row img { width:26px; height:26px; border-radius:6px; background:rgba(0,0,0,.3); flex-shrink:0; object-fit:cover; }
   .info { min-width:0; flex:1; }
   .name { display:block; font-size:11px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .sub { display:block; font-size:10px; color:#93a7ad; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .kda { text-align:right; flex-shrink:0; }
+  .sub { display:block; font-size:10px; color:#9fb0bf; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .kda { text-align:right; flex-shrink:0; font-variant-numeric:tabular-nums; }
   .kda b { display:block; font-size:12px; font-weight:800; }
-  .kda b.good { color:#58e6ad; } .kda b.bad { color:#ff7580; }
-  .kda span { display:block; font-size:10px; color:#8fa4aa; }
-  .tag { display:inline-block; margin-left:3px; padding:0 4px; border-radius:5px; font-size:10px; background:rgba(255,255,255,.10); color:#b9c8cc; vertical-align:1px; }
-  .tag.premade { color:#f4d48a; background:rgba(224,176,78,.16); }
-  .state { color:#8fa4aa; font-size:10px; text-align:center; padding:16px 0; }
+  .kda b.good { color:#4ade80; } .kda b.bad { color:#f87171; }
+  .kda span { display:block; font-size:10px; color:#9fb0bf; }
+  .tag { display:inline-block; margin-left:3px; padding:0 4px; border-radius:4px; font-size:10px; background:rgba(255,255,255,.09); color:#9fb0bf; vertical-align:1px; }
+  .tag.premade { color:#fbbf24; background:rgba(251,191,36,.14); }
+  .state { color:#6f8090; font-size:10px; text-align:center; padding:16px 0; }
   /* 本局实时区块: 只有拿到数据才显示, 没数据时不留空档 */
-  .board { flex-shrink:0; display:flex; flex-direction:column; gap:3px; padding:5px 7px 6px; border-radius:9px;
-    background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.06); }
+  .board { flex-shrink:0; display:flex; flex-direction:column; gap:3px; padding:5px 7px 6px; border-radius:6px;
+    background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.07); }
   .board[hidden] { display:none; }
   .b-top { display:flex; align-items:center; gap:6px; font-size:10px; }
-  .b-time { color:#8fa4aa; font-variant-numeric:tabular-nums; }
+  .b-time { color:#9fb0bf; font-variant-numeric:tabular-nums; }
   .b-lead { font-weight:800; font-size:11px; }
-  .b-lead.up { color:#58e6ad; } .b-lead.down { color:#ff7580; } .b-lead.flat { color:#8fa4aa; }
-  .b-gold { margin-left:auto; color:#7f979d; font-variant-numeric:tabular-nums; }
+  .b-lead.up { color:#4ade80; } .b-lead.down { color:#f87171; } .b-lead.flat { color:#9fb0bf; }
+  .b-gold { margin-left:auto; color:#6f8090; font-variant-numeric:tabular-nums; }
   .b-bar { position:relative; height:5px; border-radius:3px; background:rgba(255,255,255,.09); overflow:hidden; }
   .b-bar i { position:absolute; top:0; bottom:0; border-radius:3px; transition:left .35s ease,width .35s ease; }
-  .b-bar i.up { background:linear-gradient(90deg,rgba(88,230,173,.45),#58e6ad); }
-  .b-bar i.down { background:linear-gradient(90deg,#ff7580,rgba(255,117,128,.45)); }
+  .b-bar i.up { background:#4ade80; }
+  .b-bar i.down { background:#f87171; }
   .b-bar u { position:absolute; left:50%; top:-1px; bottom:-1px; width:1px; background:rgba(255,255,255,.30); }
-  .b-sub { font-size:10px; color:#9db0b5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .b-sub { font-size:10px; color:#9fb0bf; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* 技能计时条: 默认穿透, F11 后 .armed 高亮表示可点 */
-  .cd { flex-shrink:0; display:flex; flex-direction:column; gap:3px; padding:5px 7px 6px; border-radius:9px;
-    background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.06); max-height:132px; overflow:hidden; }
-  .cd.armed, .cd-list.armed { border-color:rgba(91,220,217,.55); }
+  .cd { flex-shrink:0; display:flex; flex-direction:column; gap:3px; padding:5px 7px 6px; border-radius:6px;
+    background:rgba(0,0,0,.24); border:1px solid rgba(255,255,255,.07); max-height:142px; overflow:hidden; }
+  .cd.armed, .cd-list.armed { border-color:rgba(63,208,212,.55); }
   .cd-head { display:flex; align-items:center; gap:6px; font-size:10px; }
-  .cd-head b { font-size:11px; font-weight:800; }
-  .cd-head span { margin-left:auto; color:#7f979d; }
+  .cd-head b { font-size:11px; font-weight:700; }
+  .cd-head span { margin-left:auto; color:#6f8090; }
+  .cd-head .cd-clear { display:none; padding:1px 6px; border-radius:4px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.06); color:#9fb0bf; font-family:inherit; font-size:10px; cursor:pointer; }
+  .cd-head .cd-clear:hover { color:#fff; border-color:rgba(63,208,212,.5); }
+  .cd.armed .cd-clear { display:inline-block; }
+  .cd-toast { font-size:10px; color:#3fd0d4; background:rgba(63,208,212,.12); border:1px solid rgba(63,208,212,.28); border-radius:4px; padding:2px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cd-toast[hidden] { display:none; }
   .cd-list { display:flex; flex-direction:column; gap:3px; min-height:0; overflow:hidden; }
   .cd-row { display:grid; grid-template-columns:64px 1fr 1fr 40px; gap:4px; align-items:center; }
-  .cd-champ { font-size:10px; color:#a9bcc2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .cd-slot { display:flex; flex-direction:column; align-items:center; gap:0; padding:1px 2px; border-radius:6px;
-    border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.05); color:#dfe9ec; cursor:default;
+  .cd-champ { font-size:10px; color:#9fb0bf; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cd-slot { display:flex; flex-direction:column; align-items:center; gap:0; padding:1px 2px; border-radius:5px;
+    border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.05); color:#e8eef4; cursor:default;
     font-family:inherit; line-height:1.15; overflow:hidden; }
-  .cd-slot i { font-style:normal; font-size:9px; color:#8fa4aa; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cd-slot i { font-style:normal; font-size:9px; color:#9fb0bf; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .cd-slot b { font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
-  .cd-slot.cooling { border-color:rgba(224,183,106,.45); background:rgba(224,183,106,.12); }
-  .cd-slot.cooling b { color:#f4d48a; }
-  .cd-slot.ready { border-color:rgba(88,230,173,.35); }
-  .cd-slot.ready b { color:#58e6ad; }
+  .cd-slot.cooling { border-color:rgba(251,191,36,.48); background:rgba(251,191,36,.12); }
+  .cd-slot.cooling b { color:#fbbf24; }
+  .cd-slot.ready { border-color:rgba(74,222,128,.35); }
+  .cd-slot.ready b { color:#4ade80; }
   .cd-slot.na { opacity:.45; }
   .cd-list.armed .cd-slot { cursor:pointer; }
-  .cd-list.armed .cd-slot:hover { background:rgba(91,220,217,.18); }
-  .cd-empty { font-size:10px; color:#8fa4aa; text-align:center; padding:6px 0; }
+  .cd-list.armed .cd-slot:hover { background:rgba(63,208,212,.16); border-color:rgba(63,208,212,.45); }
+  .cd-empty { font-size:10px; color:#6f8090; text-align:center; padding:6px 0; }
 </style>
 </head>
 <body>
@@ -87,7 +92,8 @@
     </div>
     <div class="teams" id="teams"><div class="state">正在读取本局数据…<br>(实时对局页拉到战绩后自动更新)</div></div>
     <div class="cd" id="cd">
-      <div class="cd-head"><b>技能计时</b><span id="cdTip">F11 可点</span></div>
+      <div class="cd-head"><b>技能计时</b><span id="cdTip">F11 可点</span><button type="button" class="cd-clear" id="cdClear" title="清空全部倒计时">清空</button></div>
+      <div class="cd-toast" id="cdToast" hidden></div>
       <div class="cd-list" id="cdList"><div class="cd-empty">进入对局后自动列出敌方技能</div></div>
     </div>
   </div>

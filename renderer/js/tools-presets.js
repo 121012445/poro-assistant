@@ -1,0 +1,167 @@
+'use strict';
+// 工具箱一键场景预设（参考 Akari / Blitz 零配置模式包）：
+// 根据不同游玩场景批量联动现有开关，不引入独立存储键，直接读取/驱动页面真实控件。
+(function (root) {
+  const PRESETS = [
+    {
+      key: 'ranked',
+      label: '排位上分',
+      hint: '开启自动接受/符文、选人助手、选人保底与组队提示',
+      settings: {
+        compliance: false,
+        autoAcceptToggle: true,
+        autoRuneToggle: true,
+        autoReconnectToggle: true,
+        bpOverlayToggle: true,
+        pickGuardToggle: true,
+        premadeNotifyToggle: true,
+        benchAlertToggle: false,
+        benchOverlayToggle: false,
+        gameTranslateToggle: false
+      }
+    },
+    {
+      key: 'aram',
+      label: '海斗 / 大乱斗',
+      hint: '开启自动接受/符文、备战区浮窗与组队提示',
+      settings: {
+        compliance: false,
+        autoAcceptToggle: true,
+        autoRuneToggle: true,
+        autoReconnectToggle: true,
+        bpOverlayToggle: false,
+        benchAlertToggle: true,
+        benchOverlayToggle: true,
+        pickGuardToggle: false,
+        premadeNotifyToggle: true,
+        gameTranslateToggle: false
+      }
+    },
+    {
+      key: 'foreign',
+      label: '外服开黑',
+      hint: '开启双向聊天翻译、对局提示、好友提醒与选人助手',
+      settings: {
+        compliance: false,
+        autoAcceptToggle: true,
+        autoRuneToggle: true,
+        autoReconnectToggle: true,
+        bpOverlayToggle: true,
+        premadeNotifyToggle: true,
+        gameTranslateToggle: true,
+        friendNotifyToggle: true,
+        liveTipsMaster: true
+      }
+    },
+    {
+      key: 'safe',
+      label: '纯净只读（合规）',
+      hint: '停用所有客户端写入与自动化，仅保留纯数据与浮窗查看',
+      settings: {
+        compliance: true,
+        bpOverlayToggle: true,
+        premadeNotifyToggle: true
+      }
+    }
+  ];
+
+  function getEl(id) {
+    return typeof document !== 'undefined' ? document.getElementById(id) : null;
+  }
+
+  function setToggle(id, want) {
+    const el = getEl(id);
+    if (!el || el.disabled) return false;
+    const next = !!want;
+    if (!!el.checked === next) return false;
+    el.checked = next;
+    if (typeof Event === 'function') el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  function applyPreset(key) {
+    const preset = PRESETS.find(p => p.key === key);
+    if (!preset) return false;
+    const s = preset.settings || {};
+
+    // 切出合规模式必须在写入类开关之前完成，否则 guardAutomation() 会拦截后续开启。
+    if (s.compliance === false) setToggle('complianceToggle', false);
+
+    for (const [id, val] of Object.entries(s)) {
+      if (id === 'compliance') continue;
+      setToggle(id, val);
+    }
+
+    if (s.compliance === true) setToggle('complianceToggle', true);
+
+    syncActivePreset();
+    try { if (typeof window.refreshToolsOverview === 'function') window.refreshToolsOverview(); } catch (e) {}
+    try {
+      if (typeof toolMsg === 'function') {
+        toolMsg(`已应用「${preset.label}」预设：${preset.hint}`);
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  function detectActivePreset() {
+    const compEl = getEl('complianceToggle');
+    const compOn = !!(compEl && compEl.checked);
+    for (const preset of PRESETS) {
+      const s = preset.settings || {};
+      if (!!s.compliance !== compOn) continue;
+      let match = true;
+      for (const [id, val] of Object.entries(s)) {
+        if (id === 'compliance') continue;
+        const el = getEl(id);
+        if (!el || !!el.checked !== !!val) { match = false; break; }
+      }
+      if (match) return preset.key;
+    }
+    return '';
+  }
+
+  function syncActivePreset() {
+    const host = getEl('toolsPresets');
+    if (!host) return;
+    const active = detectActivePreset();
+    const hintEl = getEl('toolsPresetHint');
+    host.querySelectorAll('.tools-preset-btn').forEach(btn => {
+      const on = btn.dataset.preset === active;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (hintEl) {
+      const hit = PRESETS.find(p => p.key === active);
+      hintEl.textContent = hit ? hit.hint : '当前为自定义组合';
+    }
+  }
+
+  function init() {
+    const list = getEl('toolsPresetsList');
+    if (!list) return;
+    list.innerHTML = PRESETS.map(p =>
+      `<button type="button" class="tools-preset-btn" data-preset="${p.key}" aria-pressed="false" title="${p.hint}">${p.label}</button>`
+    ).join('');
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('.tools-preset-btn');
+      if (!btn) return;
+      applyPreset(btn.dataset.preset);
+    });
+    const page = getEl('page-tools');
+    if (page) {
+      page.addEventListener('change', (e) => {
+        if (e.target && e.target.matches('input[type="checkbox"]')) syncActivePreset();
+      });
+    }
+    syncActivePreset();
+    setTimeout(syncActivePreset, 300);
+  }
+
+  const api = { PRESETS, applyPreset, detectActivePreset, syncActivePreset, init };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.PoroToolPresets = api;
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('DOMContentLoaded', init);
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

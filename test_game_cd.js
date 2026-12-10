@@ -56,4 +56,18 @@ assert.strictEqual(cd.stateOf(now - 300000, 300, now).ready, true, '到点即就
 assert.strictEqual(cd.stateOf(now - 299000, 300, now).remaining, 1, '最后一秒显示 1');
 assert.strictEqual(cd.stateOf(now - 299000, 300, now).ready, false);
 
+// ⑦ 团队报点格式化
+assert.strictEqual(
+  cd.formatCallout(rows[0], 'D', 272),
+  '敌方 亚索 闪现 冷却中 (约4:32)'
+);
+assert.strictEqual(
+  cd.formatCallout(rows[0], 'R', 45),
+  '敌方 亚索 大招 冷却中 (约45秒)'
+);
+assert.strictEqual(
+  cd.formatCallout(rows[0], 'D', 0),
+  '敌方 亚索 闪现 已就绪'
+);
+
 console.log('test_game_cd: OK');

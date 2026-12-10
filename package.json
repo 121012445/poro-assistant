@@ -29,6 +29,7 @@
       "renderer/**",
       "package.json"
     ],
+    "asar": true,
     "asarUnpack": [
       "main/native/**",
       "node_modules/koffi/**",

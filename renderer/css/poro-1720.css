@@ -1,0 +1,192 @@
+/* ============================================================================
+   Poro 1.7.20 UI 增强层：工具箱场景预设 + 卡片说明折叠 + 对局出装威胁提示
+   严格遵循 DESIGN.md：字号下限 11px (--fs-2xs)、使用 --radius* / 999px 与语义令牌。
+   ========================================================================== */
+
+/* ---------- 1. 工具箱一键场景预设条 ---------- */
+.tools-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.tools-presets-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.tools-presets-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 auto;
+}
+
+#page-tools .tools-presets .tools-preset-btn {
+  min-height: 0;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+#page-tools .tools-presets .tools-preset-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--brand);
+  color: var(--ink-1);
+}
+
+#page-tools .tools-presets .tools-preset-btn.is-active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-deep);
+}
+
+body.dark #page-tools .tools-presets .tools-preset-btn.is-active {
+  background: var(--accent2);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tools-preset-hint {
+  font-size: var(--fs-2xs);
+  color: var(--ink-3);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ---------- 2. 工具箱卡片去噪：长段说明折叠进细节抽屉 ---------- */
+.tool-help-fold {
+  margin-top: 8px;
+  border-top: 1px solid var(--line-subtle);
+  padding-top: 6px;
+}
+
+.tool-help-fold summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.tool-help-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-help-fold summary::before {
+  content: "ⓘ";
+  color: var(--brand);
+  font-size: var(--fs-xs);
+}
+
+body.dark .tool-help-fold summary::before {
+  color: var(--accent);
+}
+
+.tool-help-fold summary:hover {
+  color: var(--ink-1);
+}
+
+.tool-help-fold[open] summary {
+  color: var(--ink-1);
+  margin-bottom: 4px;
+}
+
+.tool-help-body {
+  font-size: var(--fs-2xs);
+  line-height: 1.55;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.tool-help-body p {
+  margin: 0 0 6px;
+}
+
+.tool-help-body p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- 3. 对局出装针对性威胁提醒胶囊 ---------- */
+.ld-build-threats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ld-threat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+
+.ld-threat-pill.warn {
+  background: var(--warn-soft);
+  border-color: rgba(168, 102, 18, 0.35);
+  color: var(--warn);
+}
+
+body.dark .ld-threat-pill.warn {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.36);
+  color: var(--warning);
+}
+
+.ld-threat-pill.danger {
+  background: var(--neg-soft);
+  border-color: rgba(200, 56, 47, 0.35);
+  color: var(--neg);
+}
+
+body.dark .ld-threat-pill.danger {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.36);
+  color: var(--negative);
+}
+
+.ld-threat-pill.info {
+  background: var(--brand-soft);
+  border-color: var(--brand-line);
+  color: var(--brand-deep);
+}
+
+body.dark .ld-threat-pill.info {
+  background: var(--accent2);
+  border-color: rgba(63, 208, 212, 0.35);
+  color: var(--accent);
+}

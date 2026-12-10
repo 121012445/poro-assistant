@@ -10,8 +10,8 @@
     margin: 0; padding: 0; height: 100%;
     background: transparent;
     overflow: hidden;
-    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-    color: #EDEDE8;
+    font-family: "Segoe UI Variable Text", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    color: #e8eef4;
     font-size: 12px;
     user-select: none;
     cursor: default;
@@ -21,9 +21,10 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    border-radius: 12px;
-    background: rgba(18, 20, 24, 0.93);
-    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 10px;
+    background: rgba(19, 24, 32, 0.95);
+    border: 1px solid rgba(63, 208, 212, 0.24);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
     overflow: hidden;
   }
   /* 拖拽区: 只有这条标题栏能拖, 按钮区必须 no-drag 否则点不动 */
@@ -36,14 +37,14 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     flex: 0 0 auto;
   }
-  .bar .dot { width: 6px; height: 6px; border-radius: 50%; background: #EF9F27; flex: 0 0 auto; }
-  .bar .dot.on { background: #639922; }
-  .bar .title { flex: 1; font-size: 12px; font-weight: 500; letter-spacing: .02em; }
+  .bar .dot { width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; flex: 0 0 auto; }
+  .bar .dot.on { background: #4ade80; }
+  .bar .title { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
   .bar .hide {
     -webkit-app-region: no-drag;
     width: 18px; height: 18px; line-height: 16px; text-align: center;
-    border-radius: 5px; border: 1px solid transparent;
-    color: #B4B2A9; font-size: 14px; cursor: pointer;
+    border-radius: 4px; border: 1px solid transparent;
+    color: #9fb0bf; font-size: 14px; cursor: pointer;
   }
   .bar .hide:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
   .list {
@@ -61,34 +62,34 @@
     display: flex; align-items: center; gap: 6px;
     width: 100%; box-sizing: border-box;
     padding: 7px 9px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.07);
-    color: #EDEDE8;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.05);
+    color: #e8eef4;
     font-family: inherit; font-size: 12px; text-align: left;
     cursor: pointer;
   }
-  .item:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.3); }
+  .item:hover { background: rgba(63, 208, 212, 0.12); border-color: rgba(63, 208, 212, 0.42); }
   .item:active { transform: translateY(1px); }
   .item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item .rate { flex:0 0 auto; color:#62DFC1; font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .item .rate { flex:0 0 auto; color:#3fd0d4; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
   .item .tag {
     flex: 0 0 auto; font-size: 10px; padding: 1px 5px; border-radius: 4px;
-    background: rgba(255, 255, 255, 0.12); color: #B4B2A9;
+    background: rgba(255, 255, 255, 0.09); color: #9fb0bf;
   }
-  .item .tag.subset { background: rgba(99, 153, 34, 0.28); color: #C0DD97; }
-  .empty { color: #888780; font-size: 11px; padding: 6px 3px; line-height: 1.5; }
+  .item .tag.subset { background: rgba(74, 222, 128, 0.18); color: #4ade80; }
+  .empty { color: #6f8090; font-size: 11px; padding: 6px 3px; line-height: 1.5; }
   .state {
     -webkit-app-region: no-drag;
     flex: 0 0 auto;
     padding: 6px 9px 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 11px; line-height: 1.45; color: #B4B2A9;
+    font-size: 11px; line-height: 1.45; color: #9fb0bf;
     max-height: 52px; overflow-y: auto;
   }
-  .state.positive { color: #97C459; }
-  .state.negative { color: #F09595; }
-  .state.accent { color: #85B7EB; }
+  .state.positive { color: #4ade80; }
+  .state.negative { color: #f87171; }
+  .state.accent { color: #3fd0d4; }
 </style>
 </head>
 <body>

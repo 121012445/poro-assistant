@@ -964,8 +964,14 @@ function renderLiveBuildPlans(plans, opts) {
   const foot = `<p class="ld-builds-src${plans.real ? '' : ' local'}">${escapeHtml(srcText)}</p>`
     + (notes.length ? `<p class="ld-builds-note">${escapeHtml(notes.join('　｜　'))}</p>` : '');
 
+  const hints = Array.isArray(plans.counterHints) ? plans.counterHints : [];
+  const hintsHtml = hints.length
+    ? `<div class="ld-build-threats">${hints.map(h => `<span class="ld-threat-pill ${escapeHtml(h.level || 'info')}">${escapeHtml(h.text)}</span>`).join('')}</div>`
+    : '';
+
   return `<div class="ld-builds">
     ${head}
+    ${hintsHtml}
     <div class="ld-builds-grid">${cards}</div>
     ${foot}
   </div>`;
@@ -1192,6 +1198,9 @@ async function openLiveBuildPop() {
       body.innerHTML = '<p class="lbp-empty">装备库还没加载完（Data Dragon 首次拉取需要几秒），稍后再点一次。</p>';
       lbpLog('plans=null own=' + own.length + ' enemy=' + enemy.length);
       return;
+    }
+    if (typeof poroBuildEngine !== 'undefined' && typeof poroBuildEngine.analyzeCounterHints === 'function') {
+      plans.counterHints = poroBuildEngine.analyzeCounterHints(enemy, plans.role);
     }
     const roleCn = liveRoleCn(plans.role);
     title.textContent = '推荐出装 · ' + (plans.champion || '') + (roleCn ? ' · ' + roleCn : '');

@@ -52,6 +52,13 @@ const PORO_AA_FIGHTERS = new Set([
   'Viego', 'Warwick', 'Trundle', 'Belveth',
 ]);
 
+// 高回复 / 吸血威胁英雄 (DDragon 英文 id): 2 个及以上时提示尽早补重伤
+const PORO_HEAL_THREATS = new Set([
+  'Aatrox', 'Briar', 'DrMundo', 'Fiora', 'Illaoi', 'Kayn', 'Nami',
+  'Renekton', 'Sona', 'Soraka', 'Swain', 'Sylas', 'Vladimir',
+  'Warwick', 'Yuumi', 'Zac',
+]);
+
 // 各角色默认输出池 (坦克/辅助走防御补位)
 const PORO_OFFENSIVE_POOL = {
   marksman: [PORO_ITEM.BOTRK, PORO_ITEM.LORDDOM, PORO_ITEM.HURRICANE, PORO_ITEM.RFC, PORO_ITEM.COLLECTOR],
@@ -487,6 +494,55 @@ const poroBuildEngine = {
     return (c && c.name) || String(championId);
   },
 
+  // 敌方阵容针对性出装提醒: 无论 OP.GG 真实数据还是本地兜底，都按敌方阵容补一条即时决策参考
+  analyzeCounterHints(enemies, myRole) {
+    const list = (Array.isArray(enemies) ? enemies : []).filter(e => e && Number(e.championId) > 0);
+    if (!list.length) return [];
+    const role = myRole || 'fighter';
+    let phys = 0, mag = 0, tanks = 0, heals = 0, cc = 0;
+    for (const enemy of list) {
+      const id = Number(enemy.championId);
+      const c = this.championById[id];
+      const key = c && c.id ? c.id : '';
+      const r = this._getRole(id);
+      const dmg = this._getDamageType(id);
+      if (dmg === 'physical') phys += 1;
+      else if (dmg === 'magical') mag += 1;
+      else { phys += 0.5; mag += 0.5; }
+      if (r === 'tank') tanks += 1;
+      if (r === 'tank' || r === 'support') cc += 1;
+      if (key && PORO_HEAL_THREATS.has(key)) heals += 1;
+    }
+    const hints = [];
+    if (heals >= 2) {
+      const itemTip = role === 'mage' ? '湮灭宝珠/鬼书'
+        : (role === 'tank' || role === 'support') ? '荆棘背心/反甲'
+          : '死刑宣告/重伤弓';
+      hints.push({ level: 'danger', text: `敌方回复偏强 (${heals}人)：尽早补重伤（${itemTip}）` });
+    }
+    if (mag >= 2.5 && mag > phys) {
+      const mrTip = role === 'mage' ? '女妖面纱 / 水银鞋'
+        : (role === 'tank' || role === 'support') ? '振奋盔甲 / 自然之力'
+          : '饮魔刀 / 智慧末刃 / 水银鞋';
+      hints.push({ level: 'info', text: `敌方多 AP：优先考虑 ${mrTip}` });
+    } else if (phys >= 2.5 && phys > mag) {
+      const arTip = role === 'mage' ? '中娅沙漏 / 铁板靴'
+        : (role === 'tank' || role === 'support') ? '反甲 / 冰心 / 兰顿'
+          : '铁板靴 / 死亡之舞 / 守护天使';
+      hints.push({ level: 'warn', text: `敌方多 AD：优先考虑 ${arTip}` });
+    }
+    if (tanks >= 2 && (role === 'marksman' || role === 'mage' || role === 'fighter' || role === 'assassin')) {
+      const penTip = role === 'mage' ? '法穿棒 / 兰德里的苦楚'
+        : role === 'fighter' ? '黑色切割者 / 破败'
+          : '多米尼克领主 / 赛瑞尔达';
+      hints.push({ level: 'warn', text: `敌方前排较厚 (${tanks}名坦克)：尽早补 ${penTip}` });
+    }
+    if (cc >= 3 && hints.length < 3) {
+      hints.push({ level: 'info', text: '敌方控制链足：注意水银鞋 / 净化或水银饰带' });
+    }
+    return hints.slice(0, 3);
+  },
+
   // 调试用: 打印某个英雄的推导结果, 验证映射是否合理
   describe(championId) {
     const c = this.championById[Number(championId)] || {};
@@ -499,3 +555,5 @@ const poroBuildEngine = {
     };
   },
 };
+
+try { if (typeof module === 'object' && module.exports) module.exports = { poroBuildEngine, PORO_HEAL_THREATS }; } catch (e) {}

@@ -5,14 +5,18 @@
   'use strict';
   const Cd = window.PoroCd;
   if (!Cd) return;
+  const cdBoxEl = document.getElementById('cd');
   const listEl = document.getElementById('cdList');
   const tipEl = document.getElementById('cdTip');
+  const clearEl = document.getElementById('cdClear');
+  const toastEl = document.getElementById('cdToast');
   if (!listEl) return;
 
   let rows = [];
   let marks = {};        // key -> { D: ts, F: ts, R: ts }
   let interactive = false;
   let idleTimer = null;
+  let toastTimer = null;
   let tick = null;
   let dirty = true;
 
@@ -20,13 +24,28 @@
     return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
+  function showCdToast(text) {
+    if (!toastEl || !text) return;
+    clearTimeout(toastTimer);
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2400);
+  }
+
+  function cdOfSlot(row, slot) {
+    if (!row) return null;
+    if (slot === 'R') return row.ult && row.ult.cd;
+    return ((row.spells || []).find(s => s.slot === slot) || {}).cd;
+  }
+
   function slotCell(row, slot, label, cd) {
     const m = marks[row.key] || {};
     const st = Cd.stateOf(m[slot], cd, Date.now());
     const cls = !cd ? 'na' : st.ready ? 'ready' : 'cooling';
     const txt = !cd ? '—' : st.ready ? '就绪' : st.text;
+    const tip = label + (cd ? ' · 基础 ' + Cd.fmt(cd) : '') + ' · Shift+点复制报点';
     return '<button type="button" class="cd-slot ' + cls + '" data-key="' + esc(row.key) + '" data-slot="' + slot + '"'
-      + ' title="' + esc(label + (cd ? ' · 基础 ' + Cd.fmt(cd) : '')) + '">'
+      + ' title="' + esc(tip) + '">'
       + '<i>' + esc(label) + '</i><b>' + esc(txt) + '</b></button>';
   }
 
@@ -57,7 +76,7 @@
       const key = btn.dataset.key, slot = btn.dataset.slot;
       const row = rows.find(r => r.key === key);
       if (!row) return;
-      const cd = slot === 'R' ? (row.ult && row.ult.cd) : ((row.spells || []).find(s => s.slot === slot) || {}).cd;
+      const cd = cdOfSlot(row, slot);
       const st = Cd.stateOf((marks[key] || {})[slot], cd, now);
       const b = btn.querySelector('b');
       const next = !cd ? '—' : st.ready ? '就绪' : st.text;
@@ -69,22 +88,39 @@
 
   function setIdle() {
     if (!interactive) return;
-    idleTimer = setTimeout(() => goInteractive(false), 12000);
+    idleTimer = setTimeout(() => goInteractive(false, true), 12000);
   }
 
-  function goInteractive(on) {
+  function goInteractive(on, notifyMain) {
     interactive = !!on;
     clearTimeout(idleTimer);
+    if (cdBoxEl) cdBoxEl.classList.toggle('armed', interactive);
     if (listEl) listEl.classList.toggle('armed', interactive);
-    if (tipEl) tipEl.textContent = interactive ? '可点：点技能开始计时 · 右键清除' : 'F11 可点';
+    if (tipEl) tipEl.textContent = interactive ? '左键计时 · Shift+点复制 · 右键清除' : 'F11 可点';
     if (interactive) setIdle();
-    try { if (window.lolAPI && window.lolAPI.gameLiveCdInteractive) window.lolAPI.gameLiveCdInteractive(true); } catch (e) {}
+    if (notifyMain) {
+      try { if (window.lolAPI && window.lolAPI.gameLiveCdInteractive) window.lolAPI.gameLiveCdInteractive(interactive); } catch (e) {}
+    }
+  }
+
+  async function copyCallout(key, slot) {
+    const row = rows.find(r => r.key === key);
+    if (!row || typeof Cd.formatCallout !== 'function') return;
+    const cd = cdOfSlot(row, slot);
+    const st = Cd.stateOf((marks[key] || {})[slot], cd, Date.now());
+    const text = Cd.formatCallout(row, slot, st.remaining);
+    try {
+      if (window.lolAPI && window.lolAPI.copyText) await window.lolAPI.copyText(text);
+      else if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+      showCdToast('已复制：' + text);
+    } catch (e) {}
+    setIdle();
   }
 
   function onPick(key, slot) {
     const row = rows.find(r => r.key === key);
     if (!row) return;
-    const cd = slot === 'R' ? (row.ult && row.ult.cd) : ((row.spells || []).find(s => s.slot === slot) || {}).cd;
+    const cd = cdOfSlot(row, slot);
     if (!cd) return;
     marks[key] = marks[key] || {};
     const now = Date.now();
@@ -102,7 +138,15 @@
       const btn = e.target.closest('button.cd-slot');
       if (!btn) return;
       e.preventDefault();
+      if (e.shiftKey) { copyCallout(btn.dataset.key, btn.dataset.slot); return; }
       onPick(btn.dataset.key, btn.dataset.slot);
+    });
+    listEl.addEventListener('auxclick', e => {
+      if (!interactive || e.button !== 1) return;
+      const btn = e.target.closest('button.cd-slot');
+      if (!btn) return;
+      e.preventDefault();
+      copyCallout(btn.dataset.key, btn.dataset.slot);
     });
     listEl.addEventListener('contextmenu', e => {
       if (!interactive) return;
@@ -113,11 +157,23 @@
       delete marks[btn.dataset.key][btn.dataset.slot];
       dirty = true;
       render(true);
+      setIdle();
+    });
+  }
+
+  if (clearEl) {
+    clearEl.addEventListener('click', () => {
+      if (!interactive) return;
+      marks = {};
+      dirty = true;
+      render(true);
+      showCdToast('已清空全部技能计时');
+      setIdle();
     });
   }
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && interactive) goInteractive(false);
+    if (e.key === 'Escape' && interactive) goInteractive(false, true);
   });
 
   if (window.lolAPI) {
@@ -129,11 +185,11 @@
       });
     }
     if (window.lolAPI.onGameLiveCdInteractive) {
-      window.lolAPI.onGameLiveCdInteractive(on => goInteractive(on));
+      window.lolAPI.onGameLiveCdInteractive(on => goInteractive(on, false));
     }
   }
 
   render(true);
   tick = setInterval(tickOnce, 500);
-  window.addEventListener('beforeunload', () => { clearInterval(tick); clearTimeout(idleTimer); });
+  window.addEventListener('beforeunload', () => { clearInterval(tick); clearTimeout(idleTimer); clearTimeout(toastTimer); });
 })();

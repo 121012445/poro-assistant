@@ -167,4 +167,26 @@ function createUpdater(deps) {
   return { check, download, install, status: () => publicInfo(last) };
 }
 
-module.exports = { createUpdater, compareVersions, pickAsset, isAllowedDownloadUrl, UPDATE_REPO };
+/**
+ * 清理过多的历史 app.asar.bak-* 备份，默认只保留最新的 keepCount 份。
+ */
+function pruneAsarBackups(resourcesDir, keepCount = 2) {
+  const keep = Math.max(0, Number(keepCount) || 0);
+  if (!resourcesDir || !fs.existsSync(resourcesDir)) return { removed: [], kept: [] };
+  const entries = fs.readdirSync(resourcesDir, { withFileTypes: true })
+    .filter(e => e.isFile() && /^app\.asar\.bak-/i.test(e.name))
+    .map(e => {
+      const full = path.join(resourcesDir, e.name);
+      const st = fs.statSync(full);
+      return { name: e.name, full, mtimeMs: st.mtimeMs || 0 };
+    })
+    .sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
+  const kept = entries.slice(0, keep).map(e => e.name);
+  const removed = [];
+  for (const item of entries.slice(keep)) {
+    try { fs.unlinkSync(item.full); removed.push(item.name); } catch (e) {}
+  }
+  return { removed, kept };
+}
+
+module.exports = { createUpdater, compareVersions, pickAsset, isAllowedDownloadUrl, pruneAsarBackups, UPDATE_REPO };
