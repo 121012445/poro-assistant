@@ -44,6 +44,29 @@ function beChromaWallet() {
     .then(j => Number(j && j.lol_blue_essence) || 0);
 }
 
+// 1.7.20: 连接类错误特征 —— 客户端重启(端口变化)/关闭/WeGame 更新期间 batch 会
+// 连续吃到这些错。lcuRequest 本身每单都重新探测凭证(3c68597 修的旧缓存问题),
+// 但客户端没回来之前再多次探测也是白搭 —— 批次层必须等待, 不能烧单。
+const BE_CONN_ERR_RE = /ECONNREFUSED|ECONNRESET|未检测到英雄联盟客户端|连接失败|请重启客户端|超时/;
+
+// 等客户端回来: 每 2s 探一次, 最多 maxWaitMs; 非连接错误立即返回 false (不该等)。
+// 期间随时可点"停止"。
+async function beChromaWaitClientBack(maxWaitMs) {
+  const dead = Date.now() + maxWaitMs;
+  while (Date.now() < dead && !BE_CHROMA_STATE.stop) {
+    try {
+      await beChromaLcu('GET', '/lol-inventory/v1/wallet?currencyTypes=["lol_blue_essence"]');
+      return true;
+    } catch (e) {
+      if (!BE_CONN_ERR_RE.test(String((e && e.message) || e))) return false;
+      const left = Math.max(1, Math.ceil((dead - Date.now()) / 1000));
+      beChromaStatus('客户端连接中断，等待恢复…（' + left + 's 后放弃，可点停止）');
+      await beChromaSleep(2000);
+    }
+  }
+  return false;
+}
+
 function beChromaName(x) {
   const loc = x && x.localizations || {};
   const zh = loc.zh_CN || loc.zh_CN_zh || loc['zh-CN'] || loc.en_US || {};
@@ -516,45 +539,83 @@ async function beChromaBuy() {
       if (s.stop) break;
       const x = list[i];
       beChromaStatus('下单中 ' + (i + 1) + ' / ' + list.length + '：' + x.name);
-      try {
-        const r = await beChromaLcu('POST', '/lol-purchase-widget/v3/purchaseOffer', {
-          offerId: x.offerId, currencyType: 'IP', quantity: 1, price: x.price
-        });
-        // 1.7.3: IN_PROGRESS 是异步下单已受理, 不是失败
-        if (r && typeof r === 'object' && (r.errorCode || r.orderState === 'FAIL')) {
-          throw new Error(r.message || r.errorCode || '下单未成功');
+      // 1.7.20: 连接中断不再烧完整批 —— 等客户端恢复后重试同一单(最多一次);
+      // 45s 仍不回来就中止批次, 未提交商品本来就还在列表里, 可直接再次批量购买
+      let submitted = false;
+      for (let attempt = 0; attempt < 2 && !submitted && !s.stop; attempt++) {
+        try {
+          if (attempt > 0) {
+            beChromaStatus('客户端已恢复，重试第 ' + (i + 1) + ' / ' + list.length + ' 单：' + x.name);
+          }
+          const r = await beChromaLcu('POST', '/lol-purchase-widget/v3/purchaseOffer', {
+            offerId: x.offerId, currencyType: 'IP', quantity: 1, price: x.price
+          });
+          // 1.7.3: IN_PROGRESS 是异步下单已受理, 不是失败
+          if (r && typeof r === 'object' && (r.errorCode || r.orderState === 'FAIL')) {
+            throw new Error(r.message || r.errorCode || '下单未成功');
+          }
+          if (r && typeof r === 'object' && r.orderState === 'IN_PROGRESS') anyPending = true;
+          // 服务器受理了才计入流水; 假订单(实测不扣款不入库)留到对账阶段按证据定论
+          bought.push(x);
+          s.done++;
+          s.balance = Math.max(0, (s.balance || 0) - x.price);
+          const at = s.items.findIndex(y => y.itemId === x.itemId);
+          if (at >= 0) s.items.splice(at, 1);
+          s.selected.delete(x.itemId);
+          submitted = true;
+        } catch (e) {
+          const rawMsg = e && e.message ? e.message : String(e);
+          // 1.7.20: 连接类错误(客户端重启/关闭) —— 等恢复后重试一次, 不再逐单烧完
+          if (BE_CONN_ERR_RE.test(rawMsg)) {
+            if (attempt === 0) {
+              beChromaStatus('连接中断（第 ' + (i + 1) + ' / ' + list.length + ' 单），等待客户端恢复…');
+              if (await beChromaWaitClientBack(45000) && !s.stop) continue;
+            }
+            if (s.stop) break;
+            s.fail++;
+            const reason = s.stop ? '已手动停止' : '客户端连接中断（等待 45s 未恢复）';
+            lastError = x.name + '：' + reason;
+            failList.push(x.name + '（' + reason + '）');
+            if (!s.stop) {
+              beChromaStatus('客户端未恢复，批次中止；未提交商品仍在列表，客户端恢复后可直接再次批量购买。');
+              break; // 中止后续提交 —— 未提交项从未离开列表, 无需退回
+            }
+            break;
+          }
+          // 1.7.17: 明确被拒(余额不足/价格变动/限流)也继续买后面的 —— 失败的单不扣钱,
+          // 停批毫无收益; 逐件记录原因, 完成时一次性汇报
+          s.fail++;
+          // 1.7.18: 服务器原始报错是整坨 JSON —— 归类成一句话
+          let reason = rawMsg;
+          if (/notFoundWithMatchingActive/i.test(reason)) {
+            reason = '服务器拒收订单（404 凭证不匹配）';
+          } else if (/cap orders/i.test(reason)) {
+            reason = '服务器拒绝下单（500，疑似触发当日购买上限/风控）';
+          } else if (/balance|insufficient/i.test(reason)) {
+            reason = '精粹余额不足';
+          } else if (reason.length > 100) {
+            reason = reason.slice(0, 100) + '…';
+          }
+          lastError = x.name + '：' + reason;
+          failList.push(x.name + '（' + reason + '）');
+          break; // 非连接错误: 不重试, 直接下一单
         }
-        if (r && typeof r === 'object' && r.orderState === 'IN_PROGRESS') anyPending = true;
-        // 服务器受理了才计入流水; 假订单(实测不扣款不入库)留到对账阶段按证据定论
-        bought.push(x);
-        s.done++;
-        s.balance = Math.max(0, (s.balance || 0) - x.price);
-        const at = s.items.findIndex(y => y.itemId === x.itemId);
-        if (at >= 0) s.items.splice(at, 1);
-        s.selected.delete(x.itemId);
-      } catch (e) {
-        // 1.7.17: 明确被拒(余额不足/价格变动/限流)也继续买后面的 —— 失败的单不扣钱,
-        // 停批毫无收益; 逐件记录原因, 完成时一次性汇报
-        s.fail++;
-        // 1.7.18: 服务器原始报错是整坨 JSON —— 归类成一句话
-        let reason = e && e.message ? e.message : String(e);
-        if (/notFoundWithMatchingActive/i.test(reason)) {
-          reason = '服务器拒收订单（404 凭证不匹配）';
-        } else if (/cap orders/i.test(reason)) {
-          reason = '服务器拒绝下单（500，疑似触发当日购买上限/风控）';
-        } else if (/balance|insufficient/i.test(reason)) {
-          reason = '精粹余额不足';
-        } else if (reason.length > 100) {
-          reason = reason.slice(0, 100) + '…';
-        }
-        lastError = x.name + '：' + reason;
-        failList.push(x.name + '（' + reason + '）');
       }
       beChromaRender();
       if (!s.stop && i < list.length - 1) await beChromaSleep(250);
     }
     // ===== 阶段二: 一次性对账 —— 钱包扣款总额 + 库存入库逐件核对 =====
     if (bought.length) {
+      // 1.7.20: 对账前确保客户端在线 —— 连接中断时钱包/库存都读不到,
+      // 会把已履约的单误判成"未履约"退回列表
+      try {
+        await beChromaWallet();
+      } catch (e) {
+        if (BE_CONN_ERR_RE.test(String((e && e.message) || e))) {
+          beChromaStatus('客户端连接中断，等待恢复后对账…');
+          await beChromaWaitClientBack(30000);
+        }
+      }
       const cost = bought.reduce((a, x) => a + x.price, 0);
       beChromaStatus('已提交 ' + bought.length + ' 笔订单，核对扣款…');
       // 钱包: 小响应, 最多 8s 等扣款到位 (w0 - cost 即全部履约)
