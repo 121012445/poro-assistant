@@ -178,20 +178,18 @@
       (bench.fetchedAt ? ` · ${esc(fmtTime(bench.fetchedAt))}` : '') +
       (bench.stale ? ' · 缓存' : '') + '</span></div>';
 
-    const table = '<table class="rbk-table"><thead><tr>' +
-      '<th>位置</th><th>中位 KDA</th><th>参考带</th><th>样本场次</th><th>该位置最强</th>' +
-      '</tr></thead><tbody>' +
+    // 1.7.19 P1: 表格墙 → 位置卡片网格（中位 KDA 作大数字, 最强英雄作 chips）
+    const cards = '<div class="rbk-cards">' +
       rows.map(r => {
         const ref = r.ref;
-        return '<tr>' +
-          `<td class="rbk-pos">${esc(POS_CN[r.pos] || r.pos)}</td>` +
-          `<td>${ref ? ref.mid.toFixed(2) : '—'}</td>` +
-          `<td>${ref ? ref.low.toFixed(2) + '–' + ref.high.toFixed(2) : '—'}</td>` +
-          `<td>${ref ? ref.play.toLocaleString('en-US') : '—'}</td>` +
-          `<td class="rbk-top">${r.top.length ? r.top.join('、') : '—'}</td>` +
-          '</tr>';
-      }).join('') +
-      '</tbody></table>';
+        return '<div class="rbk-card">' +
+          `<div class="rbk-card-pos">${esc(POS_CN[r.pos] || r.pos)}</div>` +
+          `<div class="rbk-card-kda">${ref ? ref.mid.toFixed(2) : '—'}<small>中位 KDA</small></div>` +
+          `<div class="rbk-card-band">参考带 ${ref ? ref.low.toFixed(2) + '–' + ref.high.toFixed(2) : '—'}</div>` +
+          `<div class="rbk-card-sample">样本 ${ref ? ref.play.toLocaleString('en-US') : '—'} 场</div>` +
+          `<div class="rbk-card-top">${r.top.length ? r.top.map(t => '<i>' + t + '</i>').join('') : '<em>—</em>'}</div>` +
+          '</div>';
+      }).join('') + '</div>';
 
     const note = '<div class="rbk-note">' +
       '「中位 KDA」是该段位同位置全部英雄的场次加权中位数（OP.GG 实测值）。' +
@@ -200,7 +198,7 @@
       '国服无 OP.GG 覆盖，这里取全球服聚合值，只作参照，不是国服分位。' +
       '</div>';
 
-    return head + table + note;
+    return head + cards + note;
   }
 
   // ---------- 加载器 (单例, 失败不重试到死) ----------

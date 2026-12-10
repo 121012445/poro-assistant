@@ -255,3 +255,43 @@ a { color: var(--accent); }
   color: var(--gold); font-weight: 600;
 }
 .rank-tag.is-other { background: var(--accent2); border-color: rgba(63, 208, 212, 0.3); color: var(--accent); }
+
+/* ---- P1: 成长页 同段位基准线 → 位置卡片网格 ---- */
+.rbk-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px; }
+.rbk-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, 12px);
+  padding: 12px 14px;
+  transition: background 0.15s, transform 0.15s, border-color 0.15s;
+}
+.rbk-card:hover { background: var(--surface-3); transform: translateY(-1px); border-color: var(--line-strong); }
+.rbk-card-pos { font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: 1px; }
+.rbk-card-kda { font-size: 22px; font-weight: 800; color: var(--ink-1); margin-top: 4px; font-family: 'Segoe UI', system-ui, sans-serif; }
+.rbk-card-kda small { display: block; font-size: 10px; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+.rbk-card-band, .rbk-card-sample { font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+.rbk-card-top { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 4px; }
+.rbk-card-top i {
+  font-style: normal; font-size: 10.5px; padding: 2px 9px;
+  border-radius: 999px; background: var(--accent2); color: var(--accent);
+  border: 1px solid rgba(63, 208, 212, 0.22);
+}
+.rbk-card-top em { font-style: normal; font-size: 11px; color: var(--ink-3); }
+
+/* ---- P2: 精粹商店说明折叠 ---- */
+.bc-warn-fold {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm, 8px);
+  padding: 0 12px; margin-bottom: 14px;
+}
+.bc-warn-fold summary {
+  cursor: pointer; font-size: 12px; color: var(--ink-2);
+  padding: 8px 0; user-select: none; list-style: none;
+  display: flex; align-items: center; gap: 6px;
+}
+.bc-warn-fold summary::-webkit-details-marker { display: none; }
+.bc-warn-fold summary::before { content: "▸"; color: var(--accent); transition: transform 0.15s; }
+.bc-warn-fold[open] summary::before { transform: rotate(90deg); }
+.bc-warn-fold[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.bc-warn-fold .bc-warn { display: block; font-size: 12px; color: var(--ink-3); padding: 0 0 10px; line-height: 1.7; }
