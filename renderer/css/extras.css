@@ -458,3 +458,54 @@
 .lbp .ld-builds-note { font-size: var(--fs-2xs); }
 .lbp-loading { color: var(--text-muted); }
 .lbp-empty { margin: 0; padding: 24px 6px; text-align: center; font-size: var(--fs-sm); color: var(--text-muted); }
+
+/* 1.6.102: 精粹炫彩批量购买页 */
+.bc-desc { margin: 4px 0 0; color: var(--text-muted); font-size: var(--fs-xs); }
+.bc-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 8px; }
+.bc-spacer { flex: 1 1 auto; }
+.bc-stat { font-size: var(--fs-xs); color: var(--text-secondary); }
+.bc-stat b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.bc-btn { padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); font-size: var(--fs-xs); cursor: pointer; }
+.bc-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.bc-btn:disabled { opacity: .45; cursor: not-allowed; }
+.bc-buy { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.bc-buy:hover:not(:disabled) { color: #fff; opacity: .88; }
+.bc-search, .bc-select { padding: 5px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); font-size: var(--fs-xs); }
+.bc-search { width: 210px; }
+.bc-status { padding: 7px 10px; border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-secondary); font-size: var(--fs-xs); line-height: 1.5; white-space: pre-line; }
+.bc-tools { display: flex; align-items: center; gap: 12px; margin: 10px 0 6px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.bc-all { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.bc-link { padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--fs-xs); cursor: pointer; }
+.bc-link:hover { text-decoration: underline; }
+.bc-summary b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.bc-short, .bc-short b { color: var(--negative); }
+.bc-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 56vh; overflow: auto; padding: 2px; }
+.bc-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); cursor: pointer; }
+.bc-row:hover { border-color: var(--accent); }
+.bc-row.is-sel { border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--bg-card)); }
+.bc-row.is-disabled { opacity: .5; cursor: not-allowed; }
+.bc-row input { flex: 0 0 auto; }
+/* 1.7.0: 精粹商店扩到皮肤/英雄, 行首类型徽章按类型着色 (炫彩青 / 皮肤金 / 英雄蓝) */
+.bc-kind { flex: 0 0 auto; min-width: 30px; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700; color: var(--text-secondary); background: color-mix(in srgb, var(--border) 30%, transparent); border: 1px solid var(--border); }
+.bc-kind[data-kind="炫彩"] { color: #087f5b; background: rgba(32, 201, 151, .14); border: 1px solid rgba(32, 201, 151, .32); }
+.bc-kind[data-kind="皮肤"] { color: #9a6b00; background: rgba(216, 166, 46, .14); border: 1px solid rgba(216, 166, 46, .34); }
+.bc-kind[data-kind="英雄"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent); }
+body.dark .bc-kind[data-kind="炫彩"] { color: #2bc98b; }
+body.dark .bc-kind[data-kind="皮肤"] { color: #e8b93f; }
+/* 图标青蓝 / 守卫绿 / 表情橙 / 小小英雄紫; 未收录类型回退中性灰 */
+.bc-kind[data-kind="图标"] { color: #0b6fa4; background: rgba(38, 132, 255, .12); border: 1px solid rgba(38, 132, 255, .32); }
+.bc-kind[data-kind="守卫"] { color: #087f5b; background: rgba(32, 201, 151, .14); border: 1px solid rgba(32, 201, 151, .32); }
+.bc-kind[data-kind="表情"] { color: #9a6b00; background: rgba(245, 159, 0, .14); border: 1px solid rgba(245, 159, 0, .32); }
+.bc-kind[data-kind="小小英雄"] { color: #6d3fc0; background: rgba(150, 94, 255, .14); border: 1px solid rgba(150, 94, 255, .32); }
+body.dark .bc-kind[data-kind="图标"] { color: #5aa7ff; }
+body.dark .bc-kind[data-kind="守卫"] { color: #2bc98b; }
+body.dark .bc-kind[data-kind="表情"] { color: #f5a623; }
+body.dark .bc-kind[data-kind="小小英雄"] { color: #b18cff; }
+.bc-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.bc-nobase { margin-left: 5px; font-size: var(--fs-2xs); color: var(--negative); }
+.bc-id { flex: 0 0 auto; font-size: var(--fs-2xs); color: var(--text-muted); }
+.bc-price { flex: 0 0 auto; font-size: var(--fs-xs); color: var(--accent); font-variant-numeric: tabular-nums; }
+.bc-empty { grid-column: 1 / -1; padding: 28px 6px; text-align: center; color: var(--text-muted); font-size: var(--fs-sm); }
+.bc-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.bc-warn { flex: 1 1 320px; color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.5; }
+@media (max-width: 1100px) { .bc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -820,18 +820,19 @@ body {
 .ak-team { overflow-x: auto; }
 /* 1.6.96: 六项数据竖排一列 (148px), 比 1.6.94 的「三条 + 右侧小格」(252px) 窄 104px */
 /* 1.6.98: ID 列 190→230、属性面板 96→152, 整行最小宽度跟着加 96px */
-.ak-row, .ak-colhead { min-width: 1276px; }
+.ak-row, .ak-colhead { min-width: 1340px; }
 .ak-colhead { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--text-muted); border-bottom: 1px solid var(--border); box-sizing: border-box; }
 .ak-c-player { flex: 1 1 230px; min-width: 205px; }
-.ak-c-augs { flex: 1 1 172px; min-width: 0; }
-.ak-c-mid { flex: 0 0 112px; }
-.ak-c-bars { flex: 0 0 148px; }
+.ak-c-info { flex: 0 0 124px; }
+.ak-c-augs { flex: 1 1 158px; min-width: 0; }
+.ak-c-mid { flex: 0 0 90px; }
+.ak-c-bars { flex: 0 0 178px; }
 /* 列头两段: 左「六项数据」右「占比」, 细分割线对应行内每条右侧百分比的含义 */
 .ak-c-bars i { font-style: normal; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--border); }
-.ak-c-casts { flex: 0 0 80px; }
-.ak-c-pings { flex: 0 0 80px; }
-.ak-c-radar { flex: 0 0 220px; text-align: center; }
-.ak-c-panel { flex: 0 0 152px; }
+.ak-c-casts { flex: 0 0 44px; }
+.ak-c-pings { flex: 0 0 60px; }
+.ak-c-radar { flex: 0 0 280px; text-align: center; }
+.ak-c-panel { flex: 0 0 146px; }
 
 .ak-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm); box-sizing: border-box; }
 /* 行左侧彩条 (参考图): 蓝方蓝 / 红方红, 自己那行加粗 */
@@ -847,14 +848,34 @@ body {
 .ak-champ { width: 52px; height: 52px; border-radius: var(--radius-sm); display: block; background: var(--bg-secondary); }
 .ak-level { position: absolute; right: -3px; bottom: -3px; min-width: 17px; height: 17px; padding: 0 3px; border-radius: var(--radius-2xs); background: rgba(0, 0, 0, .72); color: #fff; font-size: var(--fs-2xs); line-height: 17px; text-align: center; }
 
-.ak-namecol { flex: 1 1 230px; min-width: 205px; display: flex; flex-direction: column; gap: 3px; }
-.ak-name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.ak-name { font-size: var(--fs-sm); color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; flex: 1 1 auto; min-width: 0; }
+/* 1.7.0: 玩家列竖排 —— 名字在上, KDA 大数字 / 参团 / 评分 依次一列排在 ID 下面。
+   段位 / 标签 / 同场 / 位置 / 拉黑在右侧独立的「段位 / 标签」列 (.ak-infolist)。 */
+.ak-namecol { flex: 1 1 130px; min-width: 130px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; }
+.ak-name { font-size: var(--fs-sm); color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; max-width: 100%; }
 .ak-name:hover { text-decoration: underline; }
 .ak-row.ak-me .ak-name { font-weight: 700; color: var(--text-primary); }
-/* 1.6.98: 段位 + 同场次数 + 黑名单按钮同处一行, 不再挤占名字行 (1.6.92 名字被截断的根因) */
-.ak-rankrow { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-2xs); color: var(--text-muted); }
-.ak-rankrow .ogd-rank { font-size: var(--fs-2xs); }
+/* KDA 大号斜杠数字 + 行尾小字 KDA 比; 参团 / 评分各自一行 */
+.ak-namecol .ak-kda { font-size: 17px; }
+/* 1.7.0: KDA 比单独一行排在 KDA 数字下面 (用户指导: 竖排省宽度, 保能力图空间) */
+.ak-namecol .ak-kd { font-size: 11px; }
+.ak-namecol .ak-kp { font-size: 11px; }
+.ak-namecol .ak-opsc { margin-top: 2px; padding: 1px 9px; border-radius: 999px; background: var(--bg-secondary); font-size: var(--fs-2xs); color: var(--text-muted); }
+.ak-namecol .ak-opsc b { font-size: 12px; color: var(--text-primary); }
+/* 独立「段位 / 标签」列: 段位一行, 标签一行, 同场/位置/组队/拉黑一行 */
+.ak-infolist { flex: 0 0 124px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; font-size: var(--fs-2xs); min-width: 0; }
+.ak-infolist .ogd-rank { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+/* 1.7.0: 概览页不在 #page-home 内, v4.css 的段位着色规则取不到, 这里补等效规则
+   (色值来自全局 [data-tier] 的 --tier-c, 深浅主题都能命中) */
+.ak-infolist .ogd-rank[data-tier] { color: var(--tier-c, var(--text-secondary)); font-weight: 600; white-space: nowrap; }
+.ak-infolist .ogd-rank .pi { width: 13px; height: 13px; flex-shrink: 0; }
+.ak-infolist .ogd-rank.is-unranked,
+.ak-infolist .ogd-rank.is-cross { color: var(--text-muted); font-weight: 500; }
+.ak-info-dim { color: var(--text-muted); }
+.ak-infotags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+/* 1.7.0: 段位下面的彩色标签一行一个, 按列排 */
+.ak-infotags.is-col { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }
+.ak-infotags .ak-pos { font-size: var(--fs-2xs); }
+.ak-infotags .ak-bl-btn { margin-left: auto; }
 .ak-picon { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
 .ak-party-slot { display: inline-flex; flex-shrink: 0; }
 .ak-party { display: inline-flex; align-items: center; height: 18px; padding: 0 4px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700; white-space: nowrap; }
@@ -862,17 +883,16 @@ body {
 .ak-party-inferred { color: #b36b00; background: rgba(245, 159, 0, .14); border: 1px solid rgba(245, 159, 0, .32); }
 .ak-enc { font-size: var(--fs-2xs); color: #f90; white-space: nowrap; flex-shrink: 0; }
 
-/* 评分徽章: 挪到 KDA 行右端 (参考图里荣誉徽章的位置) */
-.ak-opsc { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.ak-opsc b { font-size: var(--fs-sm); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+/* 评分在 KDA 下面, 胶囊样式 (参考图)。普通名次只是小字, 不再做灰色实心块 */
+.ak-opsc { display: inline-flex; align-items: baseline; gap: 3px; flex-shrink: 0; white-space: nowrap; }
+.ak-opsc i { font-style: normal; font-size: var(--fs-2xs); color: var(--text-muted); }
+.ak-opsc b { font-size: 12px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ak-ord { font-style: normal; font-size: var(--fs-2xs); color: var(--text-muted); }
 .ak-badge { display: inline-block; font-size: var(--fs-2xs); font-weight: 700; padding: 1px 6px; border-radius: var(--radius-xs); color: #fff; }
 .ak-mvp { background: linear-gradient(135deg, #e8a33d, #d4881f); }
 .ak-ace { background: linear-gradient(135deg, #e05555, #c0392b); }
-.ak-rk { background: var(--border); color: var(--text-secondary); }
 
-/* 1.6.98: 名字独占一行, KDA 单独一行用参考图的「8 / 16 / 26」大号斜杠写法。
-   原来 KDA 和参团/KDA比/位置挤在同一行 (190px 里塞 4 项), 装不下还被 overflow 静默裁掉。 */
-.ak-kdarow { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.ak-kdarow { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .ak-kda { display: inline-flex; align-items: baseline; gap: 3px; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; line-height: 1.05; flex-shrink: 0; }
 .ak-kda b { font-weight: 700; }
 .ak-kda i { font-style: normal; font-weight: 400; color: var(--text-muted); opacity: .55; }
@@ -880,12 +900,10 @@ body {
 .ak-kda .ak-d { color: var(--negative); }
 .ak-kda .ak-a { color: var(--text-primary); }
 
-/* 第三行: KDA 比 / 参团 / 位置 —— 参考图里就是一条安静的小字 */
-.ak-subline { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
-.ak-kp, .ak-kdar, .ak-pos { font-size: var(--fs-xs); color: var(--text-muted); }
+.ak-kd, .ak-kp, .ak-pos { font-size: var(--fs-xs); color: var(--text-muted); }
 
 /* 强化词条 (仅该局真有强化时整列出现) */
-.ak-augs { flex: 1 1 172px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ak-augs { flex: 1 1 158px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ak-aug { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px 0 3px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border-left: 3px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); min-width: 0; }
 /* 1.6.93: 浅色主题下图标原本 12px + 透明底, 几乎看不见。改成 18px + 固定深色底衬,
    图标本身多是亮色, 深底在浅色/深色主题下都能把轮廓衬出来; 稀有度再叠一圈描边。 */
@@ -901,12 +919,15 @@ body {
 .ak-aug[data-r="白银"] img { box-shadow: 0 0 0 1px rgba(154, 168, 184, .85), 0 0 5px rgba(154, 168, 184, .25); }
 .ak-aug[data-r="黄金"] img { box-shadow: 0 0 0 1px rgba(216, 166, 60, .9), 0 0 6px rgba(216, 166, 60, .35); }
 .ak-aug[data-r="棱彩"] img { box-shadow: 0 0 0 1px rgba(167, 116, 224, .9), 0 0 7px rgba(120, 190, 220, .45); }
+/* 1.7.0: 参考图里强化名按品级着色 (棱彩紫 / 黄金金 / 白银灰蓝) */
+.ak-aug span { font-size: var(--fs-xs); font-weight: 600; }
+.ak-aug[data-r="白银"] span { color: #9fb0c4; }
+.ak-aug[data-r="黄金"] span { color: #d9ab45; }
+.ak-aug[data-r="棱彩"] span { color: #b98cf2; }
 .ak-aug-empty { font-size: var(--fs-2xs); color: var(--text-muted); }
 
-/* 技能 + 装备: 技能竖排 2 个 + 装备 4 列 x 2 行 (7 件 = 4+3, 末位饰品圆角) */
-.ak-mid { flex: 0 0 112px; display: flex; align-items: center; gap: 4px; }
-.ak-spellcol { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
-.ak-spell { width: 18px; height: 18px; border-radius: var(--radius-xs); display: block; }
+/* 技能/装备: 装备 4 列 x 2 行 (7 件 = 4+3, 末位饰品圆角); 1.7.0 去掉前置召唤师技能小图标 (与技能释放列重复) */
+.ak-mid { flex: 0 0 90px; display: flex; align-items: center; gap: 4px; }
 .ak-items { display: grid; grid-template-columns: repeat(4, 20px); gap: 2px; }
 .ak-item { width: 20px; height: 20px; border-radius: var(--radius-xs); background: var(--bg-secondary); display: block; }
 .ak-item.ak-trinket { border-radius: 50%; }
@@ -914,37 +935,32 @@ body {
 /* 六项数据条: 每项两行 —— 上「标签 | 数值 | 占全队比」, 下「整宽细条」。
    1.6.96: 1.6.94 把后三项塞进前三行右侧, 数值被拆成两段且条长只剩半格;
    照参考图改成六行竖排后, 每项都能独占一条完整长度的条。 */
-.ak-bars { flex: 0 0 148px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ak-bars { flex: 0 0 178px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ak-sbar { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ak-sbar-top { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
-.ak-sbar-l { flex: 0 0 24px; font-size: var(--fs-2xs); color: var(--text-muted); line-height: 14px; }
-.ak-sbar-v { flex: 1 1 auto; text-align: right; font-size: var(--fs-xs); font-weight: 700; color: var(--text-secondary); font-variant-numeric: tabular-nums; line-height: 14px; white-space: nowrap; }
-.ak-sbar-p { flex: 0 0 28px; text-align: right; font-style: normal; font-size: var(--fs-2xs); color: var(--text-muted); font-variant-numeric: tabular-nums; line-height: 14px; }
-.ak-sbar-t { height: 5px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
-/* 参考图的条右端是箭头尖 (左侧圆角保留), 用 clip-path 切一个 5px 尖角 */
-.ak-sbar-t em { display: block; height: 100%; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%); }
-/* 六项语义色 (与参考图一致: 数值本身带颜色, 条同色)。浅色取深一档保证 12px 粗体对比度,
-   深色主题在下方统一换成亮一档 —— 两个主题都要能一眼分出六项。 */
-.ak-sbar-dmg .ak-sbar-v { color: #c2410c; }
-.ak-sbar-dmg .ak-sbar-t em { background: #c2410c; }
-.ak-sbar-taken .ak-sbar-v { color: var(--data-blue); }
-.ak-sbar-taken .ak-sbar-t em { background: var(--data-blue); }
-.ak-sbar-heal .ak-sbar-v { color: #15803d; }
-.ak-sbar-heal .ak-sbar-t em { background: #15803d; }
-.ak-sbar-vision .ak-sbar-v { color: #0f766e; }
-.ak-sbar-vision .ak-sbar-t em { background: #0f766e; }
-.ak-sbar-cs .ak-sbar-v { color: var(--text-secondary); }
-.ak-sbar-cs .ak-sbar-t em { background: var(--text-secondary); }
-.ak-sbar-gold .ak-sbar-v { color: var(--data-gold); }
-.ak-sbar-gold .ak-sbar-t em { background: var(--data-gold); }
-body.dark .ak-sbar-dmg .ak-sbar-v { color: #e08c5a; }
-body.dark .ak-sbar-dmg .ak-sbar-t em { background: #e08c5a; }
-body.dark .ak-sbar-taken .ak-sbar-v { color: #6aa9f0; }
-body.dark .ak-sbar-taken .ak-sbar-t em { background: #6aa9f0; }
-body.dark .ak-sbar-heal .ak-sbar-v { color: #5fc79a; }
-body.dark .ak-sbar-heal .ak-sbar-t em { background: #5fc79a; }
-body.dark .ak-sbar-vision .ak-sbar-v { color: #4ecdc4; }
-body.dark .ak-sbar-vision .ak-sbar-t em { background: #4ecdc4; }
+.ak-sbar-l { flex: 0 0 30px; font-size: 11px; color: var(--text-muted); line-height: 15px; }
+.ak-sbar-v { flex: 1 1 auto; text-align: right; font-size: 13px; font-weight: 700; color: var(--bar-c, var(--text-secondary)); font-variant-numeric: tabular-nums; line-height: 15px; white-space: nowrap; }
+.ak-sbar-p { flex: 0 0 30px; text-align: right; font-style: normal; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; line-height: 15px; }
+/* 1.7.0: 照参考图改成圆角实心胶囊条 (6px 高), 去掉原来的箭头尖。
+   数值与条同色, 用 --bar-c 一处定义, 深浅主题各自给一档鲜艳值。 */
+.ak-sbar-t { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--border) 55%, var(--bg-secondary)); overflow: hidden; }
+.ak-sbar-t em { display: block; height: 100%; border-radius: 999px; }
+/* 六项语义色: 数值用 --bar-c, 条也用 --bar-c, 深浅两套。 */
+.ak-sbar { --bar-c: var(--text-secondary); }
+.ak-sbar-v { color: var(--bar-c); }
+.ak-sbar-t em { background: var(--bar-c); }
+.ak-sbar-dmg { --bar-c: #d9692c; }
+.ak-sbar-taken { --bar-c: #3d90e2; }
+.ak-sbar-heal { --bar-c: #2fa35d; }
+.ak-sbar-vision { --bar-c: #259b93; }
+.ak-sbar-cs { --bar-c: #8b98a8; }
+.ak-sbar-gold { --bar-c: #c99a24; }
+body.dark .ak-sbar-dmg { --bar-c: #ee7c3a; }
+body.dark .ak-sbar-taken { --bar-c: #3d90e2; }
+body.dark .ak-sbar-heal { --bar-c: #35b56b; }
+body.dark .ak-sbar-vision { --bar-c: #2aa198; }
+body.dark .ak-sbar-cs { --bar-c: #93a1b1; }
+body.dark .ak-sbar-gold { --bar-c: #d8a62e; }
 
 /* 1.6.93: 概览不再显示符文列 (独立「符文」页已完整列出 10 人符文页)。
    .ak-runecol / .ak-rune 规则保留: 符文页与其它战绩卡仍复用, 且回归测试按此断言。 */
@@ -952,34 +968,35 @@ body.dark .ak-sbar-vision .ak-sbar-t em { background: #4ecdc4; }
 
 /* 1.6.93: 技能释放列 —— 参考图式竖排 6 行, 每行「技能图标 + 释放次数」。
    英雄 Q/W/E/R 图标异步补渲染, 首屏字母占位 .ak-cast-ph 与其共用同尺寸, 不跳动。 */
-.ak-castslot { flex: 0 0 80px; min-width: 0; }
-.ak-casts { display: flex; flex-direction: column; gap: 1px; }
-.ak-cast-cell { display: flex; align-items: center; gap: 4px; height: 16px; min-width: 0; }
-.ak-cast-img, .ak-cast-ph { width: 15px; height: 15px; border-radius: var(--radius-2xs); flex-shrink: 0; display: block; object-fit: cover; background: #171a21; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12) inset; }
-.ak-cast-ph { font-style: normal; font-size: var(--fs-2xs); line-height: 15px; text-align: center; color: var(--text-secondary); }
-.ak-cast-cell b { font-size: var(--fs-2xs); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+/* 1.7.0: 技能释放照参考图按列排 —— 30px 大图标一行一个, 数字角标叠右下角 */
+.ak-castslot { flex: 0 0 44px; min-width: 0; }
+.ak-casts { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.ak-cast-cell { position: relative; width: 30px; height: 30px; min-width: 0; }
+.ak-cast-img, .ak-cast-ph { width: 30px; height: 30px; border-radius: var(--radius-xs); flex-shrink: 0; display: block; object-fit: cover; background: #171a21; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12) inset; }
+.ak-cast-ph { font-style: normal; font-size: var(--fs-xs); line-height: 30px; text-align: center; color: var(--text-secondary); }
+.ak-cast-cell b { position: absolute; right: -3px; bottom: -3px; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 999px; background: rgba(8, 14, 24, .9); color: #fff; font-size: 11px; font-weight: 700; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums; }
 .ak-cast-r .ak-cast-img, .ak-cast-r .ak-cast-ph { box-shadow: 0 0 0 1px color-mix(in srgb, var(--negative) 60%, transparent); }
 .ak-cast-ss .ak-cast-img { opacity: .9; }
 
-/* 1.6.93: 信号列 —— 6 个彩色 SVG 符号各配次数, 与技能列同高竖排对齐。
-   图标固定语义色 (--ping-c) + 深色圆底, 浅色/深色主题都不糊; 0 次的淡出但仍占位。 */
-.ak-pingslot { flex: 0 0 80px; min-width: 0; }
+/* 1.7.0: 信号列 —— 照参考图改成 6 个鲜艳实心图标 + 数字角标, 透明底 (不再要深色圆底)。
+   图标固定语义色 (--ping-c), drop-shadow 保证浅色主题也清晰; 0 次的淡出但仍占位。 */
+.ak-pingslot { flex: 0 0 60px; min-width: 0; }
 .ak-pings { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-2xs); }
 .ak-ping-total { display: flex; align-items: baseline; gap: 2px; height: 16px; }
 .ak-ping-total b { font-size: var(--fs-sm); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .ak-ping-total i { font-style: normal; color: var(--text-muted); }
-.ak-ping-cell { display: flex; align-items: center; gap: 4px; height: 16px; min-width: 0; }
+.ak-ping-cell { position: relative; display: flex; align-items: center; gap: 4px; height: 19px; min-width: 0; }
 .ak-ping-cell b { font-size: var(--fs-2xs); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 /* 1.6.99: 0 次的格子不再整格换成「—」, 只淡出 —— .38 太浅, 调到 .5 还能看出是 0 */
-.ak-ping-cell.is-zero { opacity: .5; }
-.ak-ping-ico { width: 15px; height: 15px; flex-shrink: 0; display: block; border-radius: var(--radius-2xs); background: #171a21; color: var(--ping-c); padding: 1px; box-sizing: border-box; }
+.ak-ping-cell.is-zero { opacity: .55; }
+.ak-ping-ico { width: 18px; height: 18px; flex-shrink: 0; display: block; color: var(--ping-c); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); }
 .ak-ping-ico svg { width: 100%; height: 100%; display: block; fill: currentColor; }
 .ak-runecol { display: grid; grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 2px; flex-shrink: 0; align-content: center; }
 .ak-rune { width: 12px; height: 12px; border-radius: 50%; background: #1c1c1f; padding: 1px; box-sizing: border-box; display: block; }
 
 /* 1.6.97: 能力图改成参考图的五边形五项 (参团/分均输出/分均承伤/输出转化/承伤转化),
    每个角两行「能力名 + 真实数值」, 不再在旁边另挂一对百分比。列宽按左右角标签宽度给到 208px。 */
-.ak-radarwrap { flex: 0 0 220px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.ak-radarwrap { flex: 0 0 280px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .ak-radar { flex-shrink: 0; display: block; }
 .ak-radar-grid { fill: none; stroke: var(--border); stroke-width: 1; }
 .ak-radar-spoke { stroke: var(--border); stroke-width: .7; opacity: .7; }
@@ -992,26 +1009,31 @@ body.dark .ak-sbar-vision .ak-sbar-t em { background: #4ecdc4; }
    数据来自 DETAILS 时间轴最后一帧的 championStats; 每格底部绿条是按 10 人 min-max 归一的位置指示。 */
 /* 1.6.98: 属性面板照参考图改成两段式 —— 上半「血量/蓝量」两条带当前值的彩色横条,
    下半 2 列 × 3 行的图标数值网格。列宽 96 → 152px: 横条里要写下「7,269 / 7,269」。 */
-.ak-panel { flex: 0 0 152px; min-width: 0; }
-.ak-vbar { position: relative; display: block; height: 15px; margin-bottom: 2px; border-radius: var(--radius-2xs); background: var(--bg-secondary); overflow: hidden; }
-/* 条内文字压在彩条上, 浅色主题的深色字会糊进绿色里 —— 统一白字 + 深色描边,
-   两种主题、满条/空条都读得清 (空条时靠描边撑住轮廓)。 */
-/* 文字压在彩条上: b 用 position:relative 就够了 —— 它在 DOM 里排在绝对定位的 em 之后,
-   同层级按顺序绘制, 不必再写 z-index (全局 token 测试禁止裸数字)。 */
-.ak-vbar b { position: relative; display: block; text-align: center; font-size: var(--fs-2xs); line-height: 15px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px rgba(0, 0, 0, .55), 0 1px 1px rgba(0, 0, 0, .45); }
-.ak-vbar em { position: absolute; left: 0; top: 0; bottom: 0; }
-/* 条几乎空 (残血/已阵亡) 时白字压在浅灰底上读不出来, 给数字垫一块深色底 */
-.ak-vbar.is-dim b { width: fit-content; margin: 0 auto; padding: 0 5px; border-radius: var(--radius-2xs); background: rgba(10, 14, 20, .42); }
-.ak-vbar.is-hp em { background: linear-gradient(90deg, #2f7d3f, #58c46b); }
-.ak-vbar.is-mp em { background: linear-gradient(90deg, #2c5f9e, #4f9ce0); }
-.ak-pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin-top: 4px; }
-.ak-pst { display: flex; align-items: center; gap: 3px; height: 15px; min-width: 0; font-size: var(--fs-2xs); line-height: 1; color: var(--text-muted); }
-.ak-pst .pi { width: 11px; height: 11px; flex: 0 0 11px; opacity: .7; }
-.ak-pst b { font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ak-panel { flex: 0 0 146px; min-width: 0; }
+/* 1.7.0: 照参考图改成实心亮绿/亮蓝胶囊条, 深色「当前 / 上限」数值内嵌居中。
+   满血和空血都是同一条实心色, 数值照样读得清; 不再有暗底+渐变条+is-dim。 */
+.ak-vbar { position: relative; display: block; height: 20px; margin-bottom: 3px; border-radius: var(--radius-2xs); overflow: hidden; }
+.ak-vbar b { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .2px; }
+.ak-vbar.is-hp { background: #3ecf4f; }
+.ak-vbar.is-hp b { color: #0d3b12; }
+.ak-vbar.is-mp { background: #57a8f5; }
+.ak-vbar.is-mp b { color: #0b2e52; }
+/* 2 列 × 3 行彩色属性网格 */
+.ak-pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; margin-top: 5px; }
+.ak-pst { display: inline-flex; align-items: center; gap: 4px; height: 16px; min-width: 0; }
+.ak-pst-ico { width: 15px; height: 15px; flex: 0 0 15px; display: inline-flex; }
+.ak-pst-ico svg { width: 100%; height: 100%; display: block; }
+.ak-pst.c-atk .ak-pst-ico { color: #e08a2c; }
+.ak-pst.c-ap .ak-pst-ico { color: #a86fe8; }
+.ak-pst.c-armor .ak-pst-ico { color: #d9a83c; }
+.ak-pst.c-mr .ak-pst-ico { color: #38b6d8; }
+.ak-pst.c-as .ak-pst-ico { color: #e8c53a; }
+.ak-pst.c-ms .ak-pst-ico { color: #aab6c6; }
+.ak-pst b { font-size: 13px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .ak-panel-empty { font-size: var(--fs-2xs); color: var(--text-muted); }
 
 /* 1.6.92: 行底成就小标签 (只用 normalizeGame 真映射的字段) */
-.ak-feats { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 60px; }
+/* 1.6.101: 不再有独立的 .ak-feats 横幅; 标签直接排在 ID 区第三行 */
 .ak-feat { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: var(--radius-2xs); background: var(--bg-secondary); border: 1px solid var(--border); font-size: var(--fs-2xs); color: var(--text-secondary); white-space: nowrap; }
 /* 1.6.94: 成就标签按类型分色 (段位下面那一行) —— 之前除首杀/多杀外全是同一份灰。
    多杀=金 / 五杀=亮金 / 视野=青 / 控制=紫 / 减伤=蓝 / 治疗护盾=绿 / 首杀=红 */

@@ -2321,7 +2321,11 @@ const LCU_PREFIXES = ['/lol-summoner', '/lol-ranked', '/lol-champ-select', '/lol
   // 自动点赞 (autoflow.js); 掉线重连用的 /lol-gameflow/v1/reconnect 已在 /lol-gameflow 前缀内
   '/lol-honor-v2',
   // 选人保底 (pick-guard.js): 没有配置英雄池时按熟练度补悬停，只读
-  '/lol-champion-mastery'];
+  '/lol-champion-mastery',
+  // 精粹炫彩批量购买 (be-chroma.js): 目录 / 库存 / 余额只读 + 明确的单笔下单
+  // (1.7.0d: /swagger 已从白名单移除 —— 正式版客户端不挂文档路由, 8 条候选全 404,
+  //  精粹商店也不再自省接口, 这条前缀没有调用方了)
+  '/lol-store', '/lol-inventory', '/lol-purchase-widget'];
 
 let lcuStatusCache = { t: 0, data: null };
 let lcuStatusInFlight = null;

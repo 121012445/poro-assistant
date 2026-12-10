@@ -57,13 +57,22 @@ const HEX_RARITY_BG = {
 // health/healthMax、power/powerMax (参考图取的就是最后一帧的这两个值, 不是满血上限);
 // 下半是 2 列 × 3 行的图标数值网格。生命原本占网格一格, 挪去横条后网格补上攻速。
 // attackSpeed 在 SGP 里是百分之一单位 (179 = 1.79), 除以 100 才是面板上的数。
+// 1.7.0: 照参考图把 6 个属性图标换成彩色矢量图 (攻击橙/法强紫/护甲金/魔抗青/攻速黄/移速灰白)。
+const HEX_STAT_ICON = {
+  attack: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3.5c-3 .1-6 1-8.4 3.4L4 14.9l1.8 1.8 3.4-3.4-1.6-1.6 1.4-1.4 1.6 1.6 7.2-7.2c.7-.7 1.6-1.1 2.7-1.2z"/><path d="M3 17l4 4-2.5.5L.5 20z"/></svg>',
+  ap: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l3.2 5.6a6.6 6.6 0 1 1-6.4 0z"/><path d="M9.4 15.2a2.8 2.8 0 1 0 5.2-1.4c-.7-1-2.6-2.4-2.6-4.2-.9.9-2.9 3.2-2.6 5.6z" fill="#fff" opacity=".55"/></svg>',
+  armor: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l8 3.2v5.6c0 5-3.4 9-8 10.7-4.6-1.7-8-5.7-8-10.7V5.7z"/><path d="M12 6.5l5 2v3.9c0 3-2 5.5-5 6.6-3-1.1-5-3.6-5-6.6V8.5z" fill="#fff" opacity=".35"/></svg>',
+  mr: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 5a7 7 0 0 0 0 14z" fill="#fff" opacity=".35"/><circle cx="12" cy="12" r="4.2" fill="#fff" opacity=".5"/></svg>',
+  as: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2L5 13h6l-1.5 9L19 10.5h-6.5z"/></svg>',
+  ms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 14h15a3 3 0 1 1-3 3"/><path d="M3 19h7"/></svg>'
+};
 const HEX_PANEL_FIELDS = [
-  ['attackDamage', '攻击', 'sword', v => String(Math.round(v))],
-  ['abilityPower', '法强', 'orb', v => String(Math.round(v))],
-  ['armor', '护甲', 'shield', v => String(Math.round(v))],
-  ['magicResist', '魔抗', 'sparkle', v => String(Math.round(v))],
-  ['attackSpeed', '攻速', 'zap', v => (v / 100).toFixed(2)],
-  ['movementSpeed', '移速', 'wave', v => String(Math.round(v))]
+  ['attackDamage', '攻击', 'attack', 'c-atk', v => String(Math.round(v))],
+  ['abilityPower', '法强', 'ap', 'c-ap', v => String(Math.round(v))],
+  ['armor', '护甲', 'armor', 'c-armor', v => String(Math.round(v))],
+  ['magicResist', '魔抗', 'mr', 'c-mr', v => String(Math.round(v))],
+  ['attackSpeed', '攻速', 'as', 'c-as', v => (v / 100).toFixed(2)],
+  ['movementSpeed', '移速', 'ms', 'c-ms', v => String(Math.round(v))]
 ];
 
 // SGP DETAILS 共享缓存: 概览的面板属性与「曲线 / 事件」页的时间线读的是同一份报文,
@@ -1407,7 +1416,9 @@ function renderOpggGameDetail(norm, container, options) {
   for (const [k] of RADAR_AXES) radarMax[k] = Math.max(...norm.participants.map(x => radarVals(x)[k] || 0), 1);
   const radarSvg = p => {
     const V = radarVals(p);
-    const VBW = 220, VBH = 156, CX = 110, CY = 82, R = 37, LBL = 57, N = 5;
+    // 1.7.0: 列宽 220→280 + 五边形 R 37→54。VBH 152/CY 74: svg 底部收进行高内,
+    // 否则下角标注被 140px 行高裁掉半截 (08:59 版实测)
+    const VBW = 280, VBH = 152, CX = 140, CY = 74, R = 54, LBL = 70, N = 5;
     const pt = (i, ratio) => {
       const ang = -Math.PI / 2 + i * Math.PI * 2 / N;
       return `${(CX + Math.cos(ang) * R * ratio).toFixed(1)},${(CY + Math.sin(ang) * R * ratio).toFixed(1)}`;
@@ -1449,7 +1460,9 @@ function renderOpggGameDetail(norm, container, options) {
     if ((p.allyHeal || 0) >= 2000) tags.push([`治疗队友 ${fmtNum(p.allyHeal)}`, 'is-heal']);
     if ((p.shielding || 0) >= 2000) tags.push([`护盾 ${fmtNum(p.shielding)}`, 'is-heal']);
     if (!tags.length) return '';
-    return `<div class="ak-feats">${tags.slice(0, 5).map(([t, cls]) => `<span class="ak-feat${cls ? ' ' + cls : ''}">${escapeHtml(t)}</span>`).join('')}</div>`;
+    // 1.6.101: 标签不再自成一条横幅挂在行下方 —— 那样和 ID 区之间隔着一大块空白,
+    // 看着像整行的页脚而不是这个人的信息。直接返回 span, 由 ID 区第三行收拢。
+    return tags.slice(0, 5).map(([t, cls]) => `<span class="ak-feat${cls ? ' ' + cls : ''}">${escapeHtml(t)}</span>`).join('');
   };
   // (d) 1.6.93: 技能释放列 —— 参考图是「英雄 Q/W/E/R 技能图标 + 2 个召唤师技能图标」各配次数,
   //     1.6.92 只给了字母+数字, 用户明确要求改成有图标。
@@ -1485,21 +1498,22 @@ function renderOpggGameDetail(norm, container, options) {
   // (e) 1.6.93: 信号列 —— 参考图是 6 个彩色符号图标各配次数, 1.6.92 只有文字。
   //     实测 14 种 ping 归到 6 类图标; 图标用内联 SVG (不依赖 CDN), 固定语义色 + 深色底衬,
   //     浅色/深色主题都能看清。未被 6 类覆盖的计数仍计入总数, 明细放 title。
+  // 1.7.0: 照参考图改成 6 个鲜艳实心信号图标 + 数字角标 (绿旗/黄问号/青下箭头/绿循环/红三角/粉眼)。
   const PING_GROUPS = [
-    { key: 'onway', label: '正在路上 / 进攻', color: '#4ac26b', keys: ['onMyWay', 'push', 'allIn', 'command', 'basic'] },
-    { key: 'miss', label: '敌人消失', color: '#e8b64c', keys: ['enemyMissing'] },
-    { key: 'back', label: '撤退 / 后撤', color: '#4a9eff', keys: ['getBack', 'retreat'] },
-    { key: 'assist', label: '支援 / 守住', color: '#3fbfa0', keys: ['assistMe', 'hold'] },
-    { key: 'danger', label: '危险', color: '#f2554a', keys: ['danger'] },
-    { key: 'vision', label: '视野信号', color: '#e35d8a', keys: ['needVision', 'enemyVision', 'visionCleared'] }
+    { key: 'onway', label: '正在路上 / 进攻', color: '#2fd15f', keys: ['onMyWay', 'push', 'allIn', 'command', 'basic'] },
+    { key: 'miss', label: '敌人消失', color: '#ffc422', keys: ['enemyMissing'] },
+    { key: 'back', label: '撤退 / 后撤', color: '#22b8f0', keys: ['getBack', 'retreat'] },
+    { key: 'assist', label: '支援 / 守住', color: '#26c98a', keys: ['assistMe', 'hold'] },
+    { key: 'danger', label: '危险', color: '#f5372f', keys: ['danger'] },
+    { key: 'vision', label: '视野信号', color: '#f5407e', keys: ['needVision', 'enemyVision', 'visionCleared'] }
   ];
   const PING_SVG = {
-    onway: '<path d="M8 1.6 L13.2 8.4 H10.3 V14.4 H5.7 V8.4 H2.8 Z"/>',
-    miss: '<path d="M5.4 4.2a2.7 2.7 0 1 1 3.9 2.6c-.9.5-1.3 1-1.3 2v.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="8" cy="12.4" r="1.15"/>',
-    back: '<path d="M8 14.4 L2.8 7.6 H5.7 V1.6 H10.3 V7.6 H13.2 Z"/>',
-    assist: '<path d="M12 5.6A5 5 0 1 0 13 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.4 5.1 H12.6 V2.2 Z"/>',
-    danger: '<path d="M8 1.8 L15 14 H1 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 6.3 V10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="12" r="1"/>',
-    vision: '<path d="M1 8 C3.2 4.6 12.8 4.6 15 8 C12.8 11.4 3.2 11.4 1 8 Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.2"/>'
+    onway: '<path d="M2.2 3.2 L10.4 6.0 L2.2 8.8 Z" fill="currentColor"/><rect x="1.6" y="3.0" width="1.6" height="11.4" rx="0.8" fill="currentColor"/>',
+    miss: '<path d="M5.2 5.4a2.9 2.9 0 1 1 4.3 2.7c-1 .6-1.5 1.2-1.5 2.3" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="8" cy="13.2" r="1.5" fill="currentColor"/>',
+    back: '<path d="M8 2.4 L8 10.6 M4.0 7.2 L8 11.4 L12 7.2" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.4 13.4h9.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    assist: '<path d="M12.8 6.2A5.2 5.2 0 1 0 13 10.2" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round"/><path d="M9.2 4.6 H13.2 V0.8 Z" fill="currentColor"/>',
+    danger: '<path d="M8 1.6 L15.2 14.2 H0.8 Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M8 6.0 V10.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="8" cy="12.2" r="1" fill="currentColor"/>',
+    vision: '<path d="M0.8 8 C3.2 4.2 12.8 4.2 15.2 8 C12.8 11.8 3.2 11.8 0.8 8 Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="8" r="2.6" fill="currentColor"/>'
   };
   const pingIcon = (g, n) => `<span class="ak-ping-cell${n ? '' : ' is-zero'}" title="${escapeHtml(g.label)} ${n} 次" style="--ping-c:${g.color}">`
     + `<span class="ak-ping-ico"><svg viewBox="0 0 16 16" aria-hidden="true">${PING_SVG[g.key]}</svg></span><b>${n}</b></span>`;
@@ -1554,15 +1568,17 @@ function renderOpggGameDetail(norm, container, options) {
     const mins = norm.dur > 0 ? norm.dur / 60 : 1;
     const csMin = ((p.cs || 0) / mins).toFixed(1);
     const goldMin = ((p.gold || 0) / mins).toFixed(1);
-    const spellHtml = (p.spells || []).map(id => `<img class="ak-spell" src="https://ddragon.leagueoflegends.com/cdn/${version}/img/spell/${(spellMap[String(id)] || id).replace(/\.png$/, "")}.png" onerror="retryImg(this)">`).join('');
     // 1.6.93: 概览页不再显示符文列 —— 独立「符文」页已完整列出 10 人符文页,
     //     这里再放一竖排 12px 图标既占宽度又看不清。符文数据本身仍完整保留供符文页使用。
     const itemHtml = (p.items || []).slice(0, 7).map((id, i) => `<img class="ak-item${i === (p.items || []).length - 1 ? ' ak-trinket' : ''}" src="${itemIcon(id)}" onerror="retryImg(this)">`).join('');
     const posText = hasRealPositions(norm) ? (POS_MAP[p.position] || '') : '';
     const score = rating(p).toFixed(1);
+    const rankN = rankMap[pkey(p)] || 10;
+    // 1.6.101: 普通名次不再是一块 16px 高的灰色实心徽章 —— 它比评分数字还抢眼,
+    // 又悬在 KDA 行右端, 读起来像不属于任何人。改成跟在评分后面的「第N」小字。
     const badge = mvpSet[pkey(p)] ? '<span class="ak-badge ak-mvp">MVP</span>'
       : aceSet[pkey(p)] ? '<span class="ak-badge ak-ace">ACE</span>'
-      : `<span class="ak-badge ak-rk">${ordinal(rankMap[pkey(p)] || 10)}</span>`;
+      : `<em class="ak-ord" title="本局评分全队第 ${rankN}">第${rankN}</em>`;
     // 1.6.98: 名字行不再挂小头像 —— 参考图里 ID 区只有「大英雄头像 + 名字」,
     // 16px 的小头像既认不出人, 又把本就不宽的名字挤到只剩一半。
     // 1.6.92: 段位徽章位 (参考图名字右侧的荣誉徽章) —— 只在真读到段位时出图标。
@@ -1575,21 +1591,17 @@ function renderOpggGameDetail(norm, container, options) {
         <span class="ak-level">${p.level}</span>
       </div>
       <div class="ak-namecol">
-        <div class="ak-name-row">
-          <div class="ak-name" onclick="event.stopPropagation();searchPlayerByPuuid(${inlineArg(p.puuid)}, ${inlineArg(getName(p))})">${escapeHtml(getName(p))}</div>
+        <div class="ak-name" title="${escapeHtml(getName(p))}" onclick="event.stopPropagation();searchPlayerByPuuid(${inlineArg(p.puuid)}, ${inlineArg(getName(p))})">${escapeHtml(getName(p))}</div>
+        <span class="ak-kda"><b class="ak-k">${p.k}</b><i>/</i><b class="ak-d">${p.d}</b><i>/</i><b class="ak-a">${p.a}</b></span>
+        <span class="ak-kd">KDA ${kdaRatio}</span>
+        <span class="ak-kp">参团 ${kp}%</span>
+        <span class="ak-opsc" title="本局操作评分 ${score}（全队第 ${rankN}）"><i>评分</i><b>${score}</b>${badge}</span>
+      </div>
+      <div class="ak-infolist">
+        ${rankHtml || '<span class="ak-info-dim">段位同步中</span>'}
+        <div class="ak-infotags is-col">${posText ? `<span class="ak-pos">${posText}</span>` : ''}${feats}</div>
+        <div class="ak-infotags">
           <span class="ak-party-slot" data-puuid="${escapeHtml(p.puuid || '')}"></span>
-        </div>
-        <div class="ak-kdarow">
-          <span class="ak-kda"><b class="ak-k">${p.k}</b><i>/</i><b class="ak-d">${p.d}</b><i>/</i><b class="ak-a">${p.a}</b></span>
-          <span class="ak-opsc" title="本局操作评分"><b>${score}</b>${badge}</span>
-        </div>
-        <div class="ak-subline">
-          <span class="ak-kdar">KDA ${kdaRatio}</span>
-          <span class="ak-kp">参团 ${kp}%</span>
-          ${posText ? `<span class="ak-pos">${posText}</span>` : ''}
-        </div>
-        <div class="ak-rankrow">
-          ${rankHtml}
           ${(() => { const n = sampleEncounterCount(p.puuid, ownerPuuid); return n >= 2 ? `<span class="ak-enc" title="战绩样本(${homeGamesData ? homeGamesData.length : 0}场)中同场${n}次">同场${n}次</span>` : ''; })()}
           ${p.puuid !== myPuuid ? (() => {
             const bl = isBlacklisted(getName(p));
@@ -1602,11 +1614,10 @@ function renderOpggGameDetail(norm, container, options) {
       ${hasAugs ? `<div class="ak-augs" data-aug-cell="${idx}">${augInner(p)}</div>` : ''}
       ${panelCell(idx)}
       <div class="ak-mid">
-        ${spellHtml ? `<div class="ak-spellcol">${spellHtml}</div>` : ''}
         <div class="ak-items">${itemHtml}</div>
       </div>
       <div class="ak-bars">
-        ${statBar('伤害', p.dmg, maxDmg, sumDmg, 'dmg', wFmt)}
+        ${statBar('输出', p.dmg, maxDmg, sumDmg, 'dmg', wFmt)}
         ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken', wFmt)}
         ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal', wFmt)}
         ${statBar('视野', p.visionScore || 0, maxVision, sumVision, 'vision')}
@@ -1617,7 +1628,6 @@ function renderOpggGameDetail(norm, container, options) {
       ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}
       <div class="ak-radarwrap">${radarSvg(p)}</div>
       </div>
-      ${feats}
     </div>`;
   };
 
@@ -1642,6 +1652,7 @@ function renderOpggGameDetail(norm, container, options) {
       </div>
       <div class="ak-colhead">
         <span class="ak-c-player">玩家</span>
+        <span class="ak-c-info">段位 / 标签</span>
         ${hasAugs ? '<span class="ak-c-augs">强化</span>' : ''}
         ${panelOn ? '<span class="ak-c-panel">属性面板</span>' : ''}
         <span class="ak-c-mid">技能 / 装备</span>
@@ -1808,23 +1819,20 @@ function renderOpggGameDetail(norm, container, options) {
         return;
       }
       const statOf = id => (pf[id] && pf[id].championStats) || null;
-      // 1.6.98: 血量/蓝量横条 —— 取最后一帧的当前值 / 上限, 条长就是当前占比。
-      // 死掉的人这一帧 health 是 0, 条是空的: 这是真实状态, 不拿 healthMax 顶上。
-      // 条几乎空的时候白字会糊在浅灰底上, 加 is-dim 给它垫一块深色底 (见 style.css)。
+      // 1.6.98: 血量/蓝量横条 —— 取最后一帧的当前值 / 上限。
+      // 1.7.0: 照参考图改成实心亮绿/亮蓝胶囊, 深色数值内嵌居中 (不再是暗底+渐变条)。
+      // 死掉的人这一帧 health 是 0, 仍显示 0 / 上限: 这是真实状态, 不拿 healthMax 顶上。
       const vbar = (label, cur, max, cls) => {
         const c = Math.max(0, Number(cur) || 0);
         const m = Math.max(0, Number(max) || 0);
-        const pct = m > 0 ? Math.min(100, c / m * 100) : 0;
-        return `<span class="ak-vbar ${cls}${pct < 18 ? ' is-dim' : ''}" title="${label} ${fmtNum(c)} / ${fmtNum(m)}">`
-          + `<em style="width:${pct.toFixed(1)}%"></em>`
-          + `<b>${fmtNum(c)} / ${fmtNum(m)}</b></span>`;
+        return `<span class="ak-vbar ${cls}" title="${label} ${fmtNum(c)} / ${fmtNum(m)}"><b>${fmtNum(c)} / ${fmtNum(m)}</b></span>`;
       };
       for (const el of cells) {
         const s = statOf(el.dataset.pid);
         if (!s) continue;
-        const grid = HEX_PANEL_FIELDS.map(([k, label, icon, fmt]) => {
+        const grid = HEX_PANEL_FIELDS.map(([k, label, icon, colorCls, fmt]) => {
           const v = Number(s[k]) || 0;
-          return `<span class="ak-pst" title="${label} ${fmt(v)}">${poroIcon(icon)}<b>${fmt(v)}</b></span>`;
+          return `<span class="ak-pst ${colorCls}" title="${label} ${fmt(v)}"><i class="ak-pst-ico">${HEX_STAT_ICON[icon] || ''}</i><b>${fmt(v)}</b></span>`;
         }).join('');
         el.innerHTML = vbar('生命', s.health, s.healthMax, 'is-hp')
           + vbar('法力', s.power, s.powerMax, 'is-mp')

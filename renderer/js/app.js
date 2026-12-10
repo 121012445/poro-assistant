@@ -206,6 +206,10 @@ function switchPage(page) {
   if (page === "champions" && typeof PoroMastery !== 'undefined') PoroMastery.load();
   // 「我的画像」的两块内容(擅长与提升 / 趣味档案)是懒渲染的: 首屏不再计算它们,
   // 进页面时才用首页已加载的战绩现算一次。数据没到就显示空状态。
+  if (page === "bechroma") {
+    if (typeof beChromaInit === 'function') beChromaInit();
+    if (typeof beChromaLoad === 'function') beChromaLoad();
+  }
   if (page === "profile" && typeof renderProfilePage === "function") renderProfilePage();
   if (page === "growth" && typeof renderGrowthPage === "function") renderGrowthPage();
   if (page === "growth" && typeof renderGrowthExtras === "function") renderGrowthExtras();
@@ -388,7 +392,7 @@ async function init() {
     loadEncounters();
     // 页面深链 (#tools 等)
     const pageHash = (location.hash || '').replace('#', '');
-    if (["profile", "champions", "counters", "live", "hex", "tools", "blacklist"].includes(pageHash)) switchPage(pageHash);
+    if (["profile", "champions", "counters", "live", "hex", "tools", "bechroma", "blacklist"].includes(pageHash)) switchPage(pageHash);
   } catch (e) {
     console.error("初始化失败", e);
   }
