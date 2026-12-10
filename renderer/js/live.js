@@ -2069,11 +2069,13 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
       ? '<button type="button" class="lp-build-btn" id="liveBuildBtn"' +
         ' title="按本局双方阵容推荐三套出装: 激进 / 平衡 / 保守">推荐出装</button>'
       : '';
-    // 敌方: 挑一个"最该盯的人"(近 20 场伤害占比中位数最高, 样本 >= 6)
+    // 敌方: 挑一个"输出核心"(近 20 场伤害占比中位数最高, 样本 >= 6)。
+    // 1.7.20: 之前也叫「最该盯」, 但载入侦察面板的「最该盯」是威胁分口径(胜率/KDA/段位),
+    // 两个组件各挑各的人, 同名不同人看着像数据错乱 —— 改叫「输出核心」区分口径。
     const watch = (!withBuild && typeof PoroInsights !== 'undefined')
       ? PoroInsights.watchTarget(list, { minGames: 6 }) : null;
     const watchHtml = watch
-      ? `<span class="lp-team-watch" title="按近 ${watch.dmgGames} 场伤害占比中位数挑出, 不是胜率预测">最该盯 <b>${escapeHtml(watch.name || '未知')}</b>` +
+      ? `<span class="lp-team-watch" title="按近 ${watch.dmgGames} 场伤害占比中位数挑出的火力核心, 与载入侦察的威胁分口径不同">输出核心 <b>${escapeHtml(watch.name || '未知')}</b>` +
         ` <em>伤害 ${watch.dmg}%</em>${watch.deaths == null ? '' : ` <em>场均死亡 ${watch.deaths}</em>`}` +
         `${watch.main ? ` <em>${escapeHtml(champNameOf(watch.main.championId))} ${watch.main.games} 场</em>` : ''}</span>`
       : '';
