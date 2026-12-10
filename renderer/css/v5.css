@@ -67,8 +67,8 @@ body.dark {
   color: var(--ink-1);
 }
 
-/* ---- 标题栏 ---- */
-.window-bar { background: rgba(16, 21, 27, 0.92); border-bottom: 1px solid var(--line); }
+/* ---- 标题栏（1.7.19 修正: 深底只属于暗色主题, 浅色回到原浅底） ---- */
+body.dark .window-bar { background: rgba(16, 21, 27, 0.92); border-bottom: 1px solid var(--line); }
 
 /* ---- 侧栏 ---- */
 .sidebar { background: var(--bg-secondary); border-right: 1px solid var(--line); }
@@ -224,12 +224,15 @@ a { color: var(--accent); }
 /* ---- P1: 画像页 Hero（玩家身份 + 四大指标） ---- */
 .home-hero {
   display: flex; align-items: center; gap: 20px;
-  background: linear-gradient(120deg, rgba(63, 208, 212, 0.10), rgba(16, 21, 27, 0.55) 55%), var(--surface-1);
+  background: linear-gradient(120deg, rgba(63, 208, 212, 0.10), rgba(255, 255, 255, 0.72) 55%), var(--surface-1);
   border: 1px solid var(--line);
   border-radius: var(--r-lg, 16px);
   padding: 18px 22px; margin-bottom: 18px;
   box-shadow: var(--shadow-soft);
   position: relative; overflow: hidden;
+}
+body.dark .home-hero {
+  background: linear-gradient(120deg, rgba(63, 208, 212, 0.10), rgba(16, 21, 27, 0.55) 55%), var(--surface-1);
 }
 .home-hero::after {
   content: ""; position: absolute; right: -40px; top: -60px;
