@@ -138,7 +138,8 @@ function applyUiTheme(v, persist = true) {
     st = { mode: p[0], accent: p[1] };
   }
   // 1.7.19: 撤销强制迁移 —— v5 恢复了真正的浅色主题, 用户可在弹窗里自由切浅/深
-  applyThemeState(st || { mode: 'dark', accent: 'blue' }, persist);
+  // 1.7.20: 默认主题改浅色 (用户指定); 存过偏好就尊重存储值
+  applyThemeState(st || { mode: 'light', accent: 'blue' }, persist);
 }
 
 function pickThemeMode(mode) {
@@ -316,7 +317,7 @@ async function init() {
     // 主题要在拿到持久化配置后立刻应用, 否则深色用户每次启动都先闪一下浅色
     applyTheme();
     // 正式主题选择 (C 浅蓝默认 / A 雾紫 / B 暗色玻璃 / dark 经典深色) 覆盖旧的深浅开关
-    applyUiTheme(storeGet('uiTheme') || 'c');
+    applyUiTheme(storeGet('uiTheme') || 'light:blue');
     // 恢复导航栏收起/展开偏好
     applyNavCollapsedState();
     // 1.6.32: 挑战分（只在"我的画像"顶部与实时页自己那张卡上显示）。
