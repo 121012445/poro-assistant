@@ -125,7 +125,7 @@ body.dark .window-bar { background: rgba(16, 21, 27, 0.92); border-bottom: 1px s
 }
 
 /* ---- 卡片通用：内高光 + 深阴影替代边框感 ---- */
-.home-fun-card, .tool-card, .kpi-card, .stat-card, .pp-card {
+.home-fun-card, .tool-card, .kpi-card, .stat-card {
   background: var(--surface-1);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-soft);

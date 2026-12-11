@@ -240,6 +240,7 @@ function httpGet(hostname, urlPath, headers) {
   });
 }
 
+// 1.7.25: 图标盲盒因 LCU 无下单通道已移除, 商城清单读取/缓存/文本 GET 一并删除。
 // 通用 POST (AI 复盘用, OpenAI 兼容接口)
 function httpsPost(hostname, port, urlPath, headers, body, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -2943,6 +2944,11 @@ async function renderShareCardPng(html, width, height, opts) {
   }
   const o = (opts && typeof opts === 'object') ? opts : {};
   const dark = o.theme === 'dark';
+  // 1.7.22: 分享卡也要跟随「标准 / 分析台」风格。离屏窗口只注入五份 CSS，
+  // 其中 style.css / premium.css 已有 body.akari-mode 令牌，所以这里把类带上即可。
+  const akari = o.style === 'akari';
+  const bodyCls = [dark ? 'dark' : '', akari ? 'akari-mode' : ''].filter(Boolean).join(' ');
+  const pageBg = akari ? (dark ? '#15181f' : '#f4f2ec') : (dark ? '#14151a' : '#fafafa');
   let win = null;
   try {
     win = acquireShareCardWin(w, h, dark);
@@ -2950,11 +2956,11 @@ async function renderShareCardPng(html, width, height, opts) {
     // body 在应用里是 grid 布局（左侧导航占一列），离屏窗口里必须重置成块级，
     // 否则卡片会被挤进第一列、右半边被裁掉。
     const reset = '<style>html,body{margin:0!important;padding:0!important;display:block!important;'
-      + 'grid-template-columns:none!important;background:' + (dark ? '#14151a' : '#fafafa') + '!important;overflow:hidden}</style>';
+      + 'grid-template-columns:none!important;background:' + pageBg + '!important;overflow:hidden}</style>';
     const wrapped = '<!DOCTYPE html><html><head><meta charset="UTF-8">'
       + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org">'
       + '<style>' + shareCardCss() + '</style>' + reset
-      + '</head><body class="' + (dark ? 'dark' : '') + '">' + html + '</body></html>';
+      + '</head><body class="' + bodyCls + '">' + html + '</body></html>';
     // data URL 长度随样式表变大（当前约 310KB）。超过 1.2MB 时 Chromium 会拒绝加载，
     // 所以先落一个临时文件再 loadFile，两条路都带同样的 CSP。
     const url = 'data:text/html;charset=utf-8,' + encodeURIComponent(wrapped);

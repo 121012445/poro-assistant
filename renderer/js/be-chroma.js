@@ -285,8 +285,9 @@ async function beChromaLoad() {
     beChromaRender();
   } finally {
     s.loading = false;
-    // 加载期间最后一次 render 时 loading 还是 true, 这里必须恢复按钮状态,
-    // 否则"刷新列表"会一直保持 disabled —— 用户看到的就是按钮失效。
+    // 1.7.20: 骨架屏必须在加载结束后重绘掉 —— 之前只恢复按钮状态,
+    // 列表一直停在骨架行, 用户看到的就是"页面一直在刷新"。
+    beChromaRender();
     beChromaUpdateSummary();
   }
 }
@@ -325,6 +326,7 @@ function beChromaShowModal(text, confirmOnly) {
 function beChromaConfirm(text) { return beChromaShowModal(text, false); }
 function beChromaAlert(text) { return beChromaShowModal(text, true); }
 
+// 1.7.25: 图标盲盒无法由 LCU 代购, 已从页面彻底移除(展示区/手动标记/商城清单读取一并删除)。
 function beChromaVisible() {
   const s = BE_CHROMA_STATE;
   const kw = s.filter.trim().toLowerCase();
@@ -375,7 +377,13 @@ function beChromaRender() {
   const baseEl = document.getElementById('beChromaBaseCount');
   if (baseEl) baseEl.textContent = s.items.length ? String(s.items.filter(x => !x.noBase && !x.noOffer).length) : '—';
 
-  if (!s.loaded) {
+  if (s.loading) {
+    // v6: 加载期间显示骨架行, 不再是一句"点刷新读取"的静态空状态
+    box.innerHTML = Array.from({ length: 6 }, () =>
+      '<div class="skel-row"><span class="skel skel-box"></span>'
+      + '<span class="skel skel-line"></span><span class="skel skel-line mid"></span>'
+      + '<span class="skel skel-line short"></span></div>').join('');
+  } else if (!s.loaded) {
     box.innerHTML = '<div class="bc-empty">点「刷新列表」读取商店数据。需要英雄联盟客户端处于已登录状态。</div>';
   } else {
     const vis = beChromaVisible();
@@ -725,7 +733,6 @@ function beChromaInit() {
     search.dataset.bcBound = '1';
     search.addEventListener('input', e => beChromaSetFilter(e.target.value));
   }
-  // 1.7.10: 网页商城入口已移除 —— 旧页下线、道聚城不卖精粹商品, 留按钮只会误导
   if (!beChromaInit.escBound) {
     beChromaInit.escBound = true;
     document.addEventListener('keydown', e => {

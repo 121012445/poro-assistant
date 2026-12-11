@@ -241,7 +241,8 @@
     const html = build(norm, o);
     if (!html) { if (typeof showToast === 'function') showToast('这局没有可用的玩家数据', 'negative'); return; }
     const size = measure(html);
-    const renderOpts = { title: '战绩长图预览', saveTitle: '保存战绩长图', prefix: 'Poro战绩长图', theme: 'dark' };
+    const renderOpts = { title: '战绩长图预览', saveTitle: '保存战绩长图', prefix: 'Poro战绩长图', theme: 'dark',
+      style: document.body.classList.contains('akari-mode') ? 'akari' : 'standard' };
     if (typeof showToast === 'function') showToast('正在生成战绩长图…', 'info');
     const r = await lolAPI.renderShareCard(html, size.width, size.height, renderOpts)
       .catch(e => ({ __error: (e && e.message) || String(e) }));

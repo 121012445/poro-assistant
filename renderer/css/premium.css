@@ -1770,29 +1770,71 @@ body.dark .gw-plan-warn { color: #f0c674; background: rgba(240, 198, 116, .10); 
    所以这里一律用这五份里已有的令牌 + 写死的数据色，不引 --brand / --pos /
    --tier-*（v4.css 不参与导出，那些令牌在离屏窗口里根本不存在）。
    ============================================================ */
-/* 底与数据色全部写死：导出窗口只有五份 CSS，主题的 --bg-* 在深浅之间跳，
-   海报要的是参考图那种稳定的深蓝紫 + 高饱和数据色，所以不跟主题变量走。 */
+/* 底与数据色：导出窗口只有五份 CSS，所以主题令牌必须写在这里。
+   1.7.22: 海报不再永远是一张深蓝紫纸片 —— 浅色/深色/分析台各有一套底色与强调色。
+   同时 v5 的通用卡片规则不再覆盖 .pp-card（那正是"过曝偏白"的来源）。 */
 .pp-wrap { width: 680px; padding: 16px; box-sizing: border-box;
-  background: radial-gradient(120% 60% at 50% 0%, #20294a 0%, #151b34 45%, #101629 100%); }
+  --pp-bg: radial-gradient(120% 60% at 50% 0%, #f7f5ef 0%, #eeeae0 55%, #e6e1d5 100%);
+  background: var(--pp-bg); }
 .pp-card {
-  --pp-win: #2fc98a; --pp-lose: #f0646c;
-  --pp-gold: #f0c674; --pp-blue: #74b4f5; --pp-teal: #57d6c5; --pp-rose: #f597b2;
-  --pp-purple: #b79bf5; --pp-orange: #f5a559;
-  --pp-fill: rgba(255, 255, 255, .045);
-  --pp-line: rgba(176, 196, 255, .13);
-  --pp-ink: #f4f6fb; --pp-ink-2: #c3cee4; --pp-ink-3: #8b99bb;
+  --pp-win: #1f8f5f; --pp-lose: #c24747;
+  --pp-gold: #8a6a2f; --pp-blue: #2f6fb5; --pp-teal: #1f8f83; --pp-rose: #b45f7d;
+  --pp-purple: #7a5bbd; --pp-orange: #b56a24;
+  --pp-c1: #b56a24; --pp-c2: #b45f7d; --pp-c3: #7a5bbd; --pp-c4: #2f6fb5; --pp-c5: #1f8f83; --pp-c6: #8a6a2f;
+  --pp-fill: rgba(35, 40, 50, .035);
+  --pp-line: rgba(120, 100, 60, .16);
+  --pp-ink: #22252b; --pp-ink-2: #555b66; --pp-ink-3: #828895;
   position: relative; padding: 22px 22px 16px; border-radius: var(--radius);
-  background: linear-gradient(170deg, rgba(38, 48, 82, .92), rgba(24, 31, 56, .96));
-  border: 1px solid rgba(176, 196, 255, .2);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+  background: linear-gradient(170deg, #fbfaf6, #f0eee6);
+  border: 1px solid rgba(120, 100, 60, .18);
+  box-shadow: 0 12px 32px rgba(60, 50, 30, .14), inset 0 1px 0 rgba(255, 255, 255, .7);
   color: var(--pp-ink);
+}
+body.dark .pp-wrap {
+  --pp-bg: radial-gradient(120% 60% at 50% 0%, #20294a 0%, #151b34 45%, #101629 100%);
 }
 body.dark .pp-card {
   --pp-win: #2fc98a; --pp-lose: #f0646c;
   --pp-gold: #f0c674; --pp-blue: #74b4f5; --pp-teal: #57d6c5; --pp-rose: #f597b2;
   --pp-purple: #b79bf5; --pp-orange: #f5a559;
+  --pp-c1: #f5a559; --pp-c2: #f07ba6; --pp-c3: #b79bf5; --pp-c4: #74b4f5; --pp-c5: #57d6c5; --pp-c6: #f0c674;
+  --pp-fill: rgba(255, 255, 255, .045);
+  --pp-line: rgba(176, 196, 255, .13);
+  --pp-ink: #f4f6fb; --pp-ink-2: #c3cee4; --pp-ink-3: #8b99bb;
+  background: linear-gradient(170deg, rgba(38, 48, 82, .92), rgba(24, 31, 56, .96));
+  border: 1px solid rgba(176, 196, 255, .2);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
 }
-body.dark .pp-wrap { background: radial-gradient(120% 60% at 50% 0%, #20294a 0%, #151b34 45%, #101629 100%); }
+body.akari-mode:not(.dark) .pp-wrap {
+  --pp-bg: radial-gradient(120% 60% at 50% 0%, #f4f2ec 0%, #ece9e0 55%, #e2ded3 100%);
+}
+body.akari-mode:not(.dark) .pp-card {
+  --pp-win: #2f7d48; --pp-lose: #b44a4a;
+  --pp-gold: #8a6a2f; --pp-blue: #3569a8; --pp-teal: #277f76; --pp-rose: #a85a76;
+  --pp-purple: #7256ad; --pp-orange: #a86424;
+  --pp-c1: #a86424; --pp-c2: #a85a76; --pp-c3: #7256ad; --pp-c4: #3569a8; --pp-c5: #277f76; --pp-c6: #8a6a2f;
+  --pp-fill: rgba(120, 100, 60, .055);
+  --pp-line: rgba(120, 100, 60, .18);
+  --pp-ink: #22252b; --pp-ink-2: #555b66; --pp-ink-3: #828895;
+  background: linear-gradient(170deg, #fbfaf6, #efede4);
+  border: 1px solid rgba(120, 100, 60, .22);
+  box-shadow: 0 12px 32px rgba(60, 50, 30, .16), inset 0 1px 0 rgba(255, 255, 255, .8);
+}
+body.akari-mode.dark .pp-wrap {
+  --pp-bg: radial-gradient(120% 60% at 50% 0%, #252a35 0%, #1a1e26 50%, #11141a 100%);
+}
+body.akari-mode.dark .pp-card {
+  --pp-win: #7fb68c; --pp-lose: #d98b8b;
+  --pp-gold: #c8a96a; --pp-blue: #8fb5e8; --pp-teal: #7fc7bd; --pp-rose: #d9a3b5;
+  --pp-purple: #b9a4e8; --pp-orange: #dca76b;
+  --pp-c1: #dca76b; --pp-c2: #d9a3b5; --pp-c3: #b9a4e8; --pp-c4: #8fb5e8; --pp-c5: #7fc7bd; --pp-c6: #c8a96a;
+  --pp-fill: rgba(214, 196, 153, .05);
+  --pp-line: rgba(214, 196, 153, .16);
+  --pp-ink: #e8e9ed; --pp-ink-2: #a8adb9; --pp-ink-3: #77808f;
+  background: linear-gradient(170deg, rgba(42, 48, 60, .96), rgba(24, 28, 36, .98));
+  border: 1px solid rgba(214, 196, 153, .22);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
 
 /* ---- 头部 ---- */
 .pp-head { display: flex; align-items: center; gap: 14px; }
@@ -1846,12 +1888,12 @@ body.dark .pp-wrap { background: radial-gradient(120% 60% at 50% 0%, #20294a 0%,
 .pp-high b { display: block; font-size: 21px; font-weight: 800; letter-spacing: -.02em;
   font-variant-numeric: tabular-nums; color: var(--pp-gold); line-height: 1.25; }
 .pp-high span { font-size: 10.5px; color: var(--pp-ink-3); }
-.pp-high.c1 b { color: #f5a559; }  /* 五杀 橙 */
-.pp-high.c2 b { color: #f07ba6; }  /* 四杀 粉 */
-.pp-high.c3 b { color: #b79bf5; }  /* 三杀 紫 */
-.pp-high.c4 b { color: #74b4f5; }  /* 双杀 蓝 */
-.pp-high.c5 b { color: #57d6c5; }  /* 一血 青 */
-.pp-high.c6 b { color: var(--pp-gold); } /* 最高击杀 金 */
+.pp-high.c1 b { color: var(--pp-c1); }  /* 五杀 橙 */
+.pp-high.c2 b { color: var(--pp-c2); }  /* 四杀 粉 */
+.pp-high.c3 b { color: var(--pp-c3); }  /* 三杀 紫 */
+.pp-high.c4 b { color: var(--pp-c4); }  /* 双杀 蓝 */
+.pp-high.c5 b { color: var(--pp-c5); }  /* 一血 青 */
+.pp-high.c6 b { color: var(--pp-c6); } /* 最高击杀 金 */
 
 /* ---- 战绩总览 ---- */
 .pp-ov { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

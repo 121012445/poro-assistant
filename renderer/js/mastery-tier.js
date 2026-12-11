@@ -69,9 +69,32 @@
     if (!r.total) return '';
     const nameOf = id => { try { return o.champName ? (o.champName(id) || '') : ''; } catch (e) { return ''; } };
     const iconOf = id => { try { return o.champImg ? (o.champImg(id) || '') : ''; } catch (e) { return ''; } };
+    // ddragon 国服常超时/挂起 —— 与英雄库表格同款三级兜底: ddragon → CDG → 占位方块。
+    // 超时挂起不触发 onerror, 所以额外用 timer 在 1.8s 强制切源。
+    const altSrc = id => {
+      const dict = (typeof allChampions !== 'undefined' && allChampions) || {};
+      const c = dict[String(id)] || dict[id] || Object.values(dict).find(x => String(x?.key) === String(id));
+      const key = c && c.key || '';
+      return /^\d+$/.test(String(key)) && typeof CDG !== 'undefined' ? `${CDG}/v1/champion-icons/${key}.png` : '';
+    };
+    const placeholderSrc = nm => {
+      const initial = String(nm || '?').replace(/[&<>"'%\\]/g, '').charAt(0) || '?';
+      // 整段 SVG 编码, 否则 style 里的 url('...<svg...>') 在 HTML 解析后不是合法 CSS。
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>`
+        + `<rect width='48' height='48' fill='#2a303c'/>`
+        + `<text x='24' y='33' font-size='24' text-anchor='middle' fill='#c8a96a'>${initial}</text></svg>`;
+      // encodeURIComponent 不会编码单引号, 而它正好会提前闭合 CSS url('...')
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}`;
+    };
     const chip = row => {
       const nm = esc(nameOf(row.championId) || ('#' + row.championId));
-      const img = iconOf(row.championId) ? `<img src="${esc(iconOf(row.championId))}" alt="" onerror="this.style.visibility='hidden'">` : '';
+      const src = iconOf(row.championId);
+      const alt = altSrc(row.championId);
+      const ph = placeholderSrc(nm);
+      // 底图永远是首字符占位方块; img 叠在上面, 加载失败/挂起时底图可见, 不会留白。
+      const img = `<span class="mt-icon-wrap" style="background-image:url('${ph}')">`
+        + (src ? `<img src="${esc(src)}" alt="" data-alt="${esc(alt)}" onerror="var a=this.dataset.alt;this.dataset.alt='';if(a){this.src=a}else{this.style.display='none'}" mt-icon>` : '')
+        + `</span>`;
       return `<span class="mt-chip" title="熟练度 ${Math.round(row.points / 1000)}k · OP.GG ${esc(row.tierLabel)}">${img}<b>${nm}</b><i class="mt-tier t${row.tier == null ? 'na' : row.tier}">${esc(row.tierLabel || '无数据')}</i></span>`;
     };
     const group = (label, cls, rows) => rows.length

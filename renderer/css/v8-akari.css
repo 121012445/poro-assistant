@@ -1,0 +1,204 @@
+/* ============================================================================
+   Poro UI v8 — 「分析台 / Akari 观感」叠加层
+   ----------------------------------------------------------------------------
+   body.akari-mode 时生效。不改任何 DOM 结构、不动战绩详情页。
+   目标：暖深灰底 + 暗金细线 + Noto Sans SC 排版 + 等宽数字 + 紧凑对齐。
+   与 v5 海克斯暗色的区别：无毛玻璃、无青色发光、无原画背景，靠层级/对齐做质感。
+   ========================================================================== */
+
+body.akari-mode {
+  /* 暖深灰表面阶梯（Akari 实测色调） */
+  --surface-canvas: #15181f;
+  --surface-1: #212630;
+  --surface-2: #2a303c;
+  --surface-3: #333a47;
+  --surface-inset: #11141a;
+  --bg-primary: #15181f;
+  --bg-secondary: #1b1f28;
+  --bg-card: #212630;
+  --bg-hover: #262b36;
+
+  /* 线：极细低对比，靠"线"而不是"框"做结构 */
+  --line: rgba(214, 196, 153, 0.22);
+  --line-subtle: rgba(214, 196, 153, 0.12);
+  --line-strong: rgba(214, 196, 153, 0.38);
+  --border: rgba(214, 196, 153, 0.13);
+
+  /* 文字：中性高对比 */
+  --ink-1: #e8e9ed;
+  --ink-2: #a8adb9;
+  --ink-3: #77808f;
+  --text-primary: #e8e9ed;
+  --text-secondary: #a8adb9;
+  --text-muted: #77808f;
+
+  /* 暗金 = 唯一强调色（不是亮黄、不是青） */
+  --accent: #c8a96a;
+  --accent-deep: #a8894f;
+  --accent-bright: #dfc58d;
+  --accent2: rgba(200, 169, 106, 0.13);
+  --gold: #d4b678;
+
+  /* 语义色降饱和 */
+  --positive: #7fb68c;
+  --negative: #d98b8b;
+  --warning: #d4b678;
+
+  /* 字体：Noto Sans SC + Segoe UI 数字 */
+  font-family: 'Noto Sans SC', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  background: var(--surface-canvas) !important;
+  color: var(--ink-1);
+  letter-spacing: 0.01em;
+}
+body.akari-mode * {
+  font-family: 'Noto Sans SC', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ---- 数字：等宽 + 字重层级（Akari 最核心的"专业感"来源） ---- */
+body.akari-mode .num,
+body.akari-mode .kpi .v,
+body.akari-mode .hstat .num,
+body.akari-mode .rank-card-tier,
+body.akari-mode .rbk-card-kda,
+body.akari-mode .v-k,
+body.akari-mode .v-d,
+body.akari-mode .lp-metric b,
+body.akari-mode .sr-threat,
+body.akari-mode td,
+body.akari-mode th {
+  font-family: 'Segoe UI', 'Noto Sans SC', system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+body.akari-mode .kpi .v,
+body.akari-mode .hstat .num,
+body.akari-mode .rank-card-tier,
+body.akari-mode .rbk-card-kda {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---- 去玻璃、去原画、去光晕：实色 + 细线 ---- */
+body.akari-mode .home-hero,
+body.akari-mode .panel,
+body.akari-mode .gt-wrap {
+  background: var(--surface-1) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+body.akari-mode #playerPanel,
+body.akari-mode #profilePanel {
+  background: transparent !important;
+}
+body.akari-mode .home-hero::after { display: none; }
+
+/* ---- 卡片：1px 细线 + 8px 圆角（Akari 是硬朗的小圆角, 不是 16px 大圆角） ---- */
+body.akari-mode .home-fun-card,
+body.akari-mode .kpi,
+body.akari-mode .tool-card,
+body.akari-mode .rbk-card,
+body.akari-mode .home-hero,
+body.akari-mode .card {
+  border-radius: 8px !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+body.akari-mode .home-fun-card:hover,
+body.akari-mode .tool-card:hover,
+body.akari-mode .rbk-card:hover {
+  background: var(--surface-2) !important;
+  border-color: var(--line-strong) !important;
+}
+
+/* ---- 侧栏：收窄、实色、金色 active ---- */
+body.akari-mode .sidebar { background: var(--surface-inset) !important; }
+body.akari-mode .nav-item.active {
+  background: var(--accent2) !important;
+  color: var(--accent) !important;
+  box-shadow: inset 2px 0 0 var(--accent) !important;
+}
+body.akari-mode .window-bar { background: var(--surface-inset) !important; }
+
+/* ---- 标题栏/分区标题：压低字号上沿, 靠字重和字距拉开层级 ---- */
+body.akari-mode .page-head h1,
+body.akari-mode .card-hd h2 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
+body.akari-mode small,
+body.akari-mode em { font-size: 10.5px; color: var(--ink-3); }
+
+/* ---- 表格与基准线卡：更紧的行距, 数字右对齐 ---- */
+body.akari-mode td,
+body.akari-mode th { padding: 5px 8px !important; font-size: 11.5px; }
+body.akari-mode td:nth-child(n+2),
+body.akari-mode th:nth-child(n+2) { text-align: right; }
+
+/* ---- 图表：蓝色 → 暗金 ---- */
+body.akari-mode .trend-svg polyline[stroke],
+body.akari-mode .trend-svg path[stroke] { stroke: var(--accent) !important; }
+body.akari-mode .trend-svg circle[fill="var(--positive)"] { fill: var(--positive) !important; }
+body.akari-mode #trendFill stop:first-child { stop-color: var(--accent) !important; }
+
+/* ---- 空状态：去虚线框, 用低调文字 ---- */
+/* ---- Akari 核心骨架: 趣味档案紧凑数据表 ---- */
+/* 1.7.24: 趣味档案两种主题统一为紧凑表格 —— 之前标准风格走卡片、分析台走表格,
+   用户反馈"两套风格不一样"。现在两种 DOM 仍同时输出(切主题不重绘), 但一律显示表格,
+   隐藏卡片。表格颜色用 ink 三级文字 / line-subtle 分隔 / accent 强调令牌, 浅色(:root v4)、深色(body.dark)、
+   分析台(body.akari-mode) 三套令牌齐全, 各主题自动取到正确对比色。 */
+.home-fun .home-fun-grid { display: none !important; }
+.home-fun .ak-fun-cols { display: grid !important; grid-template-columns: 1fr 1fr; gap: 18px; }
+.ak-fun-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ak-fun-table td { padding: 7px 8px; border-bottom: 1px solid var(--line-subtle); font-size: 11.5px; vertical-align: middle; }
+.ak-fun-table tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ak-fun-table .ak-lbl { width: 40%; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ak-fun-table .ak-val { width: 30%; text-align: right; color: var(--ink-1); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ak-fun-table .ak-note { width: 30%; text-align: right; color: var(--ink-3); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ak-ico { display: inline-flex; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--accent); }
+.ak-ico svg { width: 16px; height: 16px; stroke: currentColor; }
+
+body.akari-mode .meta-loading {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* ---- 分析台: 保留背景原画, 只压低存在感, 不盖掉分析台的紧凑层级 ---- */
+/* 1.7.22: 之前这里直接 display:none, 导致主题里的「背景原画」开关形同虚设。
+   Akari 观感靠实色卡片 + 细线, 不靠纯色底; 原画做低对比底图反而更像参考图。 */
+body.akari-mode.splash-page::before {
+  display: block !important;
+  opacity: .18;
+  filter: saturate(.55) contrast(.94);
+}
+body.akari-mode.dark.splash-page::before {
+  opacity: .26;
+  filter: saturate(.5) brightness(.62) contrast(.96);
+}
+body.akari-mode.splash-page .main-content { background: transparent !important; }
+
+/* ---- 分析台: KPI 从卡片压成"指标行" (标签/大数字/说明三段对齐) ---- */
+body.akari-mode .kpis {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px;
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+}
+body.akari-mode .kpi {
+  border: none !important; border-bottom: 1px solid var(--line-subtle) !important;
+  border-radius: 0 !important; background: transparent !important;
+  padding: 10px 12px !important;
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline;
+}
+body.akari-mode .kpi::before { display: none; }
+body.akari-mode .kpi .t { font-size: 11px; color: var(--ink-2); }
+body.akari-mode .kpi .v { font-size: 18px !important; font-weight: 700; text-align: right; }
+body.akari-mode .kpi .d { grid-column: 1 / 3; font-size: 10px; color: var(--ink-3); margin-top: 2px; }
+
+/* ---- 分析台: Hero 压成单行身份条 + 右侧等宽指标 ---- */
+body.akari-mode .home-hero {
+  border-radius: 8px !important; padding: 10px 14px !important;
+  gap: 14px; background: var(--surface-1) !important;
+}
+body.akari-mode .home-hero-avatar { width: 44px; height: 44px; font-size: 18px; }
+body.akari-mode .home-hero-name { font-size: 14px; }
+body.akari-mode .home-hero-meta { font-size: 11px; }
+body.akari-mode .home-hero-stats { gap: 20px; }
+body.akari-mode .home-hero .hstat { min-width: 66px; }
+body.akari-mode .home-hero .hstat .num { font-size: 17px !important; }
+body.akari-mode .home-hero .hstat .lbl { font-size: 10px; }

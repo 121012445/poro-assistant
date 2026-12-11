@@ -565,7 +565,8 @@
     if (!html) { if (typeof showToast === 'function') showToast('这局没有可用的玩家数据', 'negative'); return; }
     const size = measure(html);
     const theme = document.body.classList.contains('dark') ? 'dark' : 'light';
-    const renderOpts = { title: '战报预览', saveTitle: '保存战报图片', prefix: 'Poro战报', theme };
+    const renderOpts = { title: '战报预览', saveTitle: '保存战报图片', prefix: 'Poro战报', theme,
+      style: document.body.classList.contains('akari-mode') ? 'akari' : 'standard' };
     if (typeof showToast === 'function') showToast('正在生成图片…', 'info');
     const r = await lolAPI.renderShareCard(html, size.width, size.height, renderOpts)
       .catch(e => ({ __error: (e && e.message) || String(e) }));

@@ -190,3 +190,72 @@ body.dark .ld-threat-pill.info {
   border-color: rgba(63, 208, 212, 0.35);
   color: var(--accent);
 }
+
+/* 1.7.27: 分享卡关闭按钮 × 真正居中。
+   1.7.26 的 padding:0 写在低特异性选择器上, 被 premium.css 的
+   `button:not(...) { padding:0 16px; min-height:38px }` 压过 (实测 padding:0 16px /
+   height:38px) —— 30px 按钮被 16px*2 左右内边距挤成 0 宽内容盒, place-items:center
+   的 × 从内容盒左缘(正好是按钮中心)向右溢出半个字宽, 看起来就偏右。
+   这里用 !important 钉死盒模型, 让 × 落在圆形正中; 浅/深/分析台都走主题令牌。 */
+.modal-close, .pp-close {
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 50% !important;
+  color: var(--text-muted) !important;
+  opacity: .68;
+  box-sizing: border-box !important;
+  padding: 0 !important;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  flex: none !important;
+  display: grid !important;
+  place-items: center !important;
+  line-height: 1 !important;
+  transition: color .15s ease, background .15s ease, opacity .15s ease;
+}
+/* .modal-close 的 × 走伪元素, 原文本(大写 X)用 font-size:0 收起 */
+.modal-close { font-size: 0 !important; }
+.modal-close::before { content: "×"; font-size: 20px !important; font-weight: 300 !important; line-height: 1 !important; }
+/* .pp-close 的 × 是真实文本节点, 直接给字号; !important 覆盖 akari-mode 的 font-size:12px */
+.pp-close { font-size: 20px !important; font-weight: 300 !important; }
+.modal-close:hover, .pp-close:hover {
+  color: var(--text-primary) !important;
+  background: var(--bg-hover) !important;
+  opacity: 1;
+}
+
+/* 1.7.28: 工具页(#page-tools)的主按钮颜色与同卡片次级按钮不一致 —— primary 走 --accent
+   被解析成蓝色(premium --accent:#2563eb), 而周围 secondary 是米灰。用户要求统一。
+   这里只针对工具页把 .btn-primary 覆盖成和 .btn-secondary 相同的次级外观:
+   背景/描边/文字用 secondary 同款令牌, 盒模型尺寸也对齐(38px/16px), 不碰其它页面的主按钮。 */
+#page-tools .btn-primary,
+#page-tools button.btn-primary {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-strong, var(--border)) !important;
+  color: var(--text-secondary) !important;
+  font-weight: 600 !important;
+  min-height: 38px !important;
+  padding: 0 16px !important;
+  border-radius: var(--radius-sm, 4px) !important;
+  font-size: 12px !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: border-color .15s ease, color .15s ease, transform .15s ease, box-shadow .15s ease !important;
+}
+#page-tools .btn-primary:hover,
+#page-tools button.btn-primary:hover {
+  background: var(--bg-card) !important;
+  border-color: var(--accent, var(--border)) !important;
+  color: var(--accent-deep, var(--text-secondary)) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 10px rgba(23, 37, 58, .08) !important;
+}
+/* 分析台下 secondary 用 --surface-2 且文字更深, primary 同步跟随, 保持两者完全一致 */
+body.akari-mode #page-tools .btn-primary,
+body.akari-mode #page-tools button.btn-primary {
+  background: var(--surface-2) !important;
+  color: var(--ink-2) !important;
+}
+body.akari-mode:not(.dark) #page-tools .btn-primary { color: var(--ink-1) !important; }

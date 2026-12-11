@@ -1,0 +1,66 @@
+/* ============================================================================
+   Poro UI v7 — 第三批：段位徽记图形化 + 老层冲突收敛
+   ----------------------------------------------------------------------------
+   加载在 v6.css 之后。不删旧 CSS 文件(风险), 只在此显式覆盖已知冲突点,
+   使最终视觉语言收敛到 v5/v6 一套。
+   ========================================================================== */
+
+/* ---- 段位徽记: 用 data-tier 给文字前挂一枚几何徽记 ---- */
+.rank-card-tier[data-tier]::before {
+  content: "";
+  display: inline-block;
+  width: 15px; height: 15px;
+  margin-right: 7px;
+  vertical-align: -2px;
+  background-color: currentColor;
+  -webkit-mask: var(--rank-mask) center / contain no-repeat;
+  mask: var(--rank-mask) center / contain no-repeat;
+  opacity: 0.92;
+}
+
+/* 几何形状: 铁/铜/银 = 盾, 金/铂 = 菱形, 翡翠/钻 = 切割钻, 大师以上 = 冠 */
+.rank-card-tier[data-tier="IRON"],
+.rank-card-tier[data-tier="BRONZE"],
+.rank-card-tier[data-tier="SILVER"] {
+  --rank-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l8 3.2v6.1c0 5-3.4 9.2-8 10.7-4.6-1.5-8-5.7-8-10.7V5.2z'/></svg>");
+}
+.rank-card-tier[data-tier="GOLD"],
+.rank-card-tier[data-tier="PLATINUM"] {
+  --rank-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l9 10-9 10L3 12z'/></svg>");
+}
+.rank-card-tier[data-tier="EMERALD"],
+.rank-card-tier[data-tier="DIAMOND"] {
+  --rank-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M7 3h10l5 6-10 12L2 9z'/><path d='M7 3l5 6 5-6M2 9h20' fill='none' stroke='black' stroke-width='1.2'/></svg>");
+}
+.rank-card-tier[data-tier="MASTER"],
+.rank-card-tier[data-tier="GRANDMASTER"],
+.rank-card-tier[data-tier="CHALLENGER"] {
+  --rank-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 7l4 4 5-7 5 7 4-4-2 12H5z'/></svg>");
+}
+
+/* 段位色: 用语义色克制上色, 不用整块背景 */
+.rank-card-tier[data-tier="GOLD"] { color: var(--gold, #d9b45b); }
+.rank-card-tier[data-tier="EMERALD"],
+.rank-card-tier[data-tier="DIAMOND"],
+.rank-card-tier[data-tier="PLATINUM"] { color: var(--accent); }
+.rank-card-tier[data-tier="MASTER"],
+.rank-card-tier[data-tier="GRANDMASTER"],
+.rank-card-tier[data-tier="CHALLENGER"] { color: var(--gold, #d9b45b); }
+
+/* ---- 老层冲突收敛: 1630/1632 遗留的旧样式统一到 v5 令牌 ---- */
+/* 1632 曾把 .sr-head 改成两行网格 —— v5 已修, 此再兜底 */
+.sr-head { display: flex !important; margin-bottom: 0 !important; }
+/* 老层的旧强调色残留(蓝/紫)统一收敛到当前青色令牌 */
+.theme-a .nav-item.active,
+.theme-a .bc-buy { color: var(--accent) !important; }
+/* 表格/标题的字号老层写过 11px 下限, 保持可读性但不压过正文 */
+th, .rank-card-label, .bc-id { font-size: max(11px, var(--fs-2xs, 11px)); }
+
+/* 页面内所有可见 focus 统一: 键盘用户看得见, 鼠标点击不突兀 */
+:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+input:focus:not(:focus-visible) { outline: none !important; }

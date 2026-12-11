@@ -82,12 +82,37 @@
     }
     const nameOf = id => { try { return o.champName ? (o.champName(id) || '') : ''; } catch (e) { return ''; } };
     const iconOf = id => { try { return o.champImg ? (o.champImg(id) || '') : ''; } catch (e) { return ''; } };
-    const list = top(masteryRaw, o.limit || 8).map(m => `<div class="ms-item" title="${m.points} 点 · ${m.lastPlay ? new Date(m.lastPlay).toLocaleDateString() : '未记录最近使用'}">
-      ${iconOf(m.championId) ? `<img src="${esc(iconOf(m.championId))}" alt="" onerror="this.style.visibility='hidden'">` : ''}
-      <span class="ms-lv l${m.level}">${m.level}</span>
-      <b>${esc(nameOf(m.championId) || ('#' + m.championId))}</b>
-      <i>${Math.round(m.points / 1000)}k</i>
-    </div>`).join('');
+    // 1.7.22: 与「版本体检」同款三级兜底。ddragon 超时挂起不会触发 onerror,
+    // 所以永远先画首字符占位底图, 再把 img 叠上去; 失败时至少不是一片空白。
+    const altSrc = id => {
+      const dict = (typeof allChampions !== 'undefined' && allChampions) || {};
+      const c = dict[String(id)] || dict[id] || Object.values(dict).find(x => String(x?.key) === String(id));
+      const key = c && c.key || '';
+      return /^\d+$/.test(String(key)) && typeof CDG !== 'undefined' ? `${CDG}/v1/champion-icons/${key}.png` : '';
+    };
+    const placeholderSrc = nm => {
+      const initial = String(nm || '?').replace(/[&<>"'%\\]/g, '').charAt(0) || '?';
+      // 整段 SVG 必须 encodeURIComponent: 直接把 <svg> 塞进 style 的 url('...')
+      // 会被 HTML 转义后变成无效 CSS, computed background-image 直接是 none。
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>`
+        + `<rect width='48' height='48' fill='#2a303c'/>`
+        + `<text x='24' y='33' font-size='24' text-anchor='middle' fill='#c8a96a'>${initial}</text></svg>`;
+      // encodeURIComponent 不会编码单引号, 而它正好会提前闭合 CSS url('...')
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}`;
+    };
+    const list = top(masteryRaw, o.limit || 8).map(m => {
+      const nm = nameOf(m.championId) || ('#' + m.championId);
+      const src = iconOf(m.championId);
+      const alt = altSrc(m.championId);
+      const ph = placeholderSrc(nm);
+      const img = `<span class="ms-icon-wrap" style="background-image:url('${ph}')">`
+        + (src ? `<img src="${esc(src)}" alt="" data-alt="${esc(alt)}" onerror="var a=this.dataset.alt;this.dataset.alt='';if(a){this.src=a}else{this.style.display='none'}" ms-icon>` : '')
+        + `</span>`;
+      return `<div class="ms-item" title="${m.points} 点 · ${m.lastPlay ? new Date(m.lastPlay).toLocaleDateString() : '未记录最近使用'}">
+      ${img}<span class="ms-lv l${m.level}">${m.level}</span>
+      <b>${esc(nm)}</b><i>${Math.round(m.points / 1000)}k</i>
+    </div>`;
+    }).join('');
     const cs = challengeSummary(challengeRaw);
     const chHtml = cs
       ? `<div class="ms-ch"><b>挑战</b><span>${cs.done}/${cs.total}</span>${cs.categories.slice(0, 3).map(c => `<em>${esc(c.name)} ${c.done}/${c.total}</em>`).join('')}</div>`

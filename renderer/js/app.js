@@ -72,7 +72,15 @@ const RIOT_PLATFORM_IDS = ['BR1', 'EUN1', 'EUW1', 'JP1', 'KR', 'LA1', 'LA2', 'NA
 function isTencentPlatform(platformId) { return SGP_PLATFORM_IDS.includes(String(platformId || '').toUpperCase()); }
 const PLAYER_PLATFORM_TTL = 30 * 24 * 60 * 60 * 1000;
 
-function champImg(id) { return `${CDN}/${version}/img/champion/${allChampions[id]?.image?.full || id + ".png"}`; }
+function champImg(id) {
+  const key = String(id || '');
+  const direct = allChampions?.[key] || allChampions?.[id];
+  // ddragon 的 champions 字典键是英文 ID (Zed), 而熟练度/战绩给的是数字 key (238)。
+  // 只按 id 取会落到 "238.png" 这个并不存在的路径, 头像就永远加载不出来。
+  const byKey = direct || Object.values(allChampions || {}).find(c => String(c?.key) === key);
+  const file = byKey?.image?.full || byKey?.id || `${id}.png`;
+  return `${CDN}/${version}/img/champion/${file}`;
+}
 function spellImg(full) { return `${CDN}/${version}/img/spell/${full}`; }
 function passiveImg(full) { return `${CDN}/${version}/img/passive/${full}`; }
 function profileIcon(id) { return `${CDN}/${version}/img/profileicon/${id}.png`; }
@@ -98,12 +106,38 @@ const LEGACY_UI_THEME = {
   b: { mode: 'dark', accent: 'blue' },
   dark: { mode: 'dark', accent: 'blue' }
 };
+// v8: Akari 风格开关 (独立于明暗/强调色) —— 只换视觉语言, 不动任何页面结构
 function currentThemeState() {
   const b = document.body;
   return {
     mode: b.classList.contains('dark') ? 'dark' : 'light',
-    accent: b.classList.contains('theme-a') ? 'violet' : 'blue'
+    accent: b.classList.contains('theme-a') ? 'violet' : 'blue',
+    style: b.classList.contains('akari-mode') ? 'akari' : 'standard'
   };
+}
+function pickUiStyle(style) {
+  const on = style === 'akari';
+  // 标记用户已经点过: 启动恢复不能覆盖这次显式选择（引导期被异步 loadStore 追上的竞态）
+  window.__uiStyleTouched = true;
+  document.body.classList.toggle('akari-mode', on);
+  try {
+    storeSet('uiStyle', on ? 'akari' : 'standard');
+    if (on) localStorage.removeItem('poroUiStyleStandard');
+    else localStorage.setItem('poroUiStyleStandard', '1');
+  } catch (e) {}
+  document.documentElement.setAttribute('data-akari', on ? '1' : '0');
+  syncThemeUi();
+}
+function restoreUiStyle() {
+  if (window.__uiStyleTouched) return;
+  let v = null, standardMark = false;
+  try { v = storeGet("uiStyle") || (document.documentElement.getAttribute("data-akari") === '1' ? "akari" : null); } catch (e) {}
+  try { standardMark = localStorage.getItem('poroUiStyleStandard') === '1'; } catch (e) {}
+  // 1.7.22: 双重判定。旧版本只选过「标准」但 store 写入失败时, localStorage 标记
+  // 是唯一证据 —— 只看 storeGet 会把它重新推回分析台, 这正是"偶尔切不回标准"。
+  const standard = v === 'standard' || (!v && standardMark);
+  document.body.classList.toggle('akari-mode', !standard);
+  syncThemeUi();
 }
 function syncThemeUi() {
   const st = currentThemeState();
@@ -114,6 +148,11 @@ function syncThemeUi() {
   });
   document.querySelectorAll('#themePopover [data-accent]').forEach(el => {
     const on = el.dataset.accent === st.accent;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#themePopover [data-style]').forEach(el => {
+    const on = el.dataset.style === st.style;
     el.classList.toggle('on', on);
     el.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
@@ -318,6 +357,8 @@ async function init() {
     applyTheme();
     // 正式主题选择 (C 浅蓝默认 / A 雾紫 / B 暗色玻璃 / dark 经典深色) 覆盖旧的深浅开关
     applyUiTheme(storeGet('uiTheme') || 'light:blue');
+    // v8: Akari 分析台风格 (独立于明暗, 用户显式选择才生效)
+    restoreUiStyle();
     // 恢复导航栏收起/展开偏好
     applyNavCollapsedState();
     // 1.6.32: 挑战分（只在"我的画像"顶部与实时页自己那张卡上显示）。

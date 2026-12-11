@@ -545,15 +545,18 @@
     const RING_R = 25, RING_C = 2 * Math.PI * RING_R;
     const winW = s.n ? (s.wins / s.n * 100) : 0;
     const ringDash = (winW / 100 * RING_C).toFixed(1);
-    // 海报固定深蓝紫底、不跟 app 主题走，环形色也固定深色系，浅色主题下不跳
+    // 海报固定深蓝紫底、不跟 app 主题走，环形色也固定深色系，浅色主题下不跳。
+    // 但圆环中心是镂空的（fill:none），露出卡片底色：浅色海报是米白、深色海报是深蓝灰。
+    // 所以百分比文字必须跟随海报深浅反色，否则白字压浅底根本看不清（用户反馈"51%不明显"）。
+    // 颜色写死进 SVG（与 ringOn/ringOff 一致），导出图不依赖导出窗口的 CSS 变量。
     const ringOn = '#2fc98a';
     const ringOff = '#313c5e';
-    const ringTxt = '#f4f6fb';
+    const ringTxt = o.dark ? '#f4f6fb' : '#1b1e24';
     const ring = '<svg class="pp-ring" viewBox="0 0 60 60" width="58" height="58" aria-hidden="true">'
       + '<circle cx="30" cy="30" r="' + RING_R + '" fill="none" stroke="' + ringOff + '" stroke-width="7"/>'
       + '<circle cx="30" cy="30" r="' + RING_R + '" fill="none" stroke="' + ringOn + '" stroke-width="7"'
       + ' stroke-linecap="round" stroke-dasharray="' + ringDash + ' ' + RING_C.toFixed(1) + '" transform="rotate(-90 30 30)"/>'
-      + '<text x="30" y="34" text-anchor="middle" font-size="15" font-weight="800" fill="' + ringTxt + '">' + s.wr + '%</text>'
+      + '<text x="30" y="34" text-anchor="middle" font-size="16" font-weight="800" fill="' + ringTxt + '">' + s.wr + '%</text>'
       + '</svg>';
 
     // 角色信息只摆查得到的：段位、等级、时间范围，缺哪样就少哪样，不留前导分隔符
@@ -845,10 +848,10 @@
   // 1.6.80: 同一张海报重复点「复制/生成」不再重渲染。每次离屏出图约 0.6~1s,
   // 用户常见的「点了复制没反应又点一次」会白等两遍; html 变了 key 自然就变。
   let lastRender = { key: '', dataUrl: '', opts: null };
-  function htmlKey(html, size, theme) {
+  function htmlKey(html, size, theme, style) {
     let h = 5381;
     for (let i = 0; i < html.length; i += 7) h = ((h * 33) ^ html.charCodeAt(i)) >>> 0;
-    return html.length + ':' + h + ':' + size.width + 'x' + size.height + ':' + theme;
+    return html.length + ':' + h + ':' + size.width + 'x' + size.height + ':' + theme + ':' + (style || 'standard');
   }
 
   // 渲染出 dataUrl（离屏截图），生成预览 / 直接复制共用这一步。
@@ -869,8 +872,9 @@
     if (!html) { showToast('没有可用的对局数据', 'negative'); return null; }
     const size = measure(html);
     const theme = document.body.classList.contains('dark') ? 'dark' : 'light';
-    const renderOpts = { title: '生涯海报预览', saveTitle: '保存生涯海报', prefix: 'Poro生涯', theme };
-    const key = htmlKey(html, size, theme);
+    const renderOpts = { title: '生涯海报预览', saveTitle: '保存生涯海报', prefix: 'Poro生涯', theme,
+      style: document.body.classList.contains('akari-mode') ? 'akari' : 'standard' };
+    const key = htmlKey(html, size, theme, renderOpts.style);
     if (lastRender.key === key && lastRender.dataUrl) {
       return { dataUrl: lastRender.dataUrl, opts: lastRender.opts || renderOpts, cached: true };
     }

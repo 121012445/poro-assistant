@@ -672,12 +672,28 @@ function buildHomeFunStats(games, summoner) {
     [poroIcon('burst'), '场均英雄伤害', performance.averageDamage == null ? '--' : fmtNumLocal(Math.round(performance.averageDamage)), '仅统计对英雄造成的伤害'],
     [poroIcon('brick'), '场均承受伤害', performance.averageDamageTaken == null ? '--' : fmtNumLocal(Math.round(performance.averageDamageTaken)), '近期对局平均承伤']
   ];
-  return `<section class="home-fun"><div class="home-fun-head"><span><b>玩家趣味档案</b><small>基于当前加载的近 ${stats.sampleSize} 场</small></span><em>仅代表近期</em></div>
-    <div class="home-fun-grid">${cards.map(([icon, label, value, detail]) => {
-      const fullValue = String(value);
-      const wide = label === '常用三件套';
-      return `<div class="home-fun-card${wide ? ' home-fun-card-wide' : ''}" title="${escapeHtml(`${label}：${fullValue}；${detail}`)}"><i>${icon}</i><span><small>${label}</small><b>${escapeHtml(fullValue)}</b><em>${escapeHtml(detail)}</em></span></div>`;
-    }).join('')}</div></section>`;
+  // 1.7.20 Akari 风格骨架: 4 列小卡 → 紧凑数据表(标签左/数值右/说明弱化)
+  // 1.7.21: 两种 DOM 同时输出, 由 CSS 按 body.akari-mode 切换可见性。
+  // 旧实现在"渲染那一刻"读 body 样式类; 用户中途切标准/分析台时 DOM 不重建,
+  // 于是同一块区域会残留另一种形态 —— 表现为"有时表格, 有时列表"。
+  const cardPairs = cards.map(([icon, label, value, detail]) => ({ icon, label, value: String(value), detail }));
+  const half = Math.ceil(cardPairs.length / 2);
+  const col = (arr) => arr.map(c => `<tr title="${escapeHtml(`${c.label}：${c.value}；${c.detail}`)}">`
+    + `<td class="ak-lbl"><span class="ak-ico">${c.icon}</span>${escapeHtml(c.label)}</td>`
+    + `<td class="ak-val">${escapeHtml(c.value)}</td>`
+    + `<td class="ak-note">${escapeHtml(c.detail)}</td></tr>`).join('');
+  // 分两栏: 用两个 table 平铺, 每栏约 10 行 —— 一屏内可读完
+  const tableHtml = `<table class="ak-fun-table"><tbody>${col(cardPairs.slice(0, half))}</tbody></table>`
+    + `<table class="ak-fun-table"><tbody>${col(cardPairs.slice(half))}</tbody></table>`;
+  const cardHtml = cards.map(([icon, label, value, detail]) => {
+    const fullValue = String(value);
+    const wide = label === '常用三件套';
+    return `<div class="home-fun-card${wide ? ' home-fun-card-wide' : ''}" title="${escapeHtml(`${label}：${fullValue}；${detail}`)}"><i>${icon}</i><span><small>${escapeHtml(label)}</small><b>${escapeHtml(fullValue)}</b><em>${escapeHtml(detail)}</em></span></div>`;
+  }).join('');
+  return `<section class="home-fun ak-fun">`
+    + `<div class="home-fun-head"><span><b>玩家趣味档案</b><small>基于当前加载的近 ${stats.sampleSize} 场</small></span><em>仅代表近期</em></div>`
+    + `<div class="home-fun-grid">${cardHtml}</div>`
+    + `<div class="ak-fun-cols">${tableHtml}</div></section>`;
 }
 
 // ── 「我的画像」独立页 ──────────────────────────────────────────────────────

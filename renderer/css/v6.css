@@ -1,0 +1,115 @@
+/* ============================================================================
+   Poro UI v6 — 「动效与过渡层」
+   ----------------------------------------------------------------------------
+   加载在 v5.css 之后。只负责"看起来怎样动", 不改结构与数据。
+   纪律：所有动效 ≤400ms；位移 ≤8px；不遮挡点击；尊重 prefers-reduced-motion。
+   ========================================================================== */
+
+/* ---- 1. 页面切换：淡入 + 轻微上浮（替换 style.css 的 0.3s fadeIn） ---- */
+.page { animation: none; }
+.page.active { animation: v6PageIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes v6PageIn {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- 2. 卡片错峰进场：只作用于"刚渲染出来"的卡片 ---- */
+@keyframes v6Rise {
+  from { opacity: 0; transform: translateY(9px) scale(0.995); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.page.active .home-hero,
+.page.active .home-fun-card,
+.page.active .kpi,
+.page.active .tool-card,
+.page.active .rbk-card,
+.page.active .stat-card,
+.page.active .bc-row,
+.page.active .lp-player,
+.page.active .champ-card {
+  animation: v6Rise 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--i, 0), 11) * 24ms);
+}
+/* 前 12 个子项的错峰序号；超出项统一 11 档封顶, 不让长列表等太久 */
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(1) { --i: 0; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(2) { --i: 1; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(3) { --i: 2; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(4) { --i: 3; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(5) { --i: 4; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(6) { --i: 5; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(7) { --i: 6; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(8) { --i: 7; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(9) { --i: 8; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(10) { --i: 9; }
+.page.active :is(.home-fun-grid, .kpis, .tools-grid, .rbk-cards, .bc-list, .lp-team-body, .champ-grid) > :nth-child(n+11) { --i: 11; }
+
+/* ---- 3. 数字弹入：Hero 与 KPI 的数值重新渲染时轻弹一下 ---- */
+@keyframes v6NumPop {
+  0% { opacity: 0.4; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.home-hero .hstat .num,
+.kpi .v,
+.rbk-card-kda,
+.bc-summary b {
+  animation: v6NumPop 0.3s ease-out both;
+}
+
+/* ---- 4. 骨架屏：浅色/暗色各自适配 ---- */
+.skel {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-sm, 8px);
+  background: var(--surface-2);
+}
+.skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.10), transparent);
+  animation: v6Shimmer 1.25s infinite;
+}
+body:not(.dark) .skel::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+}
+@keyframes v6Shimmer { 100% { transform: translateX(100%); } }
+
+.skel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+.skel-row .skel-box { width: 20px; height: 20px; flex-shrink: 0; border-radius: 5px; }
+.skel-row .skel-line { height: 11px; border-radius: 6px; flex: 1; }
+.skel-row .skel-line.short { flex: 0 0 60px; }
+.skel-row .skel-line.mid { flex: 0 0 120px; }
+
+/* ---- 5. 交互微反馈：侧栏与按钮的按压手感 ---- */
+.nav-item:active,
+.bc-btn:active,
+button:active:not(:disabled) { transform: scale(0.985); }
+.bc-btn, button { transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+
+/* ---- 6. 无障碍：用户要求减少动画时全部关掉 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .page.active,
+  .page.active .home-hero,
+  .page.active .home-fun-card,
+  .page.active .kpi,
+  .page.active .tool-card,
+  .page.active .rbk-card,
+  .page.active .stat-card,
+  .page.active .bc-row,
+  .page.active .lp-player,
+  .page.active .champ-card,
+  .home-hero .hstat .num,
+  .kpi .v,
+  .rbk-card-kda,
+  .bc-summary b,
+  .skel::after {
+    animation: none !important;
+  }
+}

@@ -111,7 +111,8 @@ async function saveWeeklyReportImage() {
   if (!card) return;
   const rect = card.getBoundingClientRect();
   const theme = document.body.classList.contains('dark') ? 'dark' : 'light';
-  const opts = { title: '周报预览', saveTitle: '保存周报图片', prefix: 'Poro周报', theme };
+  const opts = { title: '周报预览', saveTitle: '保存周报图片', prefix: 'Poro周报', theme,
+    style: document.body.classList.contains('akari-mode') ? 'akari' : 'standard' };
   showToast('正在生成图片…', 'info');
   const r = await lolAPI.renderShareCard(card.outerHTML, Math.ceil(rect.width), Math.ceil(rect.height), opts)
     .catch(e => ({ __error: e?.message || e }));

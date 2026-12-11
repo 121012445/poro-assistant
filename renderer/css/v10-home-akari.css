@@ -1,0 +1,194 @@
+/* ============================================================================
+   Poro UI v10 — 首页 Akari 化布局（仅 body.akari-mode 生效）
+   ----------------------------------------------------------------------------
+   不动战绩详情(.og-game-detail / 详情浮窗)与任何 JS 逻辑。
+   核心：战绩列表提到首屏；段位/统计压成一行；去掉叙述块的大块占地。
+   ========================================================================== */
+body.akari-mode #playerPanel {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 1. 战绩列表提到画像入口之后、其它区块之前 */
+body.akari-mode .home-games { order: 2; }
+body.akari-mode .home-profile-entry { order: 1; }
+body.akari-mode .home-ranks,
+body.akari-mode .home-stats,
+body.akari-mode .home-bottom,
+body.akari-mode .home-mode-stats { order: 3; }
+
+/* 2. 段位卡 + 统计卡压成一条横向密集指标带 */
+body.akari-mode .home-ranks {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  background: transparent; margin: 8px 0;
+}
+body.akari-mode .home-ranks .rank-card {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line) !important; border-radius: 8px !important;
+  padding: 8px 12px !important;
+}
+body.akari-mode .rank-card-label { font-size: 10px; color: var(--ink-3); }
+body.akari-mode .rank-card-tier { font-size: 15px; font-weight: 700; }
+body.akari-mode .rank-card-record { font-size: 10.5px; color: var(--ink-3); }
+
+body.akari-mode .home-stats {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+  background: transparent; margin-bottom: 8px;
+}
+body.akari-mode .stat-card {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line) !important; border-radius: 8px !important;
+  padding: 8px 10px !important;
+}
+body.akari-mode .stat-card-val { font-size: 16px !important; }
+body.akari-mode .stat-card-label { font-size: 10px !important; color: var(--ink-3); }
+body.akari-mode .stat-split { gap: 6px; }
+body.akari-mode .stat-split b { font-size: 14px; }
+
+/* 3. 最近一局复盘: 文字压缩为单行摘要, 不占大块 */
+/* 复盘：不截断内容（截断=丢信息），只压缩字体/行距；内容完整可见 */
+body.akari-mode .postgame-coach {
+  font-size: 11px; line-height: 1.5;
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
+  background: var(--surface-1);
+}
+body.akari-mode .postgame-coach ol { margin: 4px 0; padding-left: 18px; }
+body.akari-mode .postgame-coach li { margin: 2px 0; }
+body.akari-mode .postgame-coach-head { font-size: 11px; padding-bottom: 4px; }
+/* 「我的擅长与提升」历史画像块：同样不截断, 靠字号与间距压缩 */
+body.akari-mode .home-coach { font-size: 11px; line-height: 1.5; }
+body.akari-mode .home-coach .hc-card { padding: 8px 10px; }
+
+/* 4. 画像入口压成一行细条 */
+body.akari-mode .home-profile-entry {
+  padding: 7px 12px !important; margin: 8px 0 !important;
+  border: 1px solid var(--line) !important; border-radius: 8px !important;
+}
+body.akari-mode .hpe-icon svg { width: 16px; height: 16px; }
+
+/* 5. 战绩列表区：汇总条压成单行、列表本身更密 */
+body.akari-mode .rk-summary-bar {
+  padding: 7px 10px !important; font-size: 11px; gap: 14px;
+  border: 1px solid var(--line); border-radius: 8px;
+}
+body.akari-mode #homeGamesList .og-game { padding: 7px 10px !important; }
+body.akari-mode #homeGamesList .og-hero-img,
+body.akari-mode #homeGamesList .og-champ-icon { width: 36px !important; height: 36px !important; }
+body.akari-mode #homeGamesList .og-game-detail { /* 战绩详情: 一行不动 */ }
+body.akari-mode .home-mode-filter { padding: 6px 0; }
+
+/* 6. 底部常用英雄/好友/模式统计压到一屏内 */
+body.akari-mode .home-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+body.akari-mode .home-bottom h4,
+body.akari-mode .home-mode-stats h4 { font-size: 11px; color: var(--ink-2); margin-bottom: 6px; }
+body.akari-mode .mode-table td,
+body.akari-mode .mode-table th { padding: 4px 8px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.akari-mode #page-home * { animation: none !important; }
+}
+
+/* ---- 窄窗口保护: 不裁切内容, 自动降列 ---- */
+@media (max-width: 1180px) {
+  body.akari-mode .home-stats { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 900px) {
+  body.akari-mode .home-stats { grid-template-columns: repeat(2, 1fr); }
+  body.akari-mode .home-ranks { grid-template-columns: 1fr; }
+  body.akari-mode .home-bottom { grid-template-columns: 1fr; }
+  .home-fun .ak-fun-cols { grid-template-columns: 1fr; }
+}
+
+/* ============================================================================
+   分析台可读性修复（用户反馈 4 项）
+   ========================================================================== */
+
+/* 1. 卡片轮廓: 0.67px/0.11 太淡 → 1px/0.20 + 顶部 1px 高光, 卡片间能分清 */
+body.akari-mode .home-fun-card,
+body.akari-mode .kpi,
+body.akari-mode .tool-card,
+body.akari-mode .rbk-card,
+body.akari-mode .home-hero,
+body.akari-mode .champ-card,
+body.akari-mode .postgame-coach,
+body.akari-mode .home-coach {
+  border: 1px solid rgba(214, 196, 153, 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+}
+
+/* 2. 按钮文字: 加字重 + 提亮次要按钮文字 */
+body.akari-mode button,
+body.akari-mode .bc-btn,
+body.akari-mode .btn-secondary,
+body.akari-mode .theme-opt {
+  font-weight: 600 !important;
+  color: var(--ink-1) !important;
+  font-size: 12px !important;
+}
+body.akari-mode .btn-secondary,
+body.akari-mode button[class*="secondary"] {
+  color: var(--ink-2) !important;
+  background: var(--surface-2) !important;
+}
+
+/* 3. 浅色/深色在分析台下可切: 浅色分析台用亮面令牌 (暖白 + 暗金) */
+body.akari-mode:not(.dark) {
+  --surface-canvas: #f4f2ec;
+  --surface-1: #fbfaf6;
+  --surface-2: #f0eee6;
+  --surface-3: #e8e4d9;
+  --surface-inset: #ece9e0;
+  --bg-primary: #f4f2ec;
+  --bg-secondary: #fbfaf6;
+  --bg-card: #fbfaf6;
+  --bg-hover: #e8e4d9;
+  --line: rgba(120, 100, 60, 0.20);
+  --line-subtle: rgba(120, 100, 60, 0.11);
+  --line-strong: rgba(120, 100, 60, 0.32);
+  --ink-1: #22252b;
+  --ink-2: #555b66;
+  --ink-3: #828895;
+  --text-primary: #22252b;
+  --text-secondary: #555b66;
+  --text-muted: #828895;
+  --accent: #8a6a2f;
+  --accent-deep: #6f5424;
+  --accent-bright: #a88644;
+  --accent2: rgba(138, 106, 47, 0.12);
+  --gold: #8a6a2f;
+  --positive: #2f7d48;
+  --negative: #b44a4a;
+}
+/* 浅色分析台下按钮/卡片文字跟随亮面令牌 */
+body.akari-mode:not(.dark) button,
+body.akari-mode:not(.dark) .bc-btn,
+body.akari-mode:not(.dark) .btn-secondary { color: var(--ink-1) !important; }
+
+/* 4. 熟练度 chips 占位图尺寸统一 */
+body.akari-mode .mt-chip img { width: 18px; height: 18px; object-fit: cover; }
+
+/* 熟练度 chips 头像: 占位底图 + img 叠加, 加载失败/挂起都不留白 */
+.mt-icon-wrap {
+  display: inline-block; width: 18px; height: 18px; flex-shrink: 0;
+  border-radius: 4px; overflow: hidden; vertical-align: -4px; margin-right: 4px;
+  background-size: cover; background-position: center;
+}
+.mt-icon-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 熟练度顶栏头像: 和版本体检同款占位底图 + img 叠加 */
+.ms-icon-wrap {
+  display: inline-block; width: 22px; height: 22px; flex: 0 0 22px;
+  border-radius: 6px; overflow: hidden; vertical-align: -6px;
+  background-size: cover; background-position: center;
+}
+.ms-icon-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.akari-mode .ms-icon-wrap { border-radius: 5px; }
+
+/* 成长页刷新按钮 */
+.growth-refresh {
+  position: absolute; right: 0; top: 0;
+  background: var(--surface-1); color: var(--ink-2);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 5px 12px; font-size: 11px; cursor: pointer;
+}
+.growth-refresh:hover { color: var(--accent); border-color: var(--line-strong); }

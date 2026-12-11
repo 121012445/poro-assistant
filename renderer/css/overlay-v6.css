@@ -1,0 +1,90 @@
+/* ============================================================================
+   Poro Overlay v6 — 浮窗统一视觉层
+   ----------------------------------------------------------------------------
+   注入到 5 个浮窗 HTML 的 <style> 之后。只做统一收敛: 玻璃底、描边、圆角、
+   标题栏密度、滚动条、进场动效。不动任何 JS 逻辑与类名。
+   ========================================================================== */
+:root {
+  --ov-bg: rgba(16, 21, 28, 0.94);
+  --ov-bg-solid: #10151c;
+  --ov-line: rgba(255, 255, 255, 0.075);
+  --ov-line-strong: rgba(255, 255, 255, 0.14);
+  --ov-ink: #e8eef4;
+  --ov-ink-2: #9fb0bf;
+  --ov-ink-3: #6f8090;
+  --ov-accent: #3fd0d4;
+  --ov-accent-dim: rgba(63, 208, 212, 0.14);
+  --ov-radius: 14px;
+  --ov-shadow: 0 16px 44px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+}
+
+/* 全局基调 */
+html, body {
+  color: var(--ov-ink);
+  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  background: var(--ov-bg) !important;
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  border-radius: var(--ov-radius);
+  box-shadow: var(--ov-shadow);
+}
+
+/* 面板与卡片 */
+.panel, .gt-wrap, .board, .tb, .fl-panel {
+  background: linear-gradient(180deg, rgba(63, 208, 212, 0.045), transparent 42%), var(--ov-bg-solid) !important;
+  border: 1px solid var(--ov-line) !important;
+  border-radius: var(--ov-radius) !important;
+  box-shadow: var(--ov-shadow);
+  overflow: hidden;
+}
+
+/* 标题栏 / 拖拽条：统一高度与字重 */
+.head, .title, .tb-title, .bar, .gt-dragbar, .b-top, .cd-head {
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--ov-ink);
+  border-bottom: 1px solid var(--ov-line);
+}
+.head, .title, .bar, .gt-dragbar, .cd-head { min-height: 34px; }
+
+/* 行项：统一 hover 与分隔线 */
+.list > *, .cd-list > *, .empty, .fl-row {
+  border-bottom-color: var(--ov-line) !important;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+.list > *:hover, .cd-list > *:hover, .fl-row:hover {
+  background: rgba(255, 255, 255, 0.045) !important;
+}
+.state, .dot, .cd-clear, .flt, .tb-btns button {
+  color: var(--ov-ink-2);
+  border-radius: 8px;
+}
+.state.on, .flt.on, .dot.on {
+  color: var(--ov-accent) !important;
+  background: var(--ov-accent-dim) !important;
+}
+
+/* 按钮：统一尺寸与手感 */
+button, .tb-btns button, .gt-send, .cd-clear {
+  font-family: inherit;
+  border-radius: 8px;
+  transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+}
+button:active:not(:disabled) { transform: scale(0.975); }
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2c3a46; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #3b4d5d; }
+
+/* 进场：轻量淡入 */
+@keyframes ovIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.panel, .gt-wrap, .board, .tb { animation: ovIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, .gt-wrap, .board, .tb, .list > *, .cd-list > * { animation: none !important; transition: none !important; }
+}
