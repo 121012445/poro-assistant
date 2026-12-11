@@ -1,6 +1,6 @@
 'use strict';
 // main/opgg.js: 平衡性数据与单英雄推荐配置的解析、校验、缓存。
-// 样例数据按 OP.GG 接口的字段结构构造 (字段定义参考 LeagueAkari 的 OP.GG 类型); 沙箱无法联网验证真实响应。
+// 样例数据按 OP.GG 接口的字段结构构造 (字段定义参考 同类参考实现 的 OP.GG 类型); 沙箱无法联网验证真实响应。
 const assert = require('assert');
 const { createOpggClient, normalizeBalance, normalizeBuild } = require('./main/opgg');
 

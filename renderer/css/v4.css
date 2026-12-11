@@ -1110,7 +1110,7 @@ body.dark .lp-metric-dmgGold, body.dark .lp-metric-kp, body.dark .lp-metric-visi
   background: var(--neg-soft);
   font-weight: 650;
 }
-/* 击杀伤害效率: 判断性标签, 跟连胜/连败同档语义色 (Akari teal #04614b 的高/低两态) */
+/* 击杀伤害效率: 判断性标签, 跟连胜/连败同档语义色 (同类参考实现 teal #04614b 的高/低两态) */
 .lp-metric-kdehi {
   color: var(--pos);
   background: var(--pos-soft);
@@ -1256,7 +1256,7 @@ body.dark .champ-tier.t-1 { color: #0b1113; }
 .champ-table-header > div:nth-child(5) { text-align: left; }
 
 /* 队伍色：1.5.135 重新提饱和 —— 1.5.134 压灰后队头渐变条/头像 ring 存在感不足,
-   用户反馈「颜色搭配没 Akari 好看」。对齐 Akari 的 blue-500/red-450 系
+   用户反馈「颜色搭配没 同类参考实现 好看」。对齐 同类参考实现 的 blue-500/red-450 系
    (#60a5fa / #f34948), 用途仍收敛在队头底色、渐变条、头像 ring、战绩行。 */
 :root, body.dark {
   --live-blue: #3f8ede;
@@ -1680,8 +1680,8 @@ body.dark .hex-journal { border-color: var(--line-subtle); box-shadow: none; }
 /* ============================================================================
    20. 实时对局页美化 (1.5.134)
    ----------------------------------------------------------------------------
-   基准: LeagueAkari ongoing-game-panel。手法来源 (只借鉴设计思路, 未复制代码):
-   - Akari: 卡片圆角+细边+微底色的「信息卡质感」; 数据三档阈值色 (≥55 绿 / ≤45 红 / 中性);
+   基准: 同类参考实现 ongoing-game-panel。手法来源 (只借鉴设计思路, 未复制代码):
+   - 同类参考实现: 卡片圆角+细边+微底色的「信息卡质感」; 数据三档阈值色 (≥55 绿 / ≤45 红 / 中性);
      战绩行整行底色+左侧条; 队头同色底。
    - LADA / rank-analysis: 卡片「外阴影 + 内高光」双层质感; 数字一律 tabular-nums。
    - DraftCoach: 语义色克制使用 —— 只给「判断依据」上色, 描述性指标保持中性。
@@ -1845,10 +1845,10 @@ body.dark #page-live .lp-rank { border-color: var(--line-subtle); }
 #page-live .lp-kda b.is-poor { color: var(--neg); }
 #page-live .lp-winrate { font-variant-numeric: tabular-nums; }
 
-/* ---- 20.7 战绩行: 1.5.135 对齐 Akari 口径 —— 胜=蓝 / 负=红 (LoL 客户端心智),
+/* ---- 20.7 战绩行: 1.5.135 对齐 同类参考实现 口径 —— 胜=蓝 / 负=红 (LoL 客户端心智),
         实色左条 2px + 高饱和底色 (28%→18%), 胜负字整行同色系。
         胜率数字仍是绿/红 (--pos/--neg): 判断性数字绿红、事实记录蓝红, 两层语义分开,
-        这是 Akari 配色的关键分层, 不要合并成一套。 ---- */
+        这是 同类参考实现 配色的关键分层, 不要合并成一套。 ---- */
 #page-live .ri-win {
   border-left: 2px solid color-mix(in srgb, var(--live-blue) 85%, transparent);
   background: color-mix(in srgb, var(--live-blue) 14%, transparent);
@@ -1891,13 +1891,13 @@ body.dark #page-live .ri-loss .ri-result { color: #fca5a5; }
 #page-live.live-expanded .lp-recent { gap: var(--s2); }
 
 /* ============================================================================
-   21. Akari 功能借鉴批 (1.5.136): 三态伤害条 / 相遇标签 / 分均CS
+   21. 同类参考实现 功能借鉴批 (1.5.136): 三态伤害条 / 相遇标签 / 分均CS
    ----------------------------------------------------------------------------'
    P0 三件套的样式层。数据源与渲染逻辑见 utils.js (damageCompositionBar)、
    social.js (recordEncounterResults/encounterTagHtml)、live.js (csm pill)。
    ========================================================================== */
 
-/* ---- 21.1 三态伤害分段条 (首页折叠卡伤害块内, Akari 颜色同源) ---- */
+/* ---- 21.1 三态伤害分段条 (首页折叠卡伤害块内, 同类参考实现 颜色同源) ---- */
 .dmg-comp-bar {
   display: flex;
   width: 100%;
@@ -1932,7 +1932,7 @@ body.dark #page-live .ri-loss .ri-result { color: #fca5a5; }
 /* ---- 21.3 分均CS pill (随 lp-metric 体系, 只补语义色, 不加新底色) ---- */
 #page-live .lp-profile-line .lp-metric-csm { color: var(--ink-2); }
 
-/* ---- 21.4 最近常用英雄行 (1.5.138, Akari 同款模块) ----
+/* ---- 21.4 最近常用英雄行 (1.5.138, 同类参考实现 同款模块) ----
    近 20 场英雄使用聚合, 场次降序前 9 枚 20px 图标; ring 跟"该英雄自己的胜率"走:
    ≥50% 蓝 / <50% 红 / 样本不足(该英雄只玩 1 场)中性灰。数据复用 recent, 零请求。 */
 #page-live .lp-champ-usage {
@@ -1958,7 +1958,7 @@ body.dark #page-live .lp-usage-champ { background: rgba(255,255,255,.08); }
 /* ============================================================================
    22. 玩家卡密度对齐 (1.5.140): 默认 1200×800 窗战绩可见行数 5 → 8
    ----------------------------------------------------------------------------
-   对比 Akari: 它的卡头部一段只占 ~64px, 我们的 head(45)+profile(17)+usage(26)+hint(25)
+   对比 同类参考实现: 它的卡头部一段只占 ~64px, 我们的 head(45)+profile(17)+usage(26)+hint(25)
    合计 113px, 每张卡白扔 ~50px —— 正好是两行战绩。手段 (全部 #page-live scope):
    1) 提示行改 hover 浮层: 数据量说明保留, 但不占文档流 (展开态除外);
    2) 头像 40→32: 段位/胜率/KDA 的信息量都在文字上, 头像不需要徽章级尺寸;
@@ -2032,9 +2032,9 @@ body.dark #page-live .lp-recent-hint { background: var(--surface-2); box-shadow:
 #page-live .lp-expand-btn { padding: 3px 8px; }
 
 /* ============================================================================
-   23. 标签专属配色 (1.5.141): 每类胶囊一个自己的色相, Akari 式实色 + 白字
+   23. 标签专属配色 (1.5.141): 每类胶囊一个自己的色相, 同类参考实现 式实色 + 白字
    ----------------------------------------------------------------------------
-   1.5.134 曾把指标全部做成中性灰, 十卡同屏确实安静, 但用户要的是 Akari 那种
+   1.5.134 曾把指标全部做成中性灰, 十卡同屏确实安静, 但用户要的是 同类参考实现 那种
    "扫一眼就能对号入座" 的辨识度。折衷: 实色底 + 白字, 色相错开但不刺眼,
    深浅主题共用同一组色 (中明度实色对白字的对比度两侧都够)。
    选择器必须带 #page-live 版本: §1091 的旧中性规则是 scoped 的, 同特异性下
@@ -2057,7 +2057,7 @@ body.dark #page-live .lp-recent-hint { background: var(--surface-2); box-shadow:
 .lp-tag-main { background: #c2621d !important; color: #fff !important; font-weight: 700 !important; }
 /* 小代用最抢眼的一档暖红, 与大腿(紫)/本命(橙)区分: 这是"注意这个人"的信号, 不是夸赞 */
 .lp-tag-smurf { background: #b01f45 !important; color: #fff !important; font-weight: 700 !important; }
-/* 组队: 组号六色轮换 (Akari 小队色), 同组的人跨卡对色 */
+/* 组队: 组号六色轮换 (同类参考实现 小队色), 同组的人跨卡对色 */
 /* 1.5.149: 组队/行为两族色补 #page-live .lp-profile-line 前缀 —— premium.css:1291
    `#page-live .lp-profile-line > span` (特异性 1,2,1) 把无前缀单类的 background
    压成 currentColor 5%: 白字近透明 = 隐形空白 (用户截图连败前的空白正是它)。
@@ -2074,7 +2074,7 @@ body.dark #page-live .lp-recent-hint { background: var(--surface-2); box-shadow:
 #page-live .lp-profile-line .lp-behavior-bad, .lp-behavior-bad { background: #8a3030; }
 #page-live .lp-profile-line .lp-behavior-warn, .lp-behavior-warn { background: #9c6b1d; }
 #page-live .lp-profile-line .lp-behavior-info, .lp-behavior-info { background: #4a6a8a; }
-/* 实色底后胶囊的字重和内边距统一, 视觉密度和 Akari 对齐 */
+/* 实色底后胶囊的字重和内边距统一, 视觉密度和 同类参考实现 对齐 */
 #page-live .lp-profile-line .lp-metric {
   font-weight: 600;
   padding: 0 4px;
@@ -2823,8 +2823,8 @@ body.dark .scp-head, body.dark .scp-foot { border-color:rgba(255,255,255,.09); }
 /* toast 的中性态 (例如「正在生成图片…」): 原来只定义了 positive/negative, 用 info 会变成白字无底 */
 .global-toast.info { background: var(--accent, #4a7fb5); }
 
-/* ==== 27. 卡头对齐 Akari 对局面板 (2026-11) ==== */
-/* Akari 的实时对局面板信息层级: 头像 → 名字一行(徽章同行) → 段位+闪现一行 → 胜率/KDA 一行。
+/* ==== 27. 卡头对齐 同类参考实现 对局面板 (2026-11) ==== */
+/* 同类参考实现 的实时对局面板信息层级: 头像 → 名字一行(徽章同行) → 段位+闪现一行 → 胜率/KDA 一行。
    旧版把胜率塞进 .lp-rank 里、后来又试过放卡头右侧, 两种都会和段位/闪现抢宽度:
    卡片实际宽度约 310px 时, F闪 会被挤到第三行。所以数字单独成行, 左对齐。 */
 #page-live .lp-card-head { align-items: center; gap: 8px; padding-bottom: 2px; }
@@ -2836,13 +2836,13 @@ body.dark .scp-head, body.dark .scp-foot { border-color:rgba(255,255,255,.09); }
   -webkit-line-clamp: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
 #page-live .lp-rank { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; margin-top: 2px;
   font-size: 11px; line-height: 15px; }
-/* §20.5 把整条段位行做成了胶囊 (background+border+999px 圆角)。按 Akari 的层级这里要当
+/* §20.5 把整条段位行做成了胶囊 (background+border+999px 圆角)。按 同类参考实现 的层级这里要当
    普通文字行用, 否则「翡翠 I 75LP + F闪」会一起套在一条灰胶囊里, 看起来像一个大标签。 */
 #page-live .lp-rank { width: auto; padding: 0; background: none; border: 0; border-radius: 0; }
 /* 段位本身也去掉胶囊: 用段位色当文字读 (颜色来自 [data-tier] 的 --tier-c) */
 #page-live .lp-rank .lp-tier { background: none; padding: 0; margin: 0; font-weight: 600; }
 
-/* 胜率/KDA 单独一行 (Akari 同款): 段位行下面, 左对齐 */
+/* 胜率/KDA 单独一行 (同类参考实现 同款): 段位行下面, 左对齐 */
 /* 放在 .lp-identity 里段位行下面: 段位行拿整行宽度, F闪 不再被挤到第三行。
    数字横向排 (胜率大字 + KDA 小字), 与名字/段位左对齐成一条竖线。 */
 #page-live .lp-identity > .lp-inline-stats { display: flex; flex-direction: row; align-items: baseline;
@@ -2857,7 +2857,7 @@ body.dark .scp-head, body.dark .scp-foot { border-color:rgba(255,255,255,.09); }
 #page-live .lp-identity { gap: 0; }
 
 /* ==== 28. 卡片视觉 v2 (低饱和 / 统一尺寸) ==== */
-/* 设计口径 (对齐 Akari 的实时对局面板):
+/* 设计口径 (对齐 同类参考实现 的实时对局面板):
    ① 所有标签 = 低饱和同色底 (12%) + 同色字, 一律 15px 高 / 4px 圆角 / 10px 600 字重, 不带边框;
       高饱和实底是十张卡叠在一起时最主要的"廉价感"来源;
    ② 数字统一等宽 (已有), 标签只承载语义, 不再用 8 种颜色互相打架 —— 色相只区分"指标种类";

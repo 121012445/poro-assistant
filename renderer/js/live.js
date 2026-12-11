@@ -1,7 +1,7 @@
 // 图标兜底：Node 测试 require 本文件时 icons.js 不在作用域（同 home.js 的守卫）。
 if (typeof poroIcon !== 'function') { globalThis.poroIcon = () => '<svg class="pi"></svg>'; }
 
-// 加载页/选人页: 从 gameflow session 拉取10名玩家的段位+最近战绩 (LeaguePrank/Seraphine 风格)
+// 加载页/选人页: 从 gameflow session 拉取10名玩家的段位+最近战绩 (同类工具/同类工具 风格)
 const livePlayersCache = { key: "", data: null, premadeGroups: null };
 // 本局已知的开黑分组 (puuid -> 组号), 按对局粘住, 同一局内只增不减。
 //
@@ -143,7 +143,7 @@ function teamShareOf(participants, me, k, a, keys) {
   const dmgPct = soloOnly ? null : pct(dmg, dmgAll);
   if (!soloOnly && dmgPct == null) return {};
   const teamKills = total(K.kills);
-  // 1.5.139: 击杀伤害效率 (Akari 同款公式) = 击杀占比 ÷ 伤害占比。
+  // 1.5.139: 击杀伤害效率 (同类参考实现 同款公式) = 击杀占比 ÷ 伤害占比。
   // 1.0 = 我的击杀份额和伤害份额持平; >1 说明拿头效率高于输出贡献 (收头型),
   // <1 说明输出打了不少但人头被队友收走 (工具人/补伤位)。纯 summary 可算, 零额外请求。
   // 同样依赖队友, 单人时置 null。
@@ -195,7 +195,7 @@ async function sgpProfileFor(platformId, puuid, count = 30) {
         const win = stats.win === true || stats.win === "Win" || me.win === true;
         if (recent.length < 20) {
           const k = stats.kills ?? me.kills ?? 0, d = stats.deaths ?? me.deaths ?? 0, a = stats.assists ?? me.assists ?? 0;
-          // 1.5.139: 单杀次数 (Akari 同源字段 challenges.soloKills); 字段缺失记 null 而不是 0,
+          // 1.5.139: 单杀次数 (同类参考实现 同源字段 challenges.soloKills); 字段缺失记 null 而不是 0,
           // 否则少数没有该字段的模式会把场均单杀拉低成假数据。
           const soloRaw = stats.challenges?.soloKills ?? me.challenges?.soloKills;
           recent.push({
@@ -263,7 +263,7 @@ async function lcuProfileFor(platformId, puuid, count = 30) {
       position: me.position || me.teamPosition || me.individualPosition || me.lane || '',
       // 1.5.136: 分均CS 数据源 (normalizeGame 已把两债合并进 cs)
       cs: me.cs || 0, dur: game.dur || 0,
-      // 1.5.139: LCU 战绩接口没有 soloKills 记录 (Akari 同款结论), 只有 challenges 才给
+      // 1.5.139: LCU 战绩接口没有 soloKills 记录 (同类参考实现 同款结论), 只有 challenges 才给
       solo: me.challenges?.soloKills != null ? (Number(me.challenges.soloKills) || 0) : null,
       // 1.6.22: 本局是否我方评分第一 (LCU 路径同样用压平后的 participants)
       best: teamBestFlag(game.participants, me),
@@ -1529,7 +1529,7 @@ function flashPreferenceHtml(pref) {
   return `<span class="lp-flash${pref.inconsistent ? ' mixed' : ''}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
 }
 
-// 1.5.136: 抽屉「组队证据」下的相遇详情 (Akari MET 口径): 次数 + 上次同队/对手 + 胜负 + 日期
+// 1.5.136: 抽屉「组队证据」下的相遇详情 (同类参考实现 MET 口径): 次数 + 上次同队/对手 + 胜负 + 日期
 function encounterDetailHtml(puuid) {
   if (!puuid || typeof getEncounterInfo !== 'function') return '';
   const enc = getEncounterInfo(puuid);
@@ -1573,7 +1573,7 @@ function liveMetricPills(recent, reservedSlots = 0) {
   // 1.5.136: 分均CS —— 逐局 cs/时长 再平均, 保留 1 位小数 (整数会抹平 7.2 和 7.8 的差距)
   const csmVals = rs.filter(r => Number(r.cs) > 0 && Number(r.dur) > 0).map(r => Number(r.cs) / (Number(r.dur) / 60));
   const csmAvg = csmVals.length ? Math.round(csmVals.reduce((s, v) => s + v, 0) / csmVals.length * 10) / 10 : null;
-  // 1.5.139: 单杀 / 击杀伤害效率 (Akari 同款, 字段缺失的局不计入分母, avgIfAllNonNull 口径)
+  // 1.5.139: 单杀 / 击杀伤害效率 (同类参考实现 同款, 字段缺失的局不计入分母, avgIfAllNonNull 口径)
   const soloVals = rs.filter(r => r.solo != null);
   const soloAvg = soloVals.length ? Math.round(soloVals.reduce((s, r) => s + (Number(r.solo) || 0), 0) / soloVals.length * 10) / 10 : null;
   const kdeVals = rs.filter(r => r.kde != null);
@@ -1586,7 +1586,7 @@ function liveMetricPills(recent, reservedSlots = 0) {
     ['gold', '经济', avg('goldPct'), '%', '队内经济占比'],
     ['csm', '分均CS', csmAvg, '', '分均补刀(含野怪)'],
     ['vision', '视野', avg('vision'), '', '场均视野得分'],
-    // 单杀: 场均 >0 才占位 (0 单杀的人不值得一个标签位, Akari 同口径)
+    // 单杀: 场均 >0 才占位 (0 单杀的人不值得一个标签位, 同类参考实现 同口径)
     ...(soloAvg != null && soloAvg > 0 ? [['solo', '单杀', soloAvg, '', '场均单杀次数']] : []),
     // 击杀伤害效率: 只在极端值出现 (>1.35 拿头快 / <0.65 输出转化差), 正常区间不占位
     ...(kdeAvg != null && (kdeAvg > 1.35 || kdeAvg < 0.65)
@@ -1599,7 +1599,7 @@ function liveMetricPills(recent, reservedSlots = 0) {
   const streakHtml = streak
     ? `<span class="lp-metric lp-metric-${streak.win ? 'winstreak' : 'lossstreak'}" title="最近 ${streak.n} 场${streak.win ? '全胜' : '全负'}">${streak.n}${streak.win ? '连胜' : '连败'}</span>`
     : '';
-  // 1.5.142: 全部指标直接展示 (Akari 式), 指标行自动折行 (§24 CSS 两行封顶 36px),
+  // 1.5.142: 全部指标直接展示 (同类参考实现 式), 指标行自动折行 (§24 CSS 两行封顶 36px),
   // 「+N」收纳入口整体退役 —— 收纳判定正是 1.5.137「标签全部隐藏」bug 的根源,
   // 也不再占 reservedSlots; reservedSlots 参数保留以兼容调用方签名。
   const allHtml = items.map(([cls, label, val, unit, tip]) =>
@@ -1611,7 +1611,7 @@ function liveMetricPills(recent, reservedSlots = 0) {
 // 概览行的 KDA 用「大数字 + 小标签」，与胜率形成一对主指标。
 // 首次渲染与局部刷新 (updateLivePlayerRow) 必须共用这一个结构，否则刷新会把排版冲掉。
 function liveKdaHtml(kda) {
-  // 1.5.134: KDA 分档上色 —— ≥4 好 / <2.5 差 / 中间与未知中性 (Akari 同款阈值思路)
+  // 1.5.134: KDA 分档上色 —— ≥4 好 / <2.5 差 / 中间与未知中性 (同类参考实现 同款阈值思路)
   const v = parseFloat(kda);
   const cls = isNaN(v) ? '' : v >= 4 ? ' is-good' : v < 2.5 ? ' is-poor' : '';
   return `<b class="${cls.trim()}">${escapeHtml(String(kda))}</b><em>KDA</em>`;
@@ -1637,7 +1637,7 @@ function syncLiveRecentHint(row, p) {
   } else if (prev) prev.remove();
 }
 
-// 最近常用英雄 (Akari 同款模块): 聚合近 20 场的英雄使用, 按场次降序取前 9 枚 20px 图标。
+// 最近常用英雄 (同类参考实现 同款模块): 聚合近 20 场的英雄使用, 按场次降序取前 9 枚 20px 图标。
 // ring 颜色跟这个英雄自己的胜率走 —— 同一个人, 玩亚索 60% 胜率和玩亚索 30% 胜率是两种人,
 // 这排图标回答的是"他最近在玩什么、玩得怎么样", 而不是整体胜率。
 // 数据复用已加载的 recent, 不发任何新请求; 总使用 ≤1 个英雄时没有"常用"可言, 整行不出。
@@ -1860,7 +1860,7 @@ function enemyIntelHtml(data, selfPuuid) {
 
 // 1.5.146: 卡片标签行 (组队/大腿/本命/指标/行为) 构建抽出来, 首次渲染与局部刷新
 // (updateLivePlayerRow) 共用同一结构, 否则刷新会把排版冲掉或标签迟迟不出。
-// 1.5.141: 组队标签按组号着色 (Akari 小队 A-G 各一色), 同组的人在两张卡上一眼对上;
+// 1.5.141: 组队标签按组号着色 (同类参考实现 小队 A-G 各一色), 同组的人在两张卡上一眼对上;
 // 特色标签: 大腿 = 近 14 场以上胜率 ≥65%; 本命 = 同一个英雄玩了 ≥5 场。样本不够不贴。
 // 1.6.21: 小代标签要拿"当前排位队列"的段位 —— 单双排看单双, 灵活组排看灵活。
 // 直接用 p.tier 会串味: quickData 只塞了 RANKED_SOLO_5x5, 打灵活时拿单双段位去比,
@@ -2003,7 +2003,7 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
     // 共用同一结构 —— 之前局部刷新只更新战绩区不更新标签, 标签要等全量重绘才出现。
     const pills = buildLivePills(p, premadeGroupId);
     const recordSummary = liveRecordText(p.recent.length, wins, '近期战绩加载中');
-    // 1.5.134: 胜率三档 (Akari 口径) —— ≥55 绿 / ≤45 红 / 中间中性, 50% 的红绿抖动不再误导
+    // 1.5.134: 胜率三档 (同类参考实现 口径) —— ≥55 绿 / ≤45 红 / 中间中性, 50% 的红绿抖动不再误导
     const wrCls = winRate == null ? '' : winRate >= 55 ? ' positive' : winRate <= 45 ? ' negative' : ' neutral';
     const inlineStats = `<span class="lp-inline-stats" title="${escapeHtml(recordSummary)}"><span class="lp-winrate${wrCls}">${winRate == null ? '--' : winRate + '%'}</span><span class="lp-kda">${liveKdaHtml(kda)}</span></span>`;
     const profileClick = p.puuid

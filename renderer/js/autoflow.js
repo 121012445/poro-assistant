@@ -83,7 +83,7 @@ async function autoHonorRun() {
       const pick = pickHonorTarget(ballot, window._myPuuid);
       if (!pick) { rememberHonoredGame(ballot.gameId); return; }
       // 请求体同时带 honorCategory 与 honorType (取值相同): LCU 接口定义里叫 honorType,
-      // 同类项目 LeagueAkari 实际发的是 honorCategory, 无法在真实客户端上确认哪个生效, 两个都带。
+      // 同类项目 同类参考实现 实际发的是 honorCategory, 无法在真实客户端上确认哪个生效, 两个都带。
       const res = await lolAPI.lcuRequest('POST', '/lol-honor-v2/v1/honor-player', {
         gameId: ballot.gameId, honorCategory: pick.category, honorType: pick.category,
         puuid: pick.player.puuid, summonerId: pick.player.summonerId

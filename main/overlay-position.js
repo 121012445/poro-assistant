@@ -62,7 +62,7 @@ function computeOverlayBounds(req) {
     x = leftX;                                     // 右边放不下就贴左外侧
   } else {
     // 两侧都放不下 (客户端最大化/占满屏幕): 压回客户端右缘 ——
-    // 这正是 Akari 的行为, 也是玩家看到"它就贴在客户端上"的来源。
+    // 这正是 同类参考实现 的行为, 也是玩家看到"它就贴在客户端上"的来源。
     x = Math.max(wa.x, Math.min(c.x + c.width - size.width, maxX));
   }
 

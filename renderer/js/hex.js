@@ -1162,7 +1162,7 @@ function renderHexList(filter = "") {
 }
 function filterHexList() { renderHexList(document.getElementById('hexSearch')?.value || ''); }
 
-// ============ 1.6.25: 详情页多标签 (对齐 Akari 的 match-card) ============
+// ============ 1.6.25: 详情页多标签 (对齐 同类参考实现 的 match-card) ============
 // 原来一页到底: 组队关系 + 双方队伍表 + 复盘 (异步追加), 越往下越难找东西。
 // 现在拆成 概览 / 数据 / 符文 / 事件 / 曲线, 后两个由 review.js 填 (只有国服 SGP 有时间线)。
 const OGD_POS_ORDER = { TOP: 0, JUNGLE: 1, MIDDLE: 2, BOTTOM: 3, UTILITY: 4 };
@@ -1329,7 +1329,7 @@ function renderOpggGameDetail(norm, container, options) {
   // 按位置排序 (op.gg: 上单→打野→中单→下路→辅助)
   const POS_ORDER = { TOP: 0, JUNGLE: 1, MIDDLE: 2, BOTTOM: 3, UTILITY: 4 };
   const posSort = (a, b) => (POS_ORDER[a.position] ?? 9) - (POS_ORDER[b.position] ?? 9);
-  // 全场最大伤害/承伤 baseline (Akari: teams.allTeamStats)
+  // 全场最大伤害/承伤 baseline (同类参考实现: teams.allTeamStats)
   const maxDmg = Math.max(...norm.participants.map(p => p.dmg), 1);
   const maxTaken = Math.max(...norm.participants.map(p => p.dmgTaken), 1);
   const myPuuid = cachedSummoner && cachedSummoner.puuid;
@@ -1877,7 +1877,7 @@ async function homeSearch() {
   const msg = document.getElementById("homeSearchMsg");
   if (!raw) { if (msg) msg.textContent = '请输入名字 (如 雨未散，或 雨未散#1234)'; return; }
   if (msg) msg.textContent = '';
-  // PUUID 直查 (Akari 同款): 粘贴一串 puuid 回车, 不当名字处理
+  // PUUID 直查 (同类参考实现 同款): 粘贴一串 puuid 回车, 不当名字处理
   if (typeof looksLikePuuid === 'function' && looksLikePuuid(raw)) {
     await searchPlayerByPuuidRaw(raw);
     return;
@@ -2034,11 +2034,11 @@ async function resolveSummonerByName(input) {
   if (!raw.includes('#')) return { __error: '未找到: ' + raw + ' (国服需完整 名字#Tag, 如 召唤师#0000)' };
   return { __error: '未找到该召唤师，请检查名字与 Tag 是否完全一致' };
 }
-// PUUID 形状判断 (Akari search-area.ts isPuuid 同款正则)。36 位标准 UUID。
+// PUUID 形状判断 (同类参考实现 search-area.ts isPuuid 同款正则)。36 位标准 UUID。
 function looksLikePuuid(s) {
   return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(String(s || '').trim());
 }
-// PUUID 直查 (Akari 搜索框支持粘贴 puuid, 我们以前不支持)。顺序对齐它的
+// PUUID 直查 (同类参考实现 搜索框支持粘贴 puuid, 我们以前不支持)。顺序对齐它的
 // handleSearchByPuuid: 本区 LCU 直查; 查不到 (跨区账号) → Riot Client 的 nameset
 // 接口拿名字 (任意大区都有效, 这是我们 1.5.103 新接的接口) → 8 区网关定位 →
 // 目标区 SGP 开档案。以前就算拿到 puuid 也没有名字可显示。
@@ -2086,7 +2086,7 @@ async function searchPlayerByPuuidRaw(puuid) {
 // LCU 只认本区, 其它大区的人只能:
 //   1) Riot 别名接口 (全局, 完整同名精确匹配) → puuid
 //   2) 8 个合区网关并行 summoner-ledge → 命中的那个就是所属大区 (顺带回等级/头像)
-// 这就是 LeagueAkari 的做法 (useSummonerFetch.searchSummonerByAlias + 逐区 FIXED_TENCENT_SGP_SERVERS),
+// 这就是 同类参考实现 的做法 (useSummonerFetch.searchSummonerByAlias + 逐区 FIXED_TENCENT_SGP_SERVERS),
 // 关键好处是**完全不依赖本地索引**: 索引只是缓存, 没收录过的人也能一次查到。
 // 以前这条路径依赖「索引里已经有这个人」, 索引一旦没写进去/被淘汰就报"未找到",
 // 于是出现"明明有这个人却查不到"。
@@ -2202,7 +2202,7 @@ async function searchPlayerByName(name) {
       searchPlayerByPuuid(sum.puuid, fullTag, sum, hintPlatform ? { platformId: hintPlatform } : {});
     } else {
       // LCU 按名字查不到: 最常见的原因是这个人根本不在本区 (LCU 只认本区)。
-      // 先按 Akari 的方式跨区定位 (别名 → puuid → 逐区探针, 不依赖索引),
+      // 先按 同类参考实现 的方式跨区定位 (别名 → puuid → 逐区探针, 不依赖索引),
       // 定位不到才退回"索引里已知 puuid"的老办法。
       if (await searchPlayerByAliasCrossRegion(name, msg)) return;
       if (typeof homeOpenIndexedPlayer === 'function' && homeOpenIndexedPlayer(name)) {

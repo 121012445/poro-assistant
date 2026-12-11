@@ -1,7 +1,7 @@
 'use strict';
 // OP.GG 数据: 大乱斗平衡性调整 + 单英雄推荐配置 (符文 / 召唤师技能 / 出装)。
 //
-// 接口与字段来自 LeagueAkari (MIT) 的 OP.GG 类型定义 (src/shared/types/opgg), 只借用接口事实, 未复制实现:
+// 接口与字段来自 同类参考实现 (MIT) 的 OP.GG 类型定义 (src/shared/types/opgg), 只借用接口事实, 未复制实现:
 //   GET /api/contents/aram-balance                                → { data: [{ champion_id, damage_dealt, ... }] }
 //   GET /api/{region}/champions/{mode}/{championId}/{position}    → { data: { runes, summoner_spells, starter_items, ... }, meta: { version } }
 //       aram / aram_mayhem / urf 用 position=none

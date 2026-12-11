@@ -528,7 +528,7 @@
     } catch (e) { return null; }
   }
 
-  // 一格 = 头像 32px + 胜率 + 样本。密度照 League Akari 的 champion-data 网格
+  // 一格 = 头像 32px + 胜率 + 样本。密度照 同类参考实现 的 champion-data 网格
   // （46px 宽、gap 8px），一屏能扫完 40+ 个对位，而不是四列大卡片翻半天。
   function cntCells(rows) {
     return (rows || []).map(t => {

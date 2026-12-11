@@ -196,7 +196,7 @@ function normalizeEncounterEntry(entry, migrateLegacyCount = false) {
     // 不能拿来判断换键是否发生在同一局。
     keyAt: Math.max(0, Number(value.keyAt) || lastTime),
     seenGames: Array.isArray(value.seenGames) ? [...new Set(value.seenGames.map(String).filter(Boolean))].slice(-80) : [],
-    // 1.5.136: 上次相遇结果 (Akari MET 手法)。只在浏览自己战绩首页时由
+    // 1.5.136: 上次相遇结果 (同类参考实现 MET 手法)。只在浏览自己战绩首页时由
     // recordEncounterResults 回写 —— 那些对局已经结束, 胜负是既成事实;
     // count 仍由实时页 addEncounter 维护, 两套口径不混。
     lastResult: value.lastResult === 'win' || value.lastResult === 'loss' ? value.lastResult : '',

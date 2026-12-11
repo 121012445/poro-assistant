@@ -28,7 +28,7 @@ contextBridge.exposeInMainWorld('lolAPI', {
   playerAliasLookup: (gameName) => ipcRenderer.invoke('player:aliasLookup', gameName),
   // 一批 PUUID 分别属于哪个大区。第二个参数限定只查哪几个区 (省请求)
   playerResolveRegions: (puuids, platforms) => ipcRenderer.invoke('player:resolveRegions', puuids, platforms),
-  // 一批 PUUID → 名字#Tag (Riot Client nameset 接口, 跨区有效; Akari 同款)
+  // 一批 PUUID → 名字#Tag (Riot Client nameset 接口, 跨区有效; 同类参考实现 同款)
   playerNamesets: (puuids) => ipcRenderer.invoke('player:namesets', puuids),
   captureFullGameSettings: () => ipcRenderer.invoke('game-settings:capture-full'),
   applyFullGameSettings: () => ipcRenderer.invoke('game-settings:apply-full'),

@@ -1,6 +1,6 @@
 // 回归: 卸载头像框必须按等级门槛拦截, 不能"点了卸下结果自己换成另一款"。
-// 背景(2026-11-20 实测 + 对照 LeagueAkari 源码):
-//   Akari 里 MINIMUM_SUMMONER_LEVEL_FOR_PRESTIGE_CREST = 525, 等级不够时文案直接标
+// 背景(2026-11-20 实测 + 对照 同类参考实现 源码):
+//   同类参考实现 里 MINIMUM_SUMMONER_LEVEL_FOR_PRESTIGE_CREST = 525, 等级不够时文案直接标
 //   "召唤师等级需大于等于 525"。本机实测印证: 2693 级写 22 边框消失, 161 级写 22 变成另一款边框。
 //   原实现没有门槛, 任何等级都写 22, 于是 161 级账号看到"边框自己换了"。
 // 现在的约定: 低于 525 级直接拒绝(不写 regalia), 勋章/挑战代币独立于等级, 首次卸下前备份原边框。
@@ -30,7 +30,7 @@ const prefixMatch = src.match(/const REGALIA_BACKUP_PREFIX = '[^']*';/);
 const fixedMatch = src.match(/const FIXED_PRESTIGE_CREST = \d+;/);
 const levelMatch = src.match(/const MINIMUM_SUMMONER_LEVEL_FOR_PRESTIGE_CREST = \d+;/);
 assert.ok(prefixMatch && fixedMatch && levelMatch, '找不到 regalia 相关常量');
-assert.ok(levelMatch[0].includes('525'), '等级门槛必须是 525(对齐 LeagueAkari)');
+assert.ok(levelMatch[0].includes('525'), '等级门槛必须是 525(对齐 同类参考实现)');
 
 let n = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); n++; };

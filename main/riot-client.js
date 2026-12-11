@@ -3,7 +3,7 @@
 // 为什么需要它: 国服 LCU 的 /lol-summoner/v1/alias/lookup 必须同时给 gameName 与
 // tagLine, 少一个就 400 "A value for 'tagLine' is required."; 而 Riot Client 的
 // /player-account/aliases/v1/lookup 只给 gameName 就能返回该名字下的**全部** Riot ID
-// (实测 "雨未散" 返回 16 条), 这正是 Akari 那种"不用输完整 Tag"的来源。
+// (实测 "雨未散" 返回 16 条), 这正是 同类参考实现 那种"不用输完整 Tag"的来源。
 //
 // 连接参数: --riotclient-app-port / --riotclient-auth-token, 和 LCU 的
 // --app-port / --remoting-auth-token 一起写在 LeagueClientUx.log 启动行里。
@@ -182,11 +182,11 @@ async function aliasLookup(gameName) {
 }
 
 // puuid → {gameName, tagLine}。Riot Client 的 nameset 接口对**任意大区**的 puuid 都
-// 给名字 (对局来源: LeagueAkari src/shared/http-api-axios-helper/riot-client/player-account.ts
+// 给名字 (对局来源: 同类参考实现 src/shared/http-api-axios-helper/riot-client/player-account.ts
 // 的 getPlayerAccountNamesets)。这补上了两条链路的最大缺口:
 //   - 跨区档案: SGP summoner-ledge 对外区账号返回 unnamed:true, 名字只能靠调用方携带;
 //     有了它, 只有 puuid 也能查到真名 (黑名单/旧缓存这类"没名字只剩 puuid"的记录)。
-//   - PUUID 直查 (Akari 搜索框支持粘贴 puuid): 以前我们拿到 puuid 也没有名字可显示。
+//   - PUUID 直查 (同类参考实现 搜索框支持粘贴 puuid): 以前我们拿到 puuid 也没有名字可显示。
 async function namesetsByPuuidsEx(puuids) {
   const ids = (Array.isArray(puuids) ? puuids : [])
     .map(x => String(x == null ? '' : x).trim())

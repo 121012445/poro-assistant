@@ -178,7 +178,7 @@ const body = makeEl('liveGameArea');
   const btnCss = p1632;                      // 1.6.41: 按钮自身样式挪到最后的表 (v4 的 ghost 规则会盖掉 premium)
   const compact = rule(btnCss, BTN);
   assert.ok(compact, '应有实时对局的页头按钮样式块');
-  // 1.5.57 起实时对局的尺寸/配色由 style.css 的「实时对局」区块统一负责 (按 Akari 版式重排),
+  // 1.5.57 起实时对局的尺寸/配色由 style.css 的「实时对局」区块统一负责 (按 同类参考实现 版式重排),
   // premium.css 只保留作战计划面板与展开按钮 —— 两处同时定义尺寸会互相覆盖, 这里守住这个分工。
   const block = style.slice(style.indexOf('============================ 实时对局 ============================'));
   assert.ok(block.length > 1000, 'style.css 应有实时对局样式块');
@@ -254,7 +254,7 @@ const body = makeEl('liveGameArea');
   const small = budget(800), normal = budget(900);
   assert.ok(small.visible >= 6, `1200x800 下 10 场至少应露出 6 场, 实际 ${small.visible} 场`);
   assert.ok(normal.visible >= 8, `1440x900 下 10 场至少应露出 8 场, 实际 ${normal.visible} 场`);
-  // Akari 在 1511x937 下露 8 场; 我们把页头压成一行后同尺寸应露出 9 场 (行高 24 + 间隙 1 = 25)
+  // 同类参考实现 在 1511x937 下露 8 场; 我们把页头压成一行后同尺寸应露出 9 场 (行高 24 + 间隙 1 = 25)
   assert.ok(budget(940).visible >= 9, `1500x940 下应露出 9 场, 实际 ${budget(940).visible} 场`);
 
   // ---------- ⑤ 1.5.76 单场战绩详情浮窗 ----------

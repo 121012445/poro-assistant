@@ -51,7 +51,7 @@ assert.strictEqual(left.x, 700 - W - 8, '右侧不够时应改贴客户端左外
 assert.strictEqual(left.y, 100, '垂直方向仍与客户端顶部对齐');
 
 // ---- 5. 两侧都放不下 (客户端最大化/占满屏) -> 压回客户端右缘, 且不越界 ----
-// 这是 Akari 的行为, 也是玩家看到"浮窗就在客户端上"的来源
+// 这是 同类参考实现 的行为, 也是玩家看到"浮窗就在客户端上"的来源
 const maximized = computeOverlayBounds({
   clientRect: { x: 0, y: 0, width: 1920, height: 1080 },
   workArea: { x: 0, y: 0, width: 1920, height: 1080 }, size: OVERLAY_SIZE, saved: null

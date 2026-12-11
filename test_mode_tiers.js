@@ -1,6 +1,6 @@
 'use strict';
 // 英雄强度角标: main/opgg.js 的强度榜解析与缓存 + renderer/js/balance.js 的加载/渲染 + 实时页/备战区接线。
-// 样例数据按 LeagueAkari 的 OP.GG 类型定义构造; 沙箱无法联网验证真实响应。
+// 样例数据按 同类参考实现 的 OP.GG 类型定义构造; 沙箱无法联网验证真实响应。
 const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');

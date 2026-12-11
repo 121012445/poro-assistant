@@ -328,7 +328,7 @@ async function setProfileBg() {
   if (!guardWrite('生涯背景修改')) return;
   const skinId = +(document.getElementById("bgSkin").value || 0);
   
-  // 直接设置，不需要检查皮肤解锁 (与 Akari/Seraphine 行为一致)
+  // 直接设置，不需要检查皮肤解锁 (与 同类参考实现/同类工具 行为一致)
   const r = await lolAPI.lcuRequest("POST", "/lol-summoner/v1/current-summoner/summoner-profile", {
     key: "backgroundSkinId",
     value: skinId
@@ -340,22 +340,22 @@ async function setProfileBg() {
   }
 }
 
-// 头像框 / 勋章 / 挑战代币 (参考 LeagueAkari 与 Seraphine)
+// 头像框 / 勋章 / 挑战代币 (参考 同类参考实现 与 同类工具)
 //
-// 早期注释写的「22 为无边框」不准确。2026-11-20 在本机实测 + 对照 Akari 源码后的结论:
+// 早期注释写的「22 为无边框」不准确。2026-11-20 在本机实测 + 对照 同类参考实现 源码后的结论:
 //   1. preferredCrestType 只接受 prestige; none/blank/default/challenges 全部 400
 //      Invalid preferredCrestType —— 客户端没有"不显示边框"这种状态可写。
-//   2. 真正决定成败的是召唤师等级。Akari 里写死
+//   2. 真正决定成败的是召唤师等级。同类参考实现 里写死
 //      MINIMUM_SUMMONER_LEVEL_FOR_PRESTIGE_CREST = 525, 等级不够时界面上直接标"需 525 级以上"。
 //      实测完全对得上: 2693 级写 22 = 边框消失; 161 级写 22 = 换成另一款边框(金红→青蓝)。
 //      所以 22 是"关闭等级边框"的开关值, 只有拿到权限的账号才认, 不是什么通用无框值。
 //   3. 写完立刻 GET 读回不可靠, 服务端有延迟(实测读回会滞后一拍), 要做延时校验。
-// 因此这里按 Akari 的做法加等级门槛: 低于 525 级的账号直接拒绝执行边框动作, 避免
+// 因此这里按 同类参考实现 的做法加等级门槛: 低于 525 级的账号直接拒绝执行边框动作, 避免
 // "点了卸下结果自己换了"。勋章/挑战代币与头像框拆成两个独立动作, 另外第一次执行前备份
 // 原边框, 提供「恢复原头像框」还原。
 const REGALIA_BACKUP_PREFIX = 'regaliaBackup:';
-const FIXED_PRESTIGE_CREST = 22;                       // 对应 Akari 的 FIXED_PRESTIGE_CREST
-const MINIMUM_SUMMONER_LEVEL_FOR_PRESTIGE_CREST = 525; // 对应 Akari 的同名常量(等级门槛)
+const FIXED_PRESTIGE_CREST = 22;                       // 对应 同类参考实现 的 FIXED_PRESTIGE_CREST
+const MINIMUM_SUMMONER_LEVEL_FOR_PRESTIGE_CREST = 525; // 对应 同类参考实现 的同名常量(等级门槛)
 
 function regaliaBackupKey(puuid) {
   return REGALIA_BACKUP_PREFIX + (puuid || 'anon');
@@ -489,7 +489,7 @@ async function restoreRegalia() {
     ? '<span style="color:var(--positive)">已恢复原头像框（' + bk.selectedPrestigeCrest + ' 档）</span>'
     : '<span style="color:var(--negative)">恢复请求已发出，但读回是 ' + (Number.isFinite(now) ? now : '未知') + ' 档，客户端可能需要按 F5 刷新</span>');
 }
-// 一键领取网页活动奖励 (事件通行证 + 任务), 参考 Akari claim-tools
+// 一键领取网页活动奖励 (事件通行证 + 任务), 参考 同类参考实现 claim-tools
 // 计数采用"领取前后差值"自验证: 接口返回错误或数量无变化都不计入, 避免虚报
 async function claimAllRewards() {
   if (!guardWrite('一键领取奖励')) return;

@@ -2,7 +2,7 @@
 // 由 _debug_archive/split_renderer.py 从 app.js 抽出; 依赖 utils.js 与 app.js 里的全局函数,
 // 因此 index.html 中必须排在 app.js 之前加载。
 
-// ========== 锁定游戏设置 (Seraphine 风格) ==========
+// ========== 锁定游戏设置 (同类工具 风格) ==========
 let gsAppliedPhase = null;
 let gsApplyInFlight = false;
 let gsVerifyTimers = [];

@@ -1,5 +1,5 @@
 /* ============================================================================
-   Poro UI v8 — 「分析台 / Akari 观感」叠加层
+   Poro UI v8 — 「分析台 / 同类参考实现 观感」叠加层
    ----------------------------------------------------------------------------
    body.akari-mode 时生效。不改任何 DOM 结构、不动战绩详情页。
    目标：暖深灰底 + 暗金细线 + Noto Sans SC 排版 + 等宽数字 + 紧凑对齐。
@@ -7,7 +7,7 @@
    ========================================================================== */
 
 body.akari-mode {
-  /* 暖深灰表面阶梯（Akari 实测色调） */
+  /* 暖深灰表面阶梯（同类参考实现 实测色调） */
   --surface-canvas: #15181f;
   --surface-1: #212630;
   --surface-2: #2a303c;
@@ -54,7 +54,7 @@ body.akari-mode * {
   font-family: 'Noto Sans SC', 'Segoe UI', system-ui, sans-serif;
 }
 
-/* ---- 数字：等宽 + 字重层级（Akari 最核心的"专业感"来源） ---- */
+/* ---- 数字：等宽 + 字重层级（同类参考实现 最核心的"专业感"来源） ---- */
 body.akari-mode .num,
 body.akari-mode .kpi .v,
 body.akari-mode .hstat .num,
@@ -93,7 +93,7 @@ body.akari-mode #profilePanel {
 }
 body.akari-mode .home-hero::after { display: none; }
 
-/* ---- 卡片：1px 细线 + 8px 圆角（Akari 是硬朗的小圆角, 不是 16px 大圆角） ---- */
+/* ---- 卡片：1px 细线 + 8px 圆角（同类参考实现 是硬朗的小圆角, 不是 16px 大圆角） ---- */
 body.akari-mode .home-fun-card,
 body.akari-mode .kpi,
 body.akari-mode .tool-card,
@@ -139,7 +139,7 @@ body.akari-mode .trend-svg circle[fill="var(--positive)"] { fill: var(--positive
 body.akari-mode #trendFill stop:first-child { stop-color: var(--accent) !important; }
 
 /* ---- 空状态：去虚线框, 用低调文字 ---- */
-/* ---- Akari 核心骨架: 趣味档案紧凑数据表 ---- */
+/* ---- 同类参考实现 核心骨架: 趣味档案紧凑数据表 ---- */
 /* 1.7.24: 趣味档案两种主题统一为紧凑表格 —— 之前标准风格走卡片、分析台走表格,
    用户反馈"两套风格不一样"。现在两种 DOM 仍同时输出(切主题不重绘), 但一律显示表格,
    隐藏卡片。表格颜色用 ink 三级文字 / line-subtle 分隔 / accent 强调令牌, 浅色(:root v4)、深色(body.dark)、
@@ -162,7 +162,7 @@ body.akari-mode .meta-loading {
 
 /* ---- 分析台: 保留背景原画, 只压低存在感, 不盖掉分析台的紧凑层级 ---- */
 /* 1.7.22: 之前这里直接 display:none, 导致主题里的「背景原画」开关形同虚设。
-   Akari 观感靠实色卡片 + 细线, 不靠纯色底; 原画做低对比底图反而更像参考图。 */
+   同类参考实现 观感靠实色卡片 + 细线, 不靠纯色底; 原画做低对比底图反而更像参考图。 */
 body.akari-mode.splash-page::before {
   display: block !important;
   opacity: .18;

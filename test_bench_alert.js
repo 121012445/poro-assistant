@@ -360,7 +360,7 @@ setTimeout(async () => {
   assert.strictEqual(binding('_benchSwapTask'), null, '成功后任务应结束, 不得继续重试');
   assert.strictEqual(binding('_benchSwapTimer'), null, '成功后不得残留重试定时器');
 
-  // ---- 21c. 抽卡/选用阶段且自己还没有英雄时走 PATCH actions (对齐 Akari), 而不是 bench/swap ----
+  // ---- 21c. 抽卡/选用阶段且自己还没有英雄时走 PATCH actions (对齐 同类参考实现), 而不是 bench/swap ----
   // 没有英雄就没有东西可"交换", 这时候服务器允许的是"选择"。曾经只会发 bench/swap, 必然被拒。
   resetLcu(() => ({}));
   sandbox._benchAlertReset();

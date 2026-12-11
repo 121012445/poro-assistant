@@ -600,7 +600,7 @@ body.dark #page-tools .tools-nav.is-stuck { border-bottom-color: rgba(255, 255, 
 .ako-expand { background: var(--bg-secondary); }
 
 /* ============================ 对局页 ============================
-   实时对局的尺寸/配色已统一由 style.css 的「实时对局」区块负责 (1.5.57 按 Akari 版式重排)。
+   实时对局的尺寸/配色已统一由 style.css 的「实时对局」区块负责 (1.5.57 按 同类参考实现 版式重排)。
    这里只保留与主题令牌无关、无法下放到基础样式的两条。 */
 .lp-row:hover { border-color: var(--border-hover); }
 .lp-champ { background: var(--bg-secondary); }
@@ -1043,7 +1043,7 @@ body.dark #page-live .lp-self { background: linear-gradient(145deg, rgba(212,154
 body.dark #page-live .lp-row { box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
 body.dark #page-live .lp-self { background: linear-gradient(180deg, rgba(212,154,50,.14), var(--bg-card)); }
 
-/* ---------- 实时对局卡片重排：Akari 风格的轻量分层 ---------- */
+/* ---------- 实时对局卡片重排：同类参考实现 风格的轻量分层 ---------- */
 #page-live .lp-row {
   position: relative;
   padding: 8px 10px 8px 12px;
@@ -1130,7 +1130,7 @@ body.dark #page-live .lp-row {
 }
 body.dark #page-live .lp-overview { background: rgba(255,255,255,.035); }
 
-/* ---------- Akari 密度版：减少装饰层，把空间还给近期战绩 ---------- */
+/* ---------- 同类参考实现 密度版：减少装饰层，把空间还给近期战绩 ---------- */
 #page-live .lp-row {
   padding: 8px 8px 8px 12px;
   border-radius: var(--radius);
@@ -1229,7 +1229,7 @@ body.dark #page-live .lp-row { box-shadow: 0 3px 10px rgba(0,0,0,.16), inset 0 1
 body.dark #page-live .lp-team { background: rgba(16,22,34,.72); border-color: rgba(255,255,255,.11); }
 body.dark #page-live .lp-row { background: rgba(255,255,255,.035); box-shadow: 0 2px 8px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.06); }
 
-/* Akari 密度重排：把空间还给战绩，减少卡片里的装饰层。 */
+/* 同类参考实现 密度重排：把空间还给战绩，减少卡片里的装饰层。 */
 #page-live .lp-team {
   padding: 4px;
   border-radius: var(--radius);

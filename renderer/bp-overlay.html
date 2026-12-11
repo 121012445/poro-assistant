@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data: https://ddragon.leagueoflegends.com">
 <title>Poro 选人助手</title>
 <style>
-  /* 独立浮窗：盖在英雄联盟客户端上，所以只做深色。视觉参照 League Akari 的
+  /* 独立浮窗：盖在英雄联盟客户端上，所以只做深色。视觉参照 同类参考实现 的
      champion-data 窗口：28px 标题栏 + 分段页签 + 英雄概要条 + 密集对位网格。
      尺寸全部按"贴在客户端右侧的窄条"定，不做响应式。 */
   :root {
@@ -43,7 +43,7 @@
     overflow: hidden;
   }
 
-  /* ---------- 标题栏 (28px, 与 Akari 一致) ---------- */
+  /* ---------- 标题栏 (28px, 与 同类参考实现 一致) ---------- */
   .tb {
     -webkit-app-region: drag;
     flex: 0 0 auto;
@@ -250,7 +250,7 @@
   .sec-tag.bad { color: #f0d0d0; background: rgba(215, 90, 90, 0.22); }
   .sec-tag.good { color: #d3ecdc; background: rgba(108, 192, 139, 0.2); }
 
-  /* 密集网格：每格 46px、头像 32px、gap 8px（Akari champion-data 的规格），
+  /* 密集网格：每格 46px、头像 32px、gap 8px（同类参考实现 champion-data 的规格），
      466 宽的窗口一行 8 个 —— 一屏能扫完四十多个对位。
      格内顺序是 胜率 → 头像 → 场次：胜率顶到同一行，扫一眼就是一排数字。 */
   .grid { display: flex; flex-wrap: wrap; gap: 8px; }

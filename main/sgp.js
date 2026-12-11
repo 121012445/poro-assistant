@@ -1,5 +1,5 @@
 // SGP (Server Gateway Protocol) - 国服官方服务器网关, 提供完整历史战绩
-// 网关地址与认证方式参考 LeagueAkari 开源实现
+// 网关地址与认证方式参考 同类参考实现 开源实现
 const https = require('https');
 const { StringDecoder } = require('string_decoder');
 const lcu = require('./lcu');
@@ -131,7 +131,7 @@ async function gameSummary(platformId, gameId) {
   return sgpRequest(platformId, `/match-history-query/v1/products/lol/${platformId}_${gameId}/SUMMARY`);
 }
 
-// 单场对局完整详情 (含符文/时间线等, 参考 LeagueAkari)
+// 单场对局完整详情 (含符文/时间线等, 参考 同类参考实现)
 async function gameDetails(platformId, gameId) {
   return sgpRequest(platformId, `/match-history-query/v1/products/lol/${platformId}_${gameId}/DETAILS`);
 }

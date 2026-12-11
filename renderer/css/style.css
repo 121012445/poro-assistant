@@ -694,9 +694,9 @@ body.akari-mode.dark .weekly-card {
 
 .og-game-detail { border-top: 1px solid var(--border); padding: 10px 14px; }
 
-/* ===== 战绩详情表格 (复刻 LeagueAkari TeamTable, ak-*) ===== */
+/* ===== 战绩详情表格 (复刻 同类参考实现 TeamTable, ak-*) ===== */
 .ogd-wrap { display: flex; flex-direction: column; gap: 8px; }
-/* 1.6.25: 详情页拆成多标签 (概览/数据/符文/事件/曲线), 与 Akari 的 match-card 对齐 */
+/* 1.6.25: 详情页拆成多标签 (概览/数据/符文/事件/曲线), 与 同类参考实现 的 match-card 对齐 */
 .ogd-top { display: flex; align-items: center; gap: 8px; }
 .ogd-tabs { display: flex; gap: 6px; flex: 1 1 auto; flex-wrap: wrap; }
 .ogd-tabs .ogd-tab { height: 28px; padding: 0 12px; font-size: var(--fs-xs); }
@@ -1077,7 +1077,7 @@ body.dark .ak-sbar-gold { --bar-c: #d8a62e; }
 .ak-feat.is-mit { color: #5b9fd7; border-color: rgba(91, 159, 215, .42); background: rgba(91, 159, 215, .10); }
 .ak-feat.is-heal { color: #5fc79a; border-color: rgba(95, 199, 154, .42); background: rgba(95, 199, 154, .10); }
 /* 1.6.24: 符文悬停卡片 —— 12px 图标认不出符文, 悬停给出「图标 + 中文名 + 本局结算数值」
-   (参照 LeagueAkari 的符文页排版)。定位由 runeHoverBind 在 mouseenter 时算, 用 fixed
+   (参照 同类参考实现 的符文页排版)。定位由 runeHoverBind 在 mouseenter 时算, 用 fixed
    以免被详情弹窗的 overflow 裁掉。 */
 .ak-rune-hoverable { cursor: help; }
 .rune-pop { display: none; position: fixed; left: 0; top: 0; z-index: var(--z-tooltip); width: 272px; padding: var(--s4) var(--s5); box-sizing: border-box; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-md, 10px); box-shadow: var(--e3); pointer-events: none; }
@@ -1099,7 +1099,7 @@ body.dark .ak-sbar-gold { --bar-c: #d8a62e; }
 .rune-pop-stats { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line-subtle, var(--line)); }
 .rune-pop-stats span { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-2xs); color: var(--ink-3); }
 .rune-pop-stats img { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
-/* ===== 战绩卡片 (复刻 LeagueAkari MatchCardOverview, ako-*) ===== */
+/* ===== 战绩卡片 (复刻 同类参考实现 MatchCardOverview, ako-*) ===== */
 .ako-card { position: relative; display: flex; align-items: stretch; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 6px; cursor: pointer; overflow: hidden; }
 .ako-card.ako-win { border-color: color-mix(in srgb, var(--data-blue) 45%, transparent); }
 .ako-card.ako-loss { border-color: color-mix(in srgb, var(--negative) 45%, transparent); }
@@ -1241,7 +1241,7 @@ body.dark .ak-sbar-gold { --bar-c: #d8a62e; }
 .home-search-record-card.hs-go .home-search-record-icon { color: var(--accent); }
 .home-search-record-card span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-search-record-icon { flex-shrink: 0; font-size: 16px; color: var(--accent); }
-/* 候选行头像 (对齐 Akari 结果行的 头像+名字+区+等级 布局) */
+/* 候选行头像 (对齐 同类参考实现 结果行的 头像+名字+区+等级 布局) */
 .hs-avatar { width: 22px; height: 22px; border-radius: var(--radius-xs); flex-shrink: 0; object-fit: cover; background: var(--bg-hover, rgba(255,255,255,.06)); }
 .home-header { display: flex; align-items: center; gap: 16px; padding: 20px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 16px; }
 .home-avatar img { width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--accent); }
@@ -1356,7 +1356,7 @@ body.dark .ak-sbar-gold { --bar-c: #d8a62e; }
 .lv-nogame { font-size: var(--fs-2xs); color: var(--text-muted); }
 .lv-stats { font-size: var(--fs-2xs); color: var(--text-muted); flex-shrink: 0; text-align: center; line-height: 1.4; }
 /* ============================ 实时对局 ============================
-   版式参考 Akari 的对局面板: 双方上下各一行、每队五人永不折行, 每人一张卡,
+   版式参考 同类参考实现 的对局面板: 双方上下各一行、每队五人永不折行, 每人一张卡,
    卡内固定四段 —— 身份(头像/名字/段位) → 近期状态(胜率/KDA) → 标签(开黑/画像/行为) → 逐场战绩。
    信息密度优先: 所有数字用 tabular-nums 对齐, 逐场战绩靠胜负染色一眼扫出分布。 */
 .lp-wrap { display: flex; flex: 1; flex-direction: column; gap: 8px; width: 100%; min-height: 0; padding: 2px 0 4px; overflow: hidden; }
@@ -1438,7 +1438,7 @@ body.dark .ak-sbar-gold { --bar-c: #d8a62e; }
 .lp-row::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; border-radius: 0 0 var(--radius-sm) var(--radius-sm); pointer-events: none; opacity: 0; background: linear-gradient(to bottom, transparent, var(--bg-card) 46%); }
 .lp-row:has(.ri-card:nth-child(9))::after { opacity: 1; }
 .lp-self::after { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--data-gold) 8%, var(--bg-card)) 46%); }
-/* 行高 24px + 1px 间隙: 和 Akari 对齐 (它 25px 无缝)。两行文字 10.5/9 各占 11.5/9.9px, 24px 刚好装下,
+/* 行高 24px + 1px 间隙: 和 同类参考实现 对齐 (它 25px 无缝)。两行文字 10.5/9 各占 11.5/9.9px, 24px 刚好装下,
    1500x940 下能露出 8 场; 再高就会回到 6~7 场。 */
 .ri-card { display: grid; flex: 0 0 24px; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 24px; padding: 0 4px 0 4px; overflow: hidden; border-radius: var(--radius-xs); border-left: 2px solid transparent; }
 .ri-card img { width: 18px; height: 18px; border-radius: var(--radius-xs); object-fit: cover; }

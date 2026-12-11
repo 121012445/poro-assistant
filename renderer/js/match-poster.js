@@ -96,7 +96,7 @@
     }).join('');
   }
 
-  // 三条数据条: 伤害 / 承伤 / 治疗, 按全场最大值归一 (Akari 同口径)
+  // 三条数据条: 伤害 / 承伤 / 治疗, 按全场最大值归一 (同类参考实现 同口径)
   function bars(p, baseline) {
     const rows = [
       ['伤害', p.dmg, baseline.dmg, 'mp-dmg'],

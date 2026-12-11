@@ -439,7 +439,7 @@
     return [p.head].concat(p.mates.map(m => flatLineOf(m, true)), p.tail).join(' ｜ ');
   }
 
-  // 多行是首选 (聊天窗口里一人一行最像 Sona 那套), 但 LCU 万一不收换行,
+  // 多行是首选 (聊天窗口里一人一行最像 同类工具 那套), 但 LCU 万一不收换行,
   // live.js 会退回 chatFlat 的单行版, 不至于整条发不出去。
   function chatTextOf(rank) {
     return chatLinesOf(rank).join('\n');

@@ -1,7 +1,7 @@
 // 玩家行为标签: 投降倾向 / 信号习惯 (问号、撤退、危险、提醒)
 //
 // 数据: 国服战绩服务 (SGP) 的参与者对象上直接有 gameEndedInSurrender 与 enemyMissingPings / getBackPings /
-//   dangerPings / needVisionPings 等字段 (字段名取自 LeagueAkari 的 SGP 类型定义)。
+//   dangerPings / needVisionPings 等字段 (字段名取自 同类参考实现 的 SGP 类型定义)。
 //   外服走客户端自带的战绩接口, 不保证有这些字段 —— 字段缺失就是「未知」, 绝不当成 0 去下结论。
 //
 // 口径 (写在这里, 标签的 title 里也会原样显示, 不做"孤儿指数"之类没有依据的打分):

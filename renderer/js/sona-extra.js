@@ -1,4 +1,4 @@
-// Sona 借鉴功能集 B: 回放观看 / 好友游戏中状态 / 选择性领奖 / 符文记忆
+// 同类工具 借鉴功能集 B: 回放观看 / 好友游戏中状态 / 选择性领奖 / 符文记忆
 // 依赖: app.js 全局 (lolAPI, storeGet/storeSet, toolMsg, showToast, complianceOn, champNumMap)
 // 注: 红蓝方提示由 chat.js 的 maybeAnnounceChampSelectSide 承担 (更完善: mapId 方向+身份+去重),
 //     此处只保留开关; bench.js 的 handleChampSelectEvent 已挂接调用。

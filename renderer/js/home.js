@@ -672,7 +672,7 @@ function buildHomeFunStats(games, summoner) {
     [poroIcon('burst'), '场均英雄伤害', performance.averageDamage == null ? '--' : fmtNumLocal(Math.round(performance.averageDamage)), '仅统计对英雄造成的伤害'],
     [poroIcon('brick'), '场均承受伤害', performance.averageDamageTaken == null ? '--' : fmtNumLocal(Math.round(performance.averageDamageTaken)), '近期对局平均承伤']
   ];
-  // 1.7.20 Akari 风格骨架: 4 列小卡 → 紧凑数据表(标签左/数值右/说明弱化)
+  // 1.7.20 同类参考实现 风格骨架: 4 列小卡 → 紧凑数据表(标签左/数值右/说明弱化)
   // 1.7.21: 两种 DOM 同时输出, 由 CSS 按 body.akari-mode 切换可见性。
   // 旧实现在"渲染那一刻"读 body 样式类; 用户中途切标准/分析台时 DOM 不重建,
   // 于是同一块区域会残留另一种形态 —— 表现为"有时表格, 有时列表"。
@@ -972,7 +972,7 @@ function homeSearchCandidates(query) {
 
 // 远端别名补全: 本地索引只涵盖"见过的人", 陌生玩家靠 Riot Client 的别名服务 ——
 // 给一个**完整名字**就返回该名字下的全部 Tag (实测 "雨未散" 16 条), 这正是
-// Akari 那种"不输完整 Tag 也能查"的能力。该接口只认完整名字, 前缀/子串仍由本地索引负责。
+// 同类参考实现 那种"不输完整 Tag 也能查"的能力。该接口只认完整名字, 前缀/子串仍由本地索引负责。
 const HOME_ALIAS_TTL = 5 * 60 * 1000;
 const HOME_ALIAS_DEBOUNCE = 260;
 // 空结果只信 20 秒: Riot Client 刚启动 (端口还没解析出来) 或客户端没登录时, 一次
@@ -1092,7 +1092,7 @@ async function homeAliasResolveMetas(puuids, opts) {
 // opts.awaitRegion=true 时等归属解析完成再返回 (回车时用, 保证决策看到的是最终归属)。
 // Riot 的别名接口只做**完整名字精确匹配**: 实测 "小慕" → 0 条, "小慕冰" → 1 条,
 // 也没有 prefix / search 之类的参数(试过 400 Unknown argument)。
-// 以前这里会尾部裁字去"猜相近名字", 2026-11-05 起按 LeagueAkari 的口径取消 ——
+// 以前这里会尾部裁字去"猜相近名字", 2026-11-05 起按 同类参考实现 的口径取消 ——
 // 猜出来的名字会让用户以为系统认错了人, 比直接说查不到更糟。
 
 async function homeSearchFetchAlias(raw, opts) {
@@ -1325,9 +1325,9 @@ function homeSearchCardHtml() {
     const showRegionAll = !scope;
     // 候选一多, 横排换行会挤成一片, 改成单列竖排 (每行一个人 + 区名), 便于扫读
     const rowClass = cands.length > 6 ? 'hs-row hs-list' : 'hs-row';
-    // 分组渲染 (对齐 Akari 的"搜索结果=线上验证过的账号"): 线上同名永远在第一组,
+    // 分组渲染 (对齐 同类参考实现 的"搜索结果=线上验证过的账号"): 线上同名永远在第一组,
     // 本地"最近遇到"降为第二组。以前单列表混排, alias 命中可能被一排本地记录
-    // 淹在中间, 看起来和 Akari 完全不一样。
+    // 淹在中间, 看起来和 同类参考实现 完全不一样。
     const groups = [
       { key: 'alias', title: '同名账号', hint: '', list: cands.filter(c => c.src === 'alias') },
       { key: 'local', title: '最近遇到', hint: '本地记录，只包含遇到过的玩家', list: cands.filter(c => c.src !== 'alias') }
@@ -1340,7 +1340,7 @@ function homeSearchCardHtml() {
       // 放宽大区后, "不在当前大区"的条目必须标区名, 否则用户不知道自己点开的是别的区
       const inScope = !scope || (typeof playerIndexInRegion === 'function' ? playerIndexInRegion(c, scope, curRegion) : true);
       const region = (showRegionAll || c.foreign || (candPack.relax && !inScope)) ? regionOf(c) : '';
-      // 候选行带头像 (Akari 的结果行是头像+名字+区+等级): 索引条目存了 icon
+      // 候选行带头像 (同类参考实现 的结果行是头像+名字+区+等级): 索引条目存了 icon
       const avatar = c.icon ? profileIcon(c.icon) : placeholder((c.name || '?')[0] || '?');
       return `<div class="home-search-record-card${c.foreign ? ' hs-foreign' : ''}" data-hs-kind="player" data-hs-pick="${escapeHtml(c.label)}" data-hs-idx="${i}" onmousedown="event.preventDefault();selectHomeSearchCandidate(${inlineArg(c.label)})" title="${escapeHtml(c.foreign ? '这条 ID 在' + region + '，点开用该区服务器查战绩' : '查询 ' + c.label + (region ? '（' + region + '）' : ''))}">
         <img class="hs-avatar" src="${avatar}" onerror="this.style.visibility='hidden'">
@@ -1376,7 +1376,7 @@ function homeSearchCardHtml() {
     // 但用户明明已经输入完整了, 看起来就像在说"查无此人"。
     const fullTag = typeof playerIndexFullTag === 'function' && playerIndexFullTag(q);
     if (q) {
-      // 粘贴的是一串 PUUID: 不是名字, 给一条直查行 (Akari 的搜索框直接支持 puuid)
+      // 粘贴的是一串 PUUID: 不是名字, 给一条直查行 (同类参考实现 的搜索框直接支持 puuid)
       if (typeof looksLikePuuid === 'function' && looksLikePuuid(q)) {
         html = '<div class="hs-title">按 PUUID 查询</div><div class="hs-row">'
           + `<div class="home-search-record-card hs-go" data-hs-kind="go" data-hs-pick="${escapeHtml(q)}" onmousedown="event.preventDefault();selectHomeSearchCandidate(${inlineArg(q)})" title="向客户端查询这个 PUUID">`
@@ -1399,7 +1399,7 @@ function homeSearchCardHtml() {
         html = '<div class="hs-empty">Riot Client 还没连上，现在只能搜遇到过的玩家<br>启动英雄联盟客户端后会自动恢复</div>';
       } else if (aliasMiss) {
         // 服务端明确回答"没有这个名字"。2026-11-05 起候选层只对完整名字负责
-        // (对齐 LeagueAkari): 这里必须说清"名字要完整", 不能让人以为是本地没收录。
+        // (对齐 同类参考实现): 这里必须说清"名字要完整", 不能让人以为是本地没收录。
         html = aliasName.length <= 3
           ? `<div class="hs-empty">「${escapeHtml(aliasName)}」太短，不可能是完整名字<br>只输一半只能匹配本地遇到过的玩家（上面没有就是没遇到过）</div>`
           : `<div class="hs-empty">线上没有「${escapeHtml(aliasName)}」这个完整名字的账号<br>Riot ID 只按完整名字精确匹配（多一个字少一个字都查不到）<br>如果这只是一半的名字，那就只能匹配遇到过的玩家</div>`;
@@ -1537,7 +1537,7 @@ function homeAliasRewriteFromCache(raw) {
   const tagPrefix = at > 0 ? typed.slice(at + 1).replace(/\D/g, '') : '';
   return playerIndexFromAliases(entry.list, null, { tagPrefix }) > 0;
 }
-// 键盘操作 (Akari 的手感): ↑↓ 在候选里移动, 回车选中高亮项, Esc 收起。
+// 键盘操作 (同类参考实现 的手感): ↑↓ 在候选里移动, 回车选中高亮项, Esc 收起。
 // 没高亮时回车仍走 homeSearch 的原有决策。
 function homeSearchKeydown(ev) {
   // 输入法选词时的回车/方向键属于输入法, 不能拿来选候选或直接查询。
@@ -1833,7 +1833,7 @@ function perkPageOf(p) {
   const styleIds = [];
   // 1.6.24: 除 id 外还要留下 var1/var2/var3 —— 客户端对每个符文的结算文案是模板,
   // 例如 "总治疗量: @eogvar1@"、"额外伤害: @eogvar2@", 只有配上本局数值才有意义。
-  // 同时按样式分成主系/副系两组, 悬停卡片据此排版 (Akari 同款结构)。
+  // 同时按样式分成主系/副系两组, 悬停卡片据此排版 (同类参考实现 同款结构)。
   const groups = [];
   for (const s of styles) {
     if (!s) continue;
@@ -1942,7 +1942,7 @@ function normalizeGame(g, isSgp) {
         skillshotsHit: p.challenges?.skillshotsHit || 0,
         // 1.6.92: 信号次数 —— 实测 14 种 ping 全部在参与者顶层, 全 0 时视为"未上报"
         pings: pingFieldsOf(p),
-        // 多杀嵌套扣减 (Akari): 高级多杀计数包含低级, 需反向扣除
+        // 多杀嵌套扣减 (同类参考实现): 高级多杀计数包含低级, 需反向扣除
         multi: (() => {
           const penta = p.pentaKills || 0;
           const quadra = Math.max(0, (p.quadraKills || 0) - penta);
@@ -3195,7 +3195,7 @@ async function loadHomeStats(force, opts) {
 
     if (cacheUsable && !skipCache && (!profileOverride || cacheFresh)) {
       loadPath = 'cache';
-      // 缓存命中: 不发任何战绩请求, 启动/回看秒出 (与 Seraphine 同策略)
+      // 缓存命中: 不发任何战绩请求, 启动/回看秒出 (与 同类工具 同策略)
       s = cached.s; isSelf = s.puuid===selfSummoner.puuid;
       if(isSelf) s={...cached.s,...selfSummoner};
       // 查询档案接口返回的信息比旧缓存可靠，覆盖曾误存的“对局内等级”等占位值。
@@ -3558,7 +3558,7 @@ async function loadHomeStats(force, opts) {
     // 当前赛季排位数据 + 隐藏分 (与战绩并行拉取; 缓存命中时直接来自缓存)
     if (stale()) return;                     // 渲染前最后一道闸
     const qm = ranked?.queueMap || {};
-    // 排位胜负直接用接口数据 (当前赛段真实战绩, 与 Akari 一致)
+    // 排位胜负直接用接口数据 (当前赛段真实战绩, 与 同类参考实现 一致)
     const rankRows = RANK_QUEUE_LABELS.map(([q, label]) => {
       const r = qm[q];
       if (!r || !r.tier || !(r.wins + r.losses)) return "";
@@ -3616,7 +3616,7 @@ async function loadHomeStats(force, opts) {
     if (homeGamesOwnerIsSelf && typeof PoroSplash !== 'undefined') {
       try { PoroSplash.applyFromGames(games, s.puuid); } catch (e) {}
     }
-    // 1.5.136: 自己的战绩首页顺手回写「上次相遇结果」(Akari MET 手法)。
+    // 1.5.136: 自己的战绩首页顺手回写「上次相遇结果」(同类参考实现 MET 手法)。
     // 必须在 ownerIsSelf 判定之后, 查别人战绩时那些队友不是"你遇见的人"。
     if (homeGamesOwnerIsSelf && typeof recordEncounterResults === 'function') {
       try { recordEncounterResults(games, s.puuid); } catch (e) {}

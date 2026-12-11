@@ -222,7 +222,7 @@ const lolAPI = {
   assert.ok(/id="hide"/.test(ovHtml), '浮窗要能收起');
   assert.ok(/js\/bp-overlay\.js/.test(ovHtml), '浮窗要引入自己的渲染脚本');
   assert.ok(/-webkit-app-region:\s*drag/.test(ovHtml), '标题栏要可拖动');
-  // 密集网格的尺寸规格（照 Akari champion-data：46px 格 / 32px 头像 / 8px 间距）
+  // 密集网格的尺寸规格（照 同类参考实现 champion-data：46px 格 / 32px 头像 / 8px 间距）
   assert.ok(/\.cell\s*\{[^}]*width:\s*46px/.test(ovHtml), '对位格宽应为 46px');
   assert.ok(/\.cell img\s*\{[^}]*width:\s*32px/.test(ovHtml), '格内头像应为 32px');
   assert.ok(/\.grid\s*\{[^}]*gap:\s*8px/.test(ovHtml), '网格间距应为 8px');
@@ -290,7 +290,7 @@ const lolAPI = {
     'preload 要暴露 reopen 给工具箱开关');
   assert.ok(/typeof lolAPI\.bpOverlayReopen === 'function'/.test(read('renderer/js/bench.js')),
     '重新打开开关要主动召回浮窗，不必等冷却');
-  assert.ok(/width:\s*466,\s*height:\s*700/.test(mainSrc), '浮窗尺寸应为 466x700（照 Akari champion-data 的窗口比例）');
+  assert.ok(/width:\s*466,\s*height:\s*700/.test(mainSrc), '浮窗尺寸应为 466x700（照 同类参考实现 champion-data 的窗口比例）');
   assert.ok(/BP_HTML_MAX/.test(mainSrc), '推送内容要有长度上限');
   assert.ok(/win\.showInactive\(\)/.test(mainSrc), '显示浮窗不能抢客户端焦点');
   assert.ok(/setAlwaysOnTop\(bpOverlayPinned, 'screen-saver'\)/.test(mainSrc), '置顶要跟图钉状态绑定，并压过客户端层级');

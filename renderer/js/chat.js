@@ -2,7 +2,7 @@
 // 由 _debug_archive/split_renderer.py 从 app.js 抽出; 依赖 utils.js 与 app.js 里的全局函数,
 // 因此 index.html 中必须排在 app.js 之前加载。
 
-// ========== 对局内聊天 (参考 LeagueAkari: 先从 conversations 识别对局会话, 再向会话发消息) ==========
+// ========== 对局内聊天 (参考 同类参考实现: 先从 conversations 识别对局会话, 再向会话发消息) ==========
 let _gameChatCid = null;
 let _champSelectChatCid = null;   // 选人阶段聊天房间 (上等马通道: 同一房间贯穿选人与对局)
 let _champSelectSideAnnouncedFor = '';

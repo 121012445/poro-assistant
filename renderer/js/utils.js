@@ -381,8 +381,8 @@ function runePageText(p) {
   return parts.join(' · ');
 }
 
-// ========== 符文详情卡片 (1.6.24, 参照 LeagueAkari 的 PerkDisplay/RunesTab) ==========
-// Akari 的符文页是三层的: 图标 + 名称 + "本局结算"那句话 (endOfGameStatDescs 里的
+// ========== 符文详情卡片 (1.6.24, 参照 同类参考实现 的 PerkDisplay/RunesTab) ==========
+// 同类参考实现 的符文页是三层的: 图标 + 名称 + "本局结算"那句话 (endOfGameStatDescs 里的
 // @eogvar1@ 用 selection.var1 替换, 例如"总治疗量: 1,234"), 而不是只给一个图标网格。
 //
 // 名称和描述只有客户端自己那份 perks.json 是中文 —— ddragon 的 runesReforged 只有
@@ -641,7 +641,7 @@ function retryImg(el) {
   } catch (e) {}
 }
 
-// 1.5.136: 三态伤害分段条 (Akari DamageBar 手法, 颜色同源):
+// 1.5.136: 三态伤害分段条 (同类参考实现 DamageBar 手法, 颜色同源):
 // 物理 #e07856 / 魔法 #5b9bd7 / 真实 #a8a8a8。flex 分段实现 (hex.js 详情表用的是
 // 绝对定位版, 那份不动), 供首页折叠卡等无 baseline 场景复用。
 // total=0 时输出空底条, 不输出 0% 假分段。

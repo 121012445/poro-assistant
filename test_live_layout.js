@@ -29,7 +29,7 @@ assert.ok(/teamShareOf\(gj\.participants/.test(live) && /teamShareOf\(game\.part
 assert.match(css, /\.lp-metric\s*\{[^}]*flex-shrink:\s*0;/s, '占比标签不得被压缩 (压扁后文字会溢出胶囊)');
 assert.match(css, /\.lp-profile-line\s*\{[^}]*flex-wrap:\s*wrap;/s, '标签行必须允许折行, 否则窄窗口下会被卡片右边裁掉');
 assert.ok(css.includes('.lp-metric-dmg') && css.includes('.lp-metric-kp'), '四类占比应各有一个色相');
-// 伤转率 / 视野 / 连胜连败: 前两个补齐 Akari 的信息面, 后一个是 Poro 自己算的势头
+// 伤转率 / 视野 / 连胜连败: 前两个补齐 同类参考实现 的信息面, 后一个是 Poro 自己算的势头
 assert.ok(live.includes("'dmgGold'") && live.includes("'vision'"), '应显示伤转率与场均视野');
 assert.ok(live.includes('function liveStreak') && /连胜|连败/.test(live), '应显示连胜/连败');
 assert.ok(css.includes('.lp-metric-dmgGold') && css.includes('.lp-metric-vision'), '伤转/视野应有独立色相');
@@ -38,7 +38,7 @@ assert.ok(css.includes('.lp-metric-winstreak') && css.includes('.lp-metric-losss
 // setLiveHeadPanel 对 slot 缺失有 null 守卫, 决策逻辑保留
 assert.ok(!html.includes('id="liveHeadSlot"'), '作战计划头应整体移除 (1.5.142)');
 assert.ok(live.includes('function setLiveHeadPanel') && /const slot = document\.getElementById\('liveHeadSlot'\);\s*if \(!slot\) return;/.test(live), 'setLiveHeadPanel 应保留 null 守卫 (slot 已不存在)');
-// 行高 24px + 1px 间隙 = 每场 25px, 与 Akari 的 25px 无缝行等价 —— 这是"同尺寸也露 8 场"的唯一来源。
+// 行高 24px + 1px 间隙 = 每场 25px, 与 同类参考实现 的 25px 无缝行等价 —— 这是"同尺寸也露 8 场"的唯一来源。
 assert.match(css, /\.ri-card\s*\{[^}]*flex:\s*0 0 24px;/s, '战绩行高必须锁在 24px');
 assert.match(css, /\.lp-recent\s*\{[^}]*gap:\s*1px;/s, '战绩行间隙必须为 1px');
 // 队头 = 阵营色点 + 队名 + 近期胜率 + 全队 KDA; 人数不足时用占位卡撑住 5 列, 不留半屏空白
@@ -48,9 +48,9 @@ assert.match(css, /\.lp-row:has\(\.ri-card:nth-child\(9\)\)::after/, '战绩溢�
 assert.match(css, /\.ri-win\s*\{[^}]*background:[^}]*\}/s, '胜局行应整行染色');
 assert.match(css, /\.ri-loss\s*\{[^}]*background:[^}]*\}/s, '败局行应整行染色');
 assert.match(live, /function recentLimit\(\)\s*\{\s*return 20;\s*\}/,
-  '每张玩家卡应提供最近 20 场战绩 (1.5.138 对齐 Akari 信息量, SGP 请求 30 场只存 10 是浪费)');
+  '每张玩家卡应提供最近 20 场战绩 (1.5.138 对齐 同类参考实现 信息量, SGP 请求 30 场只存 10 是浪费)');
 assert.ok(live.includes('function championUsageHtml') && live.includes('lp-champ-usage'),
-  '玩家卡应有最近常用英雄行 (Akari 同款模块)');
+  '玩家卡应有最近常用英雄行 (同类参考实现 同款模块)');
 assert.match(live, /recent\.length < 20/, 'SGP/LCU 两条战绩来源都要存够 20 场');
 assert.match(css, /\.lp-wrap\s*\{[^}]*flex:\s*1;[^}]*overflow:\s*hidden;/s, '两支队伍应共同压缩在实时页可视高度内');
 assert.match(css, /\.lp-team\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s, '两支队伍应各占实时页一半高度');
@@ -66,7 +66,7 @@ assert.ok(live.includes('player.premadeTeamGames || []'), '阵容缓存刷新必
 assert.ok(live.includes('livePlayersCache.premadeGroups = finalGroups'), '后台推断完成后必须缓存组队分组');
 assert.ok(live.includes('const cachedInferred = inferPremadeGroups'), '命中阵容缓存时必须重新推断组队关系');
 
-// 1.5.140 §22 密度块: 默认 1200×800 窗战绩可见行 5 → 8 (Akari 同几何对齐)
+// 1.5.140 §22 密度块: 默认 1200×800 窗战绩可见行 5 → 8 (同类参考实现 同几何对齐)
 const v4 = fs.readFileSync('renderer/css/v4.css', 'utf8');
 assert.match(v4, /22\. 玩家卡密度对齐[\s\S]*#page-live \.ri-card \{[^}]*flex-basis: 26px/, 'v4.css §22 应把实时页战绩行压到 26px (style.css 基础 24px 之外的 #page-live 覆盖)');
 assert.match(v4, /22\. 玩家卡密度对齐[\s\S]*#page-live \.lp-recent-hint \{[^}]*position: absolute/, '提示行应改为 hover 浮层, 不占文档流');

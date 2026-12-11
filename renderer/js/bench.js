@@ -443,7 +443,7 @@ function _benchSwapRetryDelay(championId) {
   return wait;
 }
 
-// 分两条写入路径 (对齐 Akari 的 handleBenchSwapOrPick): 抽卡/选用阶段且自己还没有英雄时,
+// 分两条写入路径 (对齐 同类参考实现 的 handleBenchSwapOrPick): 抽卡/选用阶段且自己还没有英雄时,
 // 服务器允许的是"选择"(PATCH actions/{id}), 这时候发 bench/swap 必然被拒 —— 没有东西可交换。
 function _benchPickActionId() {
   const s = _benchLastSession;

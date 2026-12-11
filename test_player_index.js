@@ -1,6 +1,6 @@
 'use strict';
 // player-index.js 行为测试: 本地玩家索引的模糊匹配与去重。
-// 背景: 国服客户端没有 --riotclient-app-port, Akari 用的 Riot Client 别名模糊
+// 背景: 国服客户端没有 --riotclient-app-port, 同类参考实现 用的 Riot Client 别名模糊
 // 接口不可用, 只能靠本地攒的玩家库做模糊搜索 —— 匹配优先级错了就会把名字相近的
 // 另一个人排到前面, 查战绩直接查错人。
 const fs = require('fs');
@@ -200,7 +200,7 @@ const SAMPLE = [
     ok('清空索引', e.run('playerIndexSize') === 0 && !e.raw.has('poroPlayerIndex.v1'));
   }
 
-  // ---------- 名字# 之后按 Tag 前缀收窄 (对齐 Akari 的手感) ----------
+  // ---------- 名字# 之后按 Tag 前缀收窄 (对齐 同类参考实现 的手感) ----------
   {
     const e = makeEnv();
     e.run('playerIndexUpsert', [
@@ -566,7 +566,7 @@ const SAMPLE = [
     ok('明确在其它大区不自动查', auto('外区人#77777') === '', auto('外区人#77777'));
   }
 
-  // 只做字面匹配: 2026-11-05 起候选层只对"完整名字"负责 (对齐 LeagueAkari)。
+  // 只做字面匹配: 2026-11-05 起候选层只对"完整名字"负责 (对齐 同类参考实现)。
   // Riot 别名接口本来就只认完整名字, 本地再用编辑距离"猜相近的名字"只会把
   // 「巧克力」「巧遇記」这种无关账号推到「巧丝绒」的搜索里。
   {

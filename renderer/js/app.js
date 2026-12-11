@@ -106,7 +106,7 @@ const LEGACY_UI_THEME = {
   b: { mode: 'dark', accent: 'blue' },
   dark: { mode: 'dark', accent: 'blue' }
 };
-// v8: Akari 风格开关 (独立于明暗/强调色) —— 只换视觉语言, 不动任何页面结构
+// v8: 同类参考实现 风格开关 (独立于明暗/强调色) —— 只换视觉语言, 不动任何页面结构
 function currentThemeState() {
   const b = document.body;
   return {
@@ -289,7 +289,7 @@ document.querySelectorAll(".nav-item").forEach(item => {
 
 // ========== 初始化 ==========
 
-// 符文图标映射 (参考 LeagueAkari: perk id -> icon path)
+// 符文图标映射 (参考 同类参考实现: perk id -> icon path)
 // ddragon 在国内经常超时: 带重试, 并把上次成功的结果缓存到 localStorage 兜底
 async function loadPerkIcons(ver) {
   // v2: 除图标外还缓存符文/副系名称 (v1 只有图标, 老缓存没有 name 需要重新拉一次)
@@ -357,7 +357,7 @@ async function init() {
     applyTheme();
     // 正式主题选择 (C 浅蓝默认 / A 雾紫 / B 暗色玻璃 / dark 经典深色) 覆盖旧的深浅开关
     applyUiTheme(storeGet('uiTheme') || 'light:blue');
-    // v8: Akari 分析台风格 (独立于明暗, 用户显式选择才生效)
+    // v8: 同类参考实现 分析台风格 (独立于明暗, 用户显式选择才生效)
     restoreUiStyle();
     // 恢复导航栏收起/展开偏好
     applyNavCollapsedState();
@@ -395,7 +395,7 @@ async function init() {
         // 英雄映射表重建: 首页提速后可能早于本块渲染, 早期空表需要推翻重算
         champNumMap = null;
         ensureChampMap();
-        // 符文图标映射 (参考 LeagueAkari: perk id -> icon path)
+        // 符文图标映射 (参考 同类参考实现: perk id -> icon path)
         await loadPerkIcons(version);
         // 1.6.24: 符文悬停卡片的事件委托 (首页战绩卡与对局详情共用, 幂等)
         if (typeof runeHoverBind === 'function') runeHoverBind();
