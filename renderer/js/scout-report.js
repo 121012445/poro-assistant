@@ -197,6 +197,15 @@
     const protect = report.protect
       ? `<div class="sr-focus safe"><span class="sr-focus-l">我方最稳</span><b>${esc(report.protect.name)}</b><span class="sr-why">${esc(report.protect.reasons.join(' · '))}</span></div>`
       : '';
+    // 1.7.31: 双方分数对比 —— 顶部只有「强度差 X.XX」一个结论, 展开后看不到两边各是多少。
+    // 这里补上均分与差值, 全是 score 模块的既有数值, 不新增请求、不改口径、不做胜率预测。
+    const allyTxt = report.allyScore == null ? '样本不足' : report.allyScore.toFixed(2);
+    const enemyTxt = report.enemyScore == null ? '样本不足' : report.enemyScore.toFixed(2);
+    const compare = `<div class="sr-compare" title="双方各有几人样本足够才计入均分；差值来自各玩家近 ${MIN_GAMES}+ 场的胜率 / KDA / 连胜连败 / 段位加权，只描述近期表现，不是胜率预测。">
+      <span class="sr-cmp-side ally"><i>我方均分</i><b class="${diffCls}">${allyTxt}</b></span>
+      <span class="sr-cmp-diff">差值 <b class="${diffCls}">${diffText}</b></span>
+      <span class="sr-cmp-side enemy"><i>敌方均分</i><b>${enemyTxt}</b></span>
+    </div>`;
     return `<section class="sr-card${collapsed}">
       <div class="sr-head" onclick="toggleScoutReport(this)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){toggleScoutReport(this)}">
         <b>载入侦察</b>
@@ -204,7 +213,7 @@
         <span class="sr-verdict">${esc(report.verdict)}</span>
         <span class="sr-toggle">收起</span>
       </div>
-      <div class="sr-body">${protect}<div class="sr-list">${rows}</div>
+      <div class="sr-body">${compare}${protect}<div class="sr-list">${rows}</div>
         <p class="sr-foot">分数由近 ${MIN_GAMES}+ 场的胜率 / KDA / 连胜连败 / 段位加权得出，只说明“这人近期打得怎样”，不是胜率预测。</p>
       </div>
     </section>`;

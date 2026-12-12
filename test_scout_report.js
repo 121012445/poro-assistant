@@ -77,7 +77,20 @@ function build(players, selfPuuid) {
   ok(h.includes('样本少') || h.includes('样本不足'), '样本不足有明示');
 }
 
-// ---- 5. CSS 与回归 ----
+// ---- 5. 双方均分对比条 (1.7.31) ----
+{
+  const r = build([self(), player('敌A', 200, 80, 9, 2, 8, '钻石1', 2), player('敌B', 200, 40, 4, 6, 3, '', 3)]);
+  const h = M.html(r);
+  ok(h.includes('sr-compare'), '展开体内应有双方对比条');
+  ok(h.includes('我方均分') && h.includes('敌方均分') && h.includes('差值'), '三列文案齐全');
+  ok(h.indexOf('sr-compare') < h.indexOf('sr-focus'), '对比条应排在「我方最稳」之前');
+  ok(h.includes('不是胜率预测'), '对比条 tooltip 保留非预测声明');
+  const few = Object.assign(self(), { recent: self().recent.slice(0, 2) });
+  const h2 = M.html(build([few, player('敌A', 200, 80, 9, 2, 8, '钻石1', 2)]));
+  ok(h2.includes('样本不足'), '样本不足时对比条应明示而非画 0 分');
+}
+
+// ---- 6. CSS 与回归 ----
 {
   const css = fs.readFileSync(CSS, 'utf8');
   ok(css.includes('.sr-watch-tag'), 'watch 标记样式已定义');

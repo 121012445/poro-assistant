@@ -240,7 +240,26 @@ function switchPage(page) {
   document.querySelector(`.nav-item[data-page="${page}"]`)?.classList.add("active");
   // 实时页在隐藏期间渲染过的话, 标签/战绩行的对齐测量会被跳过 (display:none 下量不到尺寸);
   // 切回前台立即补一次对齐, 不用等下一轮 4/12s 轮询 —— 否则进页头几秒标签只剩「+N」。
-  if (page === "live" && typeof scheduleLiveRowAlignment === "function") scheduleLiveRowAlignment();
+  if (page === "live") {
+    if (typeof scheduleLiveRowAlignment === "function") scheduleLiveRowAlignment();
+    // 1.7.30: 无对局时, 切到实时页立即渲染"自己"的卡片, 不等 LCU 轮询。
+    // 之前只靠 handleGameflowPhase('None') 触发, WS 正常时轮询 12s 一次,
+    // 启动后进页要干等一轮才出卡。这里只在：非对局阶段 + 还没有 lp-wrap 时补一次,
+    // 不重复渲染、也不覆盖真实对局数据。
+    const area = document.getElementById("liveGameArea");
+    const phase = window._gameflowPhase || "";
+    const inGame = ["ChampSelect", "GameStart", "InProgress", "PRACTICETOOL"].includes(phase);
+    if (area && !area.querySelector(".lp-wrap")) {
+      if (!inGame && typeof renderIdleSelfCard === "function") {
+        renderIdleSelfCard(area).then(shown => { if (shown && typeof syncLiveExpandButton === "function") syncLiveExpandButton(false); });
+      } else if (inGame && typeof updateLivePage === "function") {
+        // 1.7.32: 选人/对局阶段手动切进实时页, 也要主动取一次数据。
+        // 取不到阵容时 renderLiveFromGameflow 会回退到自己的卡片,
+        // 不会停在初始占位文案, 也不会用上一局的残留数据。
+        updateLivePage(phase);
+      }
+    }
+  }
   if (page === "champions") renderChampionGrid();
   if (page === "champions" && typeof PoroMastery !== 'undefined') PoroMastery.load();
   // 「我的画像」的两块内容(擅长与提升 / 趣味档案)是懒渲染的: 首屏不再计算它们,

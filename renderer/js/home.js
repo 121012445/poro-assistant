@@ -919,6 +919,8 @@ function homeSearchMarkup(placeholderText) {
     <button onclick="homeSearch()">查询</button>
     <button class="btn-secondary" onclick="openWeeklyReport()" title="统计最近 7 天的对局数据" style="font-size:12px;">生成周报</button>
     <button class="btn-secondary" onclick="PoroProfilePoster.open()" title="按模式生成一张可分享的生涯长图" style="font-size:12px;min-width:0;padding:8px 14px;">生涯海报</button>
+    ${typeof PoroCompare !== 'undefined' ? '<button class="btn-secondary" onclick="PoroCompare.pinCurrent()" title="把当前档案加入并排对比（最多 3 人）" style="font-size:12px;min-width:0;padding:8px 14px;">加入对比</button>' : ''}
+    <button class="btn-secondary" onclick="PoroCompare.toggle()" title="展开/收起玩家对比" style="font-size:12px;min-width:0;padding:8px 14px;">对比</button>
     <span class="home-search-msg" id="homeSearchMsg"></span>
   </div>`;
 }
@@ -3555,6 +3557,25 @@ async function loadHomeStats(force, opts) {
     const wr = Math.round(wins / n * 100);
     homeChampCount = champCount;
     homeChampMeta = champMeta;
+    // 1.7.31: 把当前档案写成对比快照 (零新增请求，只存已经加载好的数字)。
+    // 不在这里自动钉住 —— 是否加入对比由用户点「加入对比」决定。
+    if (typeof PoroCompare !== 'undefined' && typeof PoroCompare.remember === 'function') {
+      try {
+        const topChamps = Object.keys(champCount || {})
+          .filter(cid => Number(cid) > 0)
+          .sort((a, b) => champCount[b] - champCount[a]).slice(0, 3)
+          .map(cid => ({ name: (() => { try { return resolveHomeChampion(cid, champMeta?.[cid]).name; } catch (e) { return ''; } })(), games: champCount[cid] }));
+        const snap = {
+          puuid: s.puuid,
+          name: homeGamesOwnerLabel || (s.gameName || s.displayName || s.name || '未知玩家') + (s.tagLine ? '#' + s.tagLine : ''),
+          rank: (() => { const q = qm.RANKED_SOLO_5x5 || qm.RANKED_FLEX_SR; return q && q.tier ? rankTierCN(q.tier) + ' ' + (q.division || '') : (homeProfileCrossRegion() ? '跨区' : '无排位'); })(),
+          games: n, wins, wr, kda: avgKda, top: topChamps,
+          platformId: targetPlatformId || ''
+        };
+        PoroCompare.remember(snap);
+        window._poroCurrentProfileSnapshot = snap;
+      } catch (e) {}
+    }
     // 当前赛季排位数据 + 隐藏分 (与战绩并行拉取; 缓存命中时直接来自缓存)
     if (stale()) return;                     // 渲染前最后一道闸
     const qm = ranked?.queueMap || {};
