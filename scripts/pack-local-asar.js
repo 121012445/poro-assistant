@@ -24,6 +24,13 @@ try {
   copyIntoStage('main');
   copyIntoStage('renderer');
   copyIntoStage('package.json');
+  // 本地部署的 asar 也打上完整版标记, 避免更新器按"未提权"误判为 limited
+  try {
+    const pkgStage = path.join(stage, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgStage, 'utf8'));
+    pkg.buildEdition = 'full';
+    fs.writeFileSync(pkgStage, JSON.stringify(pkg, null, 2) + '\n');
+  } catch (e) { console.warn('写入本地构建版本标记失败: ' + e.message); }
   copyIntoStage('node_modules/koffi');
   copyIntoStage('node_modules/ws');
   copyIntoStage('node_modules/@koromix');

@@ -3434,8 +3434,17 @@ const appUpdater = createUpdater({
     req.setTimeout(30000, () => req.destroy(new Error('下载超时')));
   }),
   currentVersion: () => { try { return JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8')).version; } catch (e) { return app.getVersion(); } },
-  // 当前是否以管理员运行: 是 → 正式版, 否 → 受限版 (与已安装的版本保持一致)
-  edition: () => { try { return require('./elevation').isElevated() ? 'full' : 'limited'; } catch (e) { return 'full'; } },
+  // 版本判定: 优先读构建时写入 app.asar 内 package.json 的 buildEdition 标记,
+  // 与"运行时是否提权"彻底解耦 —— 完整版 Poro.exe 是 asInvoker, 普通双击不提权,
+  // 旧逻辑会把它误判成 limited, 导致点更新下载成受限包、游戏内热键失效。
+  // 读不到标记的老包(1.7.30 及更早)维持旧行为, 保证向后兼容。
+  edition: () => {
+    try {
+      const marked = require('./build-edition').readBuildEdition(app.getAppPath());
+      if (marked === 'full' || marked === 'limited') return marked;
+    } catch (e) {}
+    try { return require('./elevation').isElevated() ? 'full' : 'limited'; } catch (e) { return 'full'; }
+  },
   tmpDir: () => path.join(app.getPath('temp'), 'poro-update'),
   spawnInstaller: file => {
     const child = spawn(file, [], { detached: true, stdio: 'ignore' });

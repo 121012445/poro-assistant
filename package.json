@@ -1,6 +1,6 @@
 {
   "name": "poro-assistant",
-  "version": "1.7.30",
+  "version": "1.7.31",
   "description": "Poro - 英雄联盟游戏助手",
   "main": "main/index.js",
   "author": "Agnes",
@@ -21,6 +21,9 @@
   "build": {
     "appId": "com.agnes.poro",
     "productName": "Poro",
+    "extraMetadata": {
+      "buildEdition": "full"
+    },
     "directories": {
       "output": "dist"
     },

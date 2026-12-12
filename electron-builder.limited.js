@@ -22,6 +22,10 @@
 const base = require('./package.json').build;
 
 module.exports = Object.assign({}, base, {
+  // 覆盖正式版的 extraMetadata，把构建版本标记写成 limited。
+  // 更新器据此判定自己是哪一版，避免按运行时是否提权误判（完整版不提权
+  // 会被当成 limited，点更新下载成受限包）。
+  extraMetadata: { buildEdition: 'limited' },
   // 独立输出目录：否则构建受限版会覆盖 dist/win-unpacked 里正式版的可执行文件，
   // 破坏"验证新代码到底进没进包"的流程（那个流程依赖 dist/win-unpacked 是正式版）。
   directories: Object.assign({}, base.directories, { output: 'dist-limited' }),
