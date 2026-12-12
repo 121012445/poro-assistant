@@ -479,20 +479,28 @@
 .bc-link:hover { text-decoration: underline; }
 .bc-summary b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .bc-short, .bc-short b { color: var(--negative); }
-.bc-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 56vh; overflow: auto; padding: 2px; }
-.bc-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); cursor: pointer; }
-.bc-row:hover { border-color: var(--accent); }
-.bc-row.is-sel { border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--bg-card)); }
-.bc-row.is-disabled { opacity: .5; cursor: not-allowed; }
-.bc-row input { flex: 0 0 auto; }
-/* 1.7.0: 精粹商店扩到皮肤/英雄, 行首类型徽章按类型着色 (炫彩青 / 皮肤金 / 英雄蓝) */
-.bc-kind { flex: 0 0 auto; min-width: 30px; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700; color: var(--text-secondary); background: color-mix(in srgb, var(--border) 30%, transparent); border: 1px solid var(--border); }
+/* 精粹商店卡片墙：用目录 icon 做缩略图，功能逻辑不变，只换视觉层 */
+.bc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 10px; max-height: 56vh; overflow: auto; padding: 4px 2px 8px; align-content: start; align-items: start; }
+/* 卡片宽度必须被网格列约束住; img 用绝对定位脱离文档流, 否则图片的固有宽度会把 130px 的列撑到几百 px, 造成文字横向重叠 */
+.bc-shop-card { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); overflow: hidden; cursor: pointer; transition: border-color .15s ease, transform .15s ease, background .15s ease; }
+.bc-shop-card:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); transform: translateY(-1px); }
+.bc-shop-card.is-sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-card)); }
+.bc-shop-card.is-disabled, .bc-shop-card.is-nobase { opacity: .62; cursor: not-allowed; }
+.bc-card-check { position: absolute; left: 8px; top: 8px; z-index: 3; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.bc-card-media { position: relative; display: block; width: 100%; flex: 0 0 auto; aspect-ratio: 270 / 303; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, var(--bg-secondary)), var(--bg-secondary)); }
+.bc-card-media img { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0; width: 100%; height: 100%; object-fit: contain; }
+.bc-card-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .42), transparent 55%); pointer-events: none; }
+.bc-card-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; color: var(--text-muted); }
+.bc-card-ph[hidden] { display: none; }
+.bc-card-checkmark { position: absolute; right: 7px; bottom: 7px; z-index: 2; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--accent); opacity: 0; transform: scale(.8); transition: opacity .15s ease, transform .15s ease; }
+.bc-shop-card.is-sel .bc-card-checkmark { opacity: 1; transform: scale(1); }
+/* 类型徽章改挂在卡片图片右上角，深色底上用半透明背景保证可读 */
+.bc-kind { position: absolute; right: 6px; top: 6px; z-index: 2; min-width: 30px; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700; color: var(--text-secondary); background: color-mix(in srgb, var(--border) 30%, transparent); border: 1px solid var(--border); backdrop-filter: blur(4px); }
 .bc-kind[data-kind="炫彩"] { color: #087f5b; background: rgba(32, 201, 151, .14); border: 1px solid rgba(32, 201, 151, .32); }
 .bc-kind[data-kind="皮肤"] { color: #9a6b00; background: rgba(216, 166, 46, .14); border: 1px solid rgba(216, 166, 46, .34); }
 .bc-kind[data-kind="英雄"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent); }
 body.dark .bc-kind[data-kind="炫彩"] { color: #2bc98b; }
 body.dark .bc-kind[data-kind="皮肤"] { color: #e8b93f; }
-/* 图标青蓝 / 守卫绿 / 表情橙 / 小小英雄紫; 未收录类型回退中性灰 */
 .bc-kind[data-kind="图标"] { color: #0b6fa4; background: rgba(38, 132, 255, .12); border: 1px solid rgba(38, 132, 255, .32); }
 .bc-kind[data-kind="守卫"] { color: #087f5b; background: rgba(32, 201, 151, .14); border: 1px solid rgba(32, 201, 151, .32); }
 .bc-kind[data-kind="表情"] { color: #9a6b00; background: rgba(245, 159, 0, .14); border: 1px solid rgba(245, 159, 0, .32); }
@@ -501,22 +509,19 @@ body.dark .bc-kind[data-kind="图标"] { color: #5aa7ff; }
 body.dark .bc-kind[data-kind="守卫"] { color: #2bc98b; }
 body.dark .bc-kind[data-kind="表情"] { color: #f5a623; }
 body.dark .bc-kind[data-kind="小小英雄"] { color: #b18cff; }
-.bc-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
-.bc-nobase { margin-left: 5px; font-size: var(--fs-2xs); color: var(--negative); }
-/* 1.7.2: 无原皮肤但可买 (照战利品商店的口径) —— 用警示色, 和真·不能买的红字区分开 */
-.bc-base { margin-left: 5px; font-size: var(--fs-2xs); color: var(--warn, #a86612); }
-/* 1.7.2: 缺原皮肤的行改成两行 —— 第二行整宽写清"缺的是哪张皮肤", 不再被名称的 ellipsis 吃掉 */
-.bc-row.has-miss { flex-wrap: wrap; row-gap: 3px; }
-/* 名字按剩余宽度收缩 (basis 0), 否则它会把 ID / 价格挤到第二行 */
-.bc-row.has-miss .bc-name { flex: 1 1 0; }
-.bc-row.has-miss .bc-miss { flex: 1 1 100%; order: 9; font-size: var(--fs-2xs); line-height: 1.35; color: var(--warn, #a86612); }
-.bc-row.is-nobase { opacity: .78; cursor: not-allowed; }
-.bc-id { flex: 0 0 auto; font-size: var(--fs-2xs); color: var(--text-muted); }
-.bc-price { flex: 0 0 auto; font-size: var(--fs-xs); color: var(--accent); font-variant-numeric: tabular-nums; }
+.bc-card-body { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; flex: 0 0 auto; box-sizing: border-box; overflow: hidden; min-height: 74px; padding: 8px 9px 9px; }
+.bc-card-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; word-break: break-all; min-height: 2.7em; font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; color: var(--text-primary); }
+.bc-card-meta { display: flex; align-items: baseline; gap: 4px; width: 100%; min-width: 0; overflow: hidden; }
+.bc-card-price { font-size: var(--fs-sm); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.bc-card-cur { font-size: var(--fs-2xs); color: var(--text-muted); }
+.bc-id { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-muted); }
+.bc-card-note { font-size: var(--fs-2xs); line-height: 1.35; color: var(--warn, #a86612); }
+.skel-card { pointer-events: none; }
+.skel-media { width: 100%; aspect-ratio: 270 / 303; border-radius: 0; }
 .bc-empty { grid-column: 1 / -1; padding: 28px 6px; text-align: center; color: var(--text-muted); font-size: var(--fs-sm); }
 .bc-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .bc-warn { flex: 1 1 320px; color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.5; }
-@media (max-width: 1100px) { .bc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .bc-list { grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); } }
 
 /* 1.7.3: 页面内确认层 —— 不用原生 confirm/alert, 游戏全屏时不会再被挡住假死 */
 .bc-modal { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
@@ -525,3 +530,13 @@ body.dark .bc-kind[data-kind="小小英雄"] { color: #b18cff; }
 .bc-modal-text { font-size: var(--fs-sm, 14px); line-height: 1.7; color: var(--text-primary, #e6edf5); white-space: pre-line; }
 .bc-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .bc-modal-actions .bc-btn { min-width: 80px; }
+/* 批量购买进度浮窗：集中显示当前商品、进度与四项计数，沿用 Poro 主题变量 */
+.bc-progress-box { width: min(420px, 90vw); padding: 16px 18px; border-radius: var(--radius); box-shadow: none; }
+.bc-progress-title { font-size: var(--fs-sm); font-weight: 700; color: var(--text-primary); }
+.bc-progress-item { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-progress-track { height: 6px; margin-top: 12px; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--bg-secondary); }
+.bc-progress-fill { width: 0%; height: 100%; border-radius: inherit; background: var(--accent-bright, var(--accent)); transition: width .18s ease; }
+.bc-progress-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: var(--fs-2xs); color: var(--text-muted); }
+.bc-progress-stats b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.bc-progress-result { max-height: 160px; overflow: auto; margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-secondary); font-size: var(--fs-2xs); line-height: 1.55; white-space: pre-line; }
+.bc-progress-modal .bc-modal-actions { justify-content: flex-end; margin-top: 14px; }

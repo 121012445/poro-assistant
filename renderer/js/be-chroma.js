@@ -17,11 +17,57 @@ const BE_CHROMA_STATE = {
   base: 'owned',
   kind: 'all',
   done: 0,
-  fail: 0
+  fail: 0,
+  // 1.7.32: 集中进度浮窗用 —— total/current/limited 只服务展示, 不改下单与对账逻辑
+  total: 0,
+  current: '',
+  limited: 0
 };
 
 function beChromaFmt(n) {
   return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+// 目录里的 iconUrl 有相当一部分是 //host/... 协议相对地址；页面走 file:// 时
+// 会被解析成 file://host/... 而加载失败，统一补 https:。
+function beChromaIconUrl(u) {
+  const s = String(u || '').trim();
+  return s.indexOf('//') === 0 ? 'https:' + s : s;
+}
+
+// 1.7.31b: 目录里皮肤/炫彩的 iconUrl 是裸文件名 championsskin_<id>.jpg, 商城前端靠
+// LCU 本地资源前缀显示, 我们的 file:// 页面加载不到 —— 截图里全是首字占位就是这原因。
+// 按腾讯官方公共 CDN 规则拼出真图 (实测 200 image/png)：
+//   炫彩 subInventoryType=RECOLOR: //game.gtimg.cn/images/lol/act/img/chromas/<英雄ID>/<itemId>.png
+//   普通皮肤 CHAMPION_SKIN:       //game.gtimg.cn/images/lol/act/img/skinloading/<itemId>.jpg
+// 英雄ID 从 itemRequirements 里的 CHAMPION 条目取；取不到就用 itemId 前 3 位兜底。
+// 其它类型 (表情/小小英雄等) 没有稳定的官方 CDN 规则, 仍返回原 iconUrl 走首字占位。
+function beChromaIconFor(x) {
+  const s = String((x && x.iconUrl) || '').trim();
+  const id = Number(x && x.itemId) || 0;
+  const sub = beChromaNormType(x && x.subInventoryType);
+  const top = beChromaNormType(x && x.inventoryType);
+  const isSkin = /^CHAMPION_SKIN$/.test(sub || top) || /^championsskin_\d+\.jpg$/i.test(s);
+  if (isSkin && id > 0) {
+    let champ = 0;
+    const reqs = (x && x.itemRequirements) || [];
+    for (const r of reqs) {
+      if (r && beChromaNormType(r.inventoryType) === 'CHAMPION') { champ = Number(r.itemId) || 0; break; }
+    }
+    if (sub === 'RECOLOR' && champ > 0) {
+      return 'https://game.gtimg.cn/images/lol/act/img/chromas/' + champ + '/' + id + '.png';
+    }
+    // 非炫彩皮肤：skinloading/<皮肤ID>.jpg
+    if (sub !== 'RECOLOR') {
+      return 'https://game.gtimg.cn/images/lol/act/img/skinloading/' + id + '.jpg';
+    }
+    // 炫彩但拿不到英雄ID：itemId 前 3 位兜底（516016 → 516）
+    const prefix = String(id).slice(0, 3);
+    if (/^\d{3}$/.test(prefix)) {
+      return 'https://game.gtimg.cn/images/lol/act/img/chromas/' + prefix + '/' + id + '.png';
+    }
+  }
+  return beChromaIconUrl(s);
 }
 
 function beChromaErr(r) {
@@ -247,7 +293,7 @@ async function beChromaLoad() {
         offerId: x.offerId,
         price: cur,
         name: itemName,
-        icon: x.iconUrl || '',
+        icon: beChromaIconFor(x),
         kind,
         invType: norm || invTop,
         noBase: !!miss,
@@ -295,6 +341,69 @@ async function beChromaLoad() {
 function beChromaStatus(text) {
   const el = document.getElementById('beChromaStatus');
   if (el) el.textContent = text;
+}
+
+// 1.7.32: 批量购买进度浮窗。只做展示，不改变下单/对账语义。
+function beChromaSetProgressText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+function beChromaShowProgress(total) {
+  const wrap = document.getElementById('beChromaProgress');
+  if (!wrap) return;
+  const s = BE_CHROMA_STATE;
+  s.total = Math.max(0, Number(total) || 0);
+  s.current = '准备中…';
+  const title = document.getElementById('beChromaProgressTitle');
+  if (title) title.textContent = '批量购买中';
+  const result = document.getElementById('beChromaProgressResult');
+  if (result) { result.hidden = true; result.textContent = ''; }
+  const cancel = document.getElementById('beChromaProgressCancel');
+  if (cancel) { cancel.textContent = '取消购买'; cancel.onclick = beChromaStop; }
+  wrap.hidden = false;
+  beChromaUpdateProgress();
+}
+
+function beChromaUpdateProgress(currentName) {
+  const s = BE_CHROMA_STATE;
+  if (currentName != null) s.current = String(currentName);
+  const wrap = document.getElementById('beChromaProgress');
+  if (!wrap || wrap.hidden) return;
+  const total = s.total || 0;
+  const done = s.done || 0;
+  const fail = s.fail || 0;
+  const limited = s.limited || 0;
+  const processed = Math.min(total, done + fail + limited);
+  beChromaSetProgressText('beChromaProgressItem', s.current || '准备中…');
+  beChromaSetProgressText('beChromaProgressDone', processed + '/' + total);
+  beChromaSetProgressText('beChromaProgressOk', String(done));
+  beChromaSetProgressText('beChromaProgressLimited', String(limited));
+  beChromaSetProgressText('beChromaProgressFail', String(fail));
+  const fill = document.getElementById('beChromaProgressFill');
+  if (fill) fill.style.width = (total ? (processed / total * 100).toFixed(1) + '%' : '0%');
+}
+
+function beChromaFinishProgress(msg) {
+  const wrap = document.getElementById('beChromaProgress');
+  if (!wrap || wrap.hidden) return;
+  beChromaUpdateProgress('已完成');
+  const title = document.getElementById('beChromaProgressTitle');
+  if (title) title.textContent = '批量购买完成';
+  const result = document.getElementById('beChromaProgressResult');
+  if (result) { result.textContent = msg || ''; result.hidden = !msg; }
+  const cancel = document.getElementById('beChromaProgressCancel');
+  if (cancel) { cancel.textContent = '关闭'; cancel.onclick = beChromaCloseProgress; }
+}
+
+function beChromaCloseProgress() {
+  const wrap = document.getElementById('beChromaProgress');
+  if (wrap) wrap.hidden = true;
+}
+
+// 服务器用英文/中文都可能表达"已拥有/达到上限"，统一归到"已有限购"一栏。
+function beChromaIsLimitedReason(reason) {
+  return /limit|cap|quota|already|owned|max|上限|限购|已拥有|风控/i.test(String(reason || ''));
 }
 
 // 1.7.3: 用页面内非阻塞确认层替代原生 alert/confirm。
@@ -378,11 +487,11 @@ function beChromaRender() {
   if (baseEl) baseEl.textContent = s.items.length ? String(s.items.filter(x => !x.noBase && !x.noOffer).length) : '—';
 
   if (s.loading) {
-    // v6: 加载期间显示骨架行, 不再是一句"点刷新读取"的静态空状态
-    box.innerHTML = Array.from({ length: 6 }, () =>
-      '<div class="skel-row"><span class="skel skel-box"></span>'
-      + '<span class="skel skel-line"></span><span class="skel skel-line mid"></span>'
-      + '<span class="skel skel-line short"></span></div>').join('');
+    // 卡片墙骨架：和加载完成后的网格同构，不会再从"行"跳成"卡片"
+    box.innerHTML = Array.from({ length: 12 }, () =>
+      '<div class="bc-shop-card skel-card"><div class="bc-card-media skel skel-media"></div>'
+      + '<div class="bc-card-body"><span class="skel skel-line"></span>'
+      + '<span class="skel skel-line short"></span></div></div>').join('');
   } else if (!s.loaded) {
     box.innerHTML = '<div class="bc-empty">点「刷新列表」读取商店数据。需要英雄联盟客户端处于已登录状态。</div>';
   } else {
@@ -397,21 +506,33 @@ function beChromaRender() {
         // 实测 (2026-12-10): 缺原皮肤时下单会被服务端静默吞掉 (HTTP 200 但余额不动、库存不入),
         // 所以商店这条路走不通 —— 战利品能换是因为走的是战利品发放通道, 不是商店下单。
         const dis = (x.noOffer || x.noBase) ? ' disabled' : '';
-        const note = x.noOffer ? '<span class="bc-nobase">无下单凭证，请进客户端购买</span>' : '';
-        // 1.7.2: 缺原皮肤的提示单独占一行 —— 挤在名字后面会被 ellipsis 吃掉, 只剩"缺原皮肤：…"
+        const note = x.noOffer
+          ? '<span class="bc-card-note">无下单凭证，请进客户端购买</span>' : '';
+        // 缺前置信息单独占一行，避免被商品名截断吃掉
         const miss = (x.noBase && !x.noOffer)
-          ? '<span class="bc-miss">' + escapeHtml(x.missText || '缺前置') + '（有皮肤才能买）</span>' : '';
-        const cls = 'bc-row' + (sel ? ' is-sel' : '')
-          + (x.noBase ? ' is-nobase' : '') + (miss ? ' has-miss' : '')
+          ? '<span class="bc-card-note">' + escapeHtml(x.missText || '缺前置') + '（有皮肤才能买）</span>' : '';
+        const cls = 'bc-shop-card' + (sel ? ' is-sel' : '')
+          + (x.noBase ? ' is-nobase' : '')
           + ((x.noOffer) ? ' is-disabled' : '');
+        const initial = escapeHtml((x.name || '?').slice(0, 1));
+        const iconUrl = beChromaIconUrl(x.icon);
+        const media = iconUrl
+          ? '<img src="' + escapeHtml(iconUrl) + '" alt="" loading="lazy"'
+            + ' onerror="this.hidden=true;this.nextElementSibling.hidden=false">'
+            + '<span class="bc-card-ph" hidden>' + initial + '</span>'
+          : '<span class="bc-card-ph">' + initial + '</span>';
         return '<label class="' + cls + '" data-item-id="' + x.itemId + '">'
-          + '<input type="checkbox"' + (sel ? ' checked' : '') + dis
+          + '<input type="checkbox" class="bc-card-check"' + (sel ? ' checked' : '') + dis
           + ' onchange="beChromaToggle(' + x.itemId + ', this.checked)">'
-          + '<span class="bc-kind" data-kind="' + x.kind + '">' + x.kind + '</span>'
-          + '<span class="bc-name">' + escapeHtml(x.name) + note + '</span>'
-          + '<span class="bc-id">#' + x.itemId + '</span>'
-          + '<span class="bc-price">' + beChromaFmt(x.price) + '</span>'
-          + miss
+          + '<span class="bc-card-media">' + media
+          + '<span class="bc-kind" data-kind="' + escapeHtml(x.kind) + '">' + escapeHtml(x.kind) + '</span>'
+          + '<span class="bc-card-checkmark">✓</span></span>'
+          + '<span class="bc-card-body">'
+          + '<span class="bc-card-name">' + escapeHtml(x.name) + '</span>'
+          + '<span class="bc-card-meta"><span class="bc-card-price">' + beChromaFmt(x.price)
+          + '</span><span class="bc-card-cur">精粹</span><span class="bc-id">#' + x.itemId + '</span></span>'
+          + note + miss
+          + '</span>'
           + '</label>';
       }).join('');
     }
@@ -460,7 +581,7 @@ function beChromaToggle(itemId, checked) {
   // 1.7.3: 只改这一行的 DOM —— 全量 innerHTML 重建会让 mousedown/mouseup 之间的
   // 节点被换掉, click 被吞掉, 表现为"复选框/按钮突然点不动"。
   const box = document.getElementById('beChromaList');
-  const row = box && box.querySelector('.bc-row[data-item-id="' + id + '"]');
+  const row = box && box.querySelector('.bc-shop-card[data-item-id="' + id + '"]');
   if (row) {
     row.classList.toggle('is-sel', checked);
     const input = row.querySelector('input[type="checkbox"]');
@@ -535,10 +656,14 @@ async function beChromaBuy() {
   s.stop = false;
   s.done = 0;
   s.fail = 0;
+  s.limited = 0;
+  s.current = '准备中…';
   let lastError = '', anyPending = false;
-  const bought = [];   // 1.7.16: 已提交订单的商品, 尾部统一对账
-  const failList = []; // 1.7.17: 逐件失败明细 (名称+原因), 完成时一次性汇报
-  let w0 = null;       // 批次前真实钱包
+  const bought = [];    // 1.7.16: 已提交订单的商品, 尾部统一对账
+  const failList = [];  // 1.7.17: 逐件失败明细 (名称+原因), 完成时一次性汇报
+  const limitedList = []; // 1.7.32: 已拥有/限购/上限类明细
+  let w0 = null;        // 批次前真实钱包
+  beChromaShowProgress(list.length);
   beChromaRender();
   try {
     // ===== 阶段一: 流水线下单 —— 每笔只等下单本身, 不做任何轮询 =====
@@ -546,6 +671,7 @@ async function beChromaBuy() {
     for (let i = 0; i < list.length; i++) {
       if (s.stop) break;
       const x = list[i];
+      beChromaUpdateProgress(x.name);
       beChromaStatus('下单中 ' + (i + 1) + ' / ' + list.length + '：' + x.name);
       // 1.7.20: 连接中断不再烧完整批 —— 等客户端恢复后重试同一单(最多一次);
       // 45s 仍不回来就中止批次, 未提交商品本来就还在列表里, 可直接再次批量购买
@@ -566,6 +692,7 @@ async function beChromaBuy() {
           // 服务器受理了才计入流水; 假订单(实测不扣款不入库)留到对账阶段按证据定论
           bought.push(x);
           s.done++;
+          beChromaUpdateProgress();
           s.balance = Math.max(0, (s.balance || 0) - x.price);
           const at = s.items.findIndex(y => y.itemId === x.itemId);
           if (at >= 0) s.items.splice(at, 1);
@@ -581,6 +708,7 @@ async function beChromaBuy() {
             }
             if (s.stop) break;
             s.fail++;
+            beChromaUpdateProgress();
             const reason = s.stop ? '已手动停止' : '客户端连接中断（等待 45s 未恢复）';
             lastError = x.name + '：' + reason;
             failList.push(x.name + '（' + reason + '）');
@@ -592,7 +720,6 @@ async function beChromaBuy() {
           }
           // 1.7.17: 明确被拒(余额不足/价格变动/限流)也继续买后面的 —— 失败的单不扣钱,
           // 停批毫无收益; 逐件记录原因, 完成时一次性汇报
-          s.fail++;
           // 1.7.18: 服务器原始报错是整坨 JSON —— 归类成一句话
           let reason = rawMsg;
           if (/notFoundWithMatchingActive/i.test(reason)) {
@@ -604,8 +731,16 @@ async function beChromaBuy() {
           } else if (reason.length > 100) {
             reason = reason.slice(0, 100) + '…';
           }
+          // 1.7.32: 已拥有/限购/上限单独计数, 和一般失败区分开
+          if (beChromaIsLimitedReason(reason)) {
+            s.limited++;
+            limitedList.push(x.name + '（' + reason + '）');
+          } else {
+            s.fail++;
+            failList.push(x.name + '（' + reason + '）');
+          }
+          beChromaUpdateProgress();
           lastError = x.name + '：' + reason;
-          failList.push(x.name + '（' + reason + '）');
           break; // 非连接错误: 不重试, 直接下一单
         }
       }
@@ -692,7 +827,14 @@ async function beChromaBuy() {
         } else {
           // 没扣对应的钱 = 这几笔是"假订单", 退回列表并计失败 (不会白扣钱)
           s.done -= left.length;
-          s.fail += left.length;
+          if (beChromaIsLimitedReason(lastError)) {
+            // 整批未履约且报错带上限/风控特征 —— 归到"已有限购", 不混进一般失败
+            s.limited += left.length;
+            for (const x of left) limitedList.push(x.name + '（服务器未履约，疑似上限/风控）');
+          } else {
+            s.fail += left.length;
+          }
+          beChromaUpdateProgress();
           if (left.length === bought.length) {
             // 1.7.18: 整批全军覆没且分文未扣 —— 实测特征与"当日购买上限/风控"一致
             // (2026-12-10 验证: 单笔全新炫彩也 200 但不扣款), 资金安全, 换个时间再买
@@ -712,17 +854,21 @@ async function beChromaBuy() {
     s.stop = false;
     beChromaRender();
   }
-  const msg = '完成：成功 ' + s.done + ' 个，失败 ' + s.fail + ' 个。'
+  const msg = '完成：成功 ' + s.done + ' 个，已有限购 ' + s.limited + ' 个，失败 ' + s.fail + ' 个。'
     + (failList.length ? '\n失败明细：\n· ' + failList.join('\n· ') : '')
-    + (!failList.length && lastError ? '\n最后一个错误：' + lastError : '');
+    + (limitedList.length ? '\n限购/上限明细：\n· ' + limitedList.join('\n· ') : '')
+    + (!failList.length && !limitedList.length && lastError ? '\n最后一个错误：' + lastError : '');
   beChromaStatus(msg);
-  if (s.fail) await beChromaAlert(msg);
+  // 结果留在浮窗里, 不再额外弹一个 alert —— 否则用户关掉浮窗后看不到明细
+  if (document.getElementById('beChromaProgress')) beChromaFinishProgress(msg);
+  else if (s.fail || s.limited) await beChromaAlert(msg);
 }
 
 function beChromaStop() {
   if (!BE_CHROMA_STATE.buying) return;
   BE_CHROMA_STATE.stop = true;
   beChromaStatus('正在停止…（当前这一笔完成后停下）');
+  beChromaUpdateProgress('正在停止…');
 }
 
 function beChromaInit() {
@@ -736,7 +882,10 @@ function beChromaInit() {
   if (!beChromaInit.escBound) {
     beChromaInit.escBound = true;
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && beChromaModalResolve) beChromaCloseModal(false);
+      if (e.key !== 'Escape') return;
+      if (beChromaModalResolve) { beChromaCloseModal(false); return; }
+      const prog = document.getElementById('beChromaProgress');
+      if (prog && !prog.hidden) beChromaStop();
     });
   }
 }
