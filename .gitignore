@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-limited/
 *.asar
 *.log
 .DS_Store
