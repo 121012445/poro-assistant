@@ -4,7 +4,15 @@
    **表面中性灰、文字蓝调灰** —— 与浅色是同一策略：底色不偏色，文字保留原有蓝调，
    大片深底上更耐看、不刺眼。
    组件级深色微调统一放在 premium.css（本文件只管变量），避免两处打架。 */
+
+/* 原生控件（滚动条、下拉、input）取根元素的 color-scheme；
+   只写在 body 上在部分 Chromium 版本不生效，所以规则挂在 <html> 上。
+   浅色显式声明，深色由 body.dark 的存在切换，避免跟随系统设置漂移。 */
+html { color-scheme: light; }
+html:has(body.dark) { color-scheme: dark; }
+
 body.dark {
+  color-scheme: dark;
   /* 表面：靠亮度差区分层级，不靠边框和阴影 */
   --bg-primary: #141416;
   --bg-secondary: #19191c;

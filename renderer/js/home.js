@@ -786,6 +786,30 @@ function buildHomeTrendChart(games, summoner) {
     + '</svg></section>';
 }
 
+// 头像 CDN 加载失败(网络/403)时退回首字占位, 不留破图。
+// 用 DOM API 换节点, 不拼 HTML 字符串 —— 玩家名里的特殊字符不会变成注入点。
+function homeAvatarError(img) {
+  try {
+    if (!img || img.dataset.avatarFallback) return;
+    img.dataset.avatarFallback = '1';
+    const div = document.createElement('div');
+    // 沿用被替换 <img> 的 class, 保证占位块和原头像尺寸/形状一致
+    div.className = img.className || 'home-hero-avatar';
+    div.textContent = img.dataset.initial || 'P';
+    img.replaceWith(div);
+  } catch (e) { if (img) img.style.visibility = 'hidden'; }
+}
+
+// 头像 id 兜底: SGP/缓存来源的 summoner 常缺 profileIconId (<0 或被过滤),
+// 但当前登录账号的 LCU summoner 一定有有效 icon。仅"看自己"时用它补, 看别人不假冒。
+function homeAvatarId(s, isSelf) {
+  if (s && Number(s.profileIconId) >= 0) return Number(s.profileIconId);
+  if (isSelf && typeof cachedSummoner !== 'undefined' && cachedSummoner && Number(cachedSummoner.profileIconId) >= 0) {
+    return Number(cachedSummoner.profileIconId);
+  }
+  return null;
+}
+
 // 1.7.19 P1: 画像页 Hero —— 玩家身份 + 四大指标。数据全部来自已加载对局, 不发新请求。
 function buildHomeHero(games, owner) {
   if (!games?.length || !owner) return '';
@@ -801,10 +825,15 @@ function buildHomeHero(games, owner) {
   const cc = {};
   for (const r of rows) { if (r.champ) cc[r.champ] = (cc[r.champ] || 0) + 1; }
   const tops = Object.entries(cc).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]).join(' / ');
+  // 头像来源优先级: 战绩 participants 自带的 icon > 账号自己的 profileIconId > 首字占位。
+  // SGP/第三方战绩里 participants 常常不带 profileIconId (或为 -1 被 data-model 过滤),
+  // 只用第一来源会让头像稳定显示成首字 —— 账号自己的 icon 是 LCU 必给的, 应当兜底。
   const withIcon = rows.find(r => typeof r.icon === 'number' && r.icon >= 0);
-  const avatar = (withIcon && typeof profileIcon === 'function')
-    ? `<img class="home-hero-avatar" src="${profileIcon(withIcon.icon)}" alt="">`
-    : `<div class="home-hero-avatar">${escapeHtml((homeGamesOwnerLabel || 'P').slice(0, 1))}</div>`;
+  const avatarId = withIcon ? withIcon.icon : null;
+  const initial = escapeHtml((homeGamesOwnerLabel || 'P').slice(0, 1));
+  const avatar = (avatarId != null && typeof profileIcon === 'function')
+    ? `<img class="home-hero-avatar" src="${profileIcon(avatarId)}" alt="" data-initial="${initial}" onerror="homeAvatarError(this)">`
+    : `<div class="home-hero-avatar">${initial}</div>`;
   const ownerTag = homeGamesOwnerIsSelf
     ? '<span class="rank-tag">◆ 单例 · 你自己</span>'
     : `<span class="rank-tag is-other">查看中 · ${escapeHtml(homeGamesOwnerLabel || '其他玩家')} 的数据</span>`;
@@ -919,8 +948,6 @@ function homeSearchMarkup(placeholderText) {
     <button onclick="homeSearch()">查询</button>
     <button class="btn-secondary" onclick="openWeeklyReport()" title="统计最近 7 天的对局数据" style="font-size:12px;">生成周报</button>
     <button class="btn-secondary" onclick="PoroProfilePoster.open()" title="按模式生成一张可分享的生涯长图" style="font-size:12px;min-width:0;padding:8px 14px;">生涯海报</button>
-    ${typeof PoroCompare !== 'undefined' ? '<button class="btn-secondary" onclick="PoroCompare.pinCurrent()" title="把当前档案加入并排对比（最多 3 人）" style="font-size:12px;min-width:0;padding:8px 14px;">加入对比</button>' : ''}
-    <button class="btn-secondary" onclick="PoroCompare.toggle()" title="展开/收起玩家对比" style="font-size:12px;min-width:0;padding:8px 14px;">对比</button>
     <span class="home-search-msg" id="homeSearchMsg"></span>
   </div>`;
 }
@@ -2930,7 +2957,13 @@ function buildHomeTemplate(v) {
       ${homeSearchMarkup('输入名字搜索 (好友/最近对局的人)；输 名字# 可按 Tag 筛选')}
       <div class="home-header">
         <div class="home-avatar">
-          <img src="${s.profileIconId >= 0 ? profileIcon(s.profileIconId) : placeholder((s.gameName||'?')[0])}" onerror="this.src='${placeholder((s.gameName||'?')[0])}'">
+          ${(() => {
+            const aid = homeAvatarId(s, isSelf);
+            const ini = escapeHtml((s.gameName || s.displayName || s.name || '?')[0] || '?');
+            return aid != null && typeof profileIcon === 'function'
+              ? `<img src="${profileIcon(aid)}" alt="" data-initial="${ini}" onerror="homeAvatarError(this)">`
+              : `<img src="${placeholder((s.gameName||'?')[0])}" alt="">`;
+          })()}
         </div>
         <div class="home-info">
           <div class="home-name">${escapeHtml(typeof summonerDisplayName === 'function' ? summonerDisplayName(s) : ((s.gameName || s.displayName || s.name || '未知玩家') + (s.tagLine ? '#' + s.tagLine : '')))}</div>
@@ -3501,6 +3534,9 @@ async function loadHomeStats(force, opts) {
 
     let totK = 0, totD = 0, totA = 0, totDur = 0, penta = 0, fb = 0, maxK = 0, wins = 0, maxD = 0;
     const champCount = {}, champMeta = {}, friendCount = {}, modeStats = {}, trend = [];
+    // 1.7.34: 对比卡片的逐场精简明细 (零新增请求, 复用同一份 games)。
+    // 只留对比需要的 8 个数字, 避免整场 participants 撑爆 localStorage。
+    const cmpRows = [];
     for (const g of games) {
       const me = findProfileParticipant(g, s);
       totK += me.k; totD += me.d; totA += me.a; totDur += g.dur;
@@ -3509,6 +3545,16 @@ async function loadHomeStats(force, opts) {
       if (me.k > maxK) maxK = me.k;
       if (me.d > maxD) maxD = me.d;
       trend.push({ win: me.win, k: me.k, d: me.d, a: me.a, champ: me.championId, mode: g.mode, dur: g.dur, time: g.time, gid: g.gid });
+
+      // 参团率 = (我方击杀+助攻) / 同队总击杀。队伍击杀从本场 participants 现算。
+      let teamKills = 0;
+      for (const p of g.participants) if (p.teamId === me.teamId) teamKills += Number(p.k) || 0;
+      cmpRows.push({
+        c: String(me.championId), n: me.championName || (champMeta[String(me.championId)] || {}).name || '',
+        w: me.win ? 1 : 0, k: me.k, d: me.d, a: me.a,
+        cs: Number(me.cs) || 0, dg: Number(me.dmg) || 0, vs: Number(me.visionScore) || 0,
+        kp: teamKills > 0 ? Math.min(100, Math.round((me.k + me.a) / teamKills * 100)) : null
+      });
 
       const ck = String(me.championId);
       champCount[ck] = (champCount[ck] || 0) + 1;
@@ -3557,28 +3603,33 @@ async function loadHomeStats(force, opts) {
     const wr = Math.round(wins / n * 100);
     homeChampCount = champCount;
     homeChampMeta = champMeta;
-    // 1.7.31: 把当前档案写成对比快照 (零新增请求，只存已经加载好的数字)。
-    // 不在这里自动钉住 —— 是否加入对比由用户点「加入对比」决定。
-    if (typeof PoroCompare !== 'undefined' && typeof PoroCompare.remember === 'function') {
+    // qm 原本在下方声明；对比快照也要用段位，提前到这里避免 const 暂时性死区
+    // （在声明前访问 qm 会抛 ReferenceError，被对比块的 catch 吞掉导致基准永远建不起来）。
+    const qm = ranked?.queueMap || {};
+    // 1.7.33: 「我 vs 他」差距对比。零新增请求，只存已经加载好的数字。
+    // 看自己 → 刷新基准；看别人 → 自动与基准并排对比，无需手动加人。
+    if (typeof PoroCompare !== 'undefined') {
       try {
-        const topChamps = Object.keys(champCount || {})
-          .filter(cid => Number(cid) > 0)
-          .sort((a, b) => champCount[b] - champCount[a]).slice(0, 3)
-          .map(cid => ({ name: (() => { try { return resolveHomeChampion(cid, champMeta?.[cid]).name; } catch (e) { return ''; } })(), games: champCount[cid] }));
         const snap = {
           puuid: s.puuid,
           name: homeGamesOwnerLabel || (s.gameName || s.displayName || s.name || '未知玩家') + (s.tagLine ? '#' + s.tagLine : ''),
           rank: (() => { const q = qm.RANKED_SOLO_5x5 || qm.RANKED_FLEX_SR; return q && q.tier ? rankTierCN(q.tier) + ' ' + (q.division || '') : (homeProfileCrossRegion() ? '跨区' : '无排位'); })(),
-          games: n, wins, wr, kda: avgKda, top: topChamps,
-          platformId: targetPlatformId || ''
+          games: n, wins, wr, kda: avgKda,
+          platformId: targetPlatformId || '',
+          // 1.7.34: 四个维度的明细数据; 只留最近 40 场控制 localStorage 体积。
+          // games 总数仍用 n (完整统计), rows 仅用于共同英雄/对线/走势的精细对比。
+          rows: cmpRows.slice(0, 40)
         };
-        PoroCompare.remember(snap);
+        if (isSelf) {
+          if (typeof PoroCompare.setMine === 'function') PoroCompare.setMine(snap);
+        } else if (typeof PoroCompare.compareWithMe === 'function') {
+          PoroCompare.compareWithMe(snap);
+        }
         window._poroCurrentProfileSnapshot = snap;
       } catch (e) {}
     }
     // 当前赛季排位数据 + 隐藏分 (与战绩并行拉取; 缓存命中时直接来自缓存)
     if (stale()) return;                     // 渲染前最后一道闸
-    const qm = ranked?.queueMap || {};
     // 排位胜负直接用接口数据 (当前赛段真实战绩, 与 同类参考实现 一致)
     const rankRows = RANK_QUEUE_LABELS.map(([q, label]) => {
       const r = qm[q];

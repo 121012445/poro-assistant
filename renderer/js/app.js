@@ -162,6 +162,9 @@ function applyThemeState(state, persist = true) {
   const mode = state && state.mode === 'dark' ? 'dark' : 'light';
   const accent = state && state.accent === 'violet' ? 'violet' : 'blue';
   b.classList.toggle('dark', mode === 'dark');
+  // 原生控件色与外壳 theme-color 跟随明暗模式；不写死在 head，切主题时同步
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', mode === 'dark' ? '#141416' : '#fafafa');
   b.classList.toggle('theme-a', accent === 'violet');
   b.classList.remove('theme-b', 'theme-c');   // 旧版本遗留类, 防止 localStorage 里带过来
   if (persist) {

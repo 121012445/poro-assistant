@@ -301,7 +301,7 @@ async function recentProfileFor(platformId, puuid, count = 30) {
 // 结果按 Riot ID 缓存: 同一局轮询每 4/12 秒重入一次, 不缓存会反复打同一个请求。
 const _riotIdPuuidCache = new Map();     // riotId(小写) → { t, puuid }
 const RIOTID_CACHE_TTL = 30 * 60 * 1000;
-const RIOTID_FAIL_TTL = 5 * 60 * 1000;   // 查不到只压抑 5 分钟 (可能是改名/跨区, 值得重试)
+const RIOTID_FAIL_TTL = 30 * 1000;   // 查不到只压 30 秒: 5 分钟太久, 偶发限流/抖动会让那张卡一直转圈
 async function resolvePuuidFromRiotId(riotId) {
   const raw = String(riotId || '').trim();
   const key = raw.toLocaleLowerCase();
@@ -757,12 +757,15 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
   }
 
   const sgpLoad = mapWithConcurrency(fullData, 4, async (p, idx) => {
-    if (p.isBot || !platformId || !p.puuid) return;
+    // 失败也要收尾: 把该行从「加载中...」改写成明确的「无数据」。否则这张卡会永久停在
+    // 骨架 —— 轮询同 key 不重画骨架, 而只靠这里的异步结果更新, 早退就等于永不更新。
+    const settleEmpty = () => { p.recentSettled = true; if (!staleSession()) updateLivePlayerRow(p, idx); };
+    if (p.isBot || !platformId || !p.puuid) { settleEmpty(); return; }
     // 带 # 的一定是 Riot ID 而不是 puuid (Live Client Data 只给 Riot ID)。
     // 先把身份修正好, 否则后面全部按错误的 puuid 查询, 敌方的画像永远是空的。
     if (p.puuid.indexOf('#') >= 0) {
       const real = await resolvePuuidFromRiotId(p.puuid);
-      if (!real) return;
+      if (!real) { settleEmpty(); return; }
       p.puuid = real;
     }
     // 走 10 分钟 TTL 缓存 + 30 场拉取; 命中缓存时是同步返回, 几乎无延迟
@@ -775,6 +778,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
       if (profile.recent.length) {
         p.recent = profile.recent;
       }
+      p.recentSettled = true;  // 本行已处理完 (有战绩或确实没有), 全量重绘不应再显示「加载中...」
       // 与近期摘要一起留在阵容缓存中；即使本轮渲染令牌被下一次轮询取代，
       // 下一帧也能从已完成的共同历史继续推断，不必等十个人重新请求完。
       p.premadeTeamGames = Array.isArray(profile.teamGames) ? profile.teamGames : [];
@@ -782,7 +786,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
       p.behaviorSamples = Array.isArray(profile.behaviorSamples) ? profile.behaviorSamples : [];
       if (!staleSession()) updateLivePlayerRow(p, idx);  // 旧对局/旧账号的异步结果不得污染新阵容
       return profile;
-    } catch (e) { return null; }
+    } catch (e) { settleEmpty(); return null; }
   });
   // 后台执行, 不阻塞骨架；战绩分批填充，全部到齐后按共同历史推断开黑组并刷新徽标。
   sgpLoad.then(async profiles => {
@@ -2018,11 +2022,18 @@ function buildLiveCardHtml(p, ctx) {
   // 预览占位卡只复用 DOM/CSS，不挂抽屉/标记/主页跳转，避免点示例卡触发空数据弹窗。
   const preview = !!ctx.preview;
   const c = champOfLive(p.championId);
-  const recentHtml = p.recent.length ? p.recent.slice(0, recentLimit()).map(r => recentIcon(r, p, { card: true })).join('') : '<span class="ri-loading">加载中...</span>';
+  // 已拉过但确实没战绩(含失败收尾)显示「无数据」；只有还没处理完的行才显示「加载中...」。
+  // 这样偶发拉取失败的人不会永久停在转圈骨架 —— settleEmpty 会打上 recentSettled。
+  const recentHtml = p.recent.length ? p.recent.slice(0, recentLimit()).map(r => recentIcon(r, p, { card: true })).join('')
+    : (p.recentSettled ? '<span class="ri-empty">无数据</span>' : '<span class="ri-loading">加载中...</span>');
   const wins = p.recent.filter(r => r.win === true || r.win === "Win").length;
   const totK = p.recent.reduce((s, r) => s + r.k, 0), totD = p.recent.reduce((s, r) => s + r.d, 0), totA = p.recent.reduce((s, r) => s + r.a, 0);
   const kda = p.recent.length ? ((totK + totA) / Math.max(1, totD)).toFixed(1) : '--';
-  const name = p.name || nameCache[p.puuid] || '未知';
+  // 反查 puuid 失败的行 p.name 可能为空, 但此时 puuid 仍是 Riot ID ("游戏名#TAG") ——
+  // 取 # 前的游戏名兜底, 免得这张卡连名字都显示「未知」。仅空名时生效, 不影响正常路径。
+  const riotFallbackName = !p.name && typeof p.puuid === 'string' && p.puuid.indexOf('#') > 0
+    ? p.puuid.slice(0, p.puuid.indexOf('#')) : '';
+  const name = p.name || nameCache[p.puuid] || riotFallbackName || '未知';
   const isSelf = selfPuuid && p.puuid === selfPuuid;
   const tag = isSelf ? '<span class="lp-self-tag">自己</span>' : '';
   const premadeGroupId = premadeGroups && p.puuid ? premadeGroups[p.puuid] : null;

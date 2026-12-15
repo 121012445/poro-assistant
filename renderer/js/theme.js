@@ -11,5 +11,7 @@ if (typeof poroIcon !== 'function') { globalThis.poroIcon = () => '<svg class="p
 function applyTheme() {
   const t = storeGet('theme');
   document.body.classList.toggle('dark', t === 'dark');
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#141416' : '#fafafa');
 }
 

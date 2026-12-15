@@ -211,7 +211,7 @@
         <b>载入侦察</b>
         <span class="sr-diff ${diffCls}">强度差 ${diffText}</span>
         <span class="sr-verdict">${esc(report.verdict)}</span>
-        <span class="sr-toggle">收起</span>
+        <span class="sr-toggle">${o.collapsed ? '展开' : '收起'}</span>
       </div>
       <div class="sr-body">${compare}${protect}<div class="sr-list">${rows}</div>
         <p class="sr-foot">分数由近 ${MIN_GAMES}+ 场的胜率 / KDA / 连胜连败 / 段位加权得出，只说明“这人近期打得怎样”，不是胜率预测。</p>

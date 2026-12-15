@@ -307,7 +307,16 @@ async function beChromaLoad() {
     items.sort((a, b) => a.price - b.price || a.name.localeCompare(b.name, 'zh-CN'));
     s.items = items;
     s.balance = bal;
-    s.selected = new Set(items.filter(x => !x.noBase && !x.noOffer && x.kind === '炫彩').map(x => x.itemId));
+    // 1.7.33: 默认全选炫彩后立刻按余额精简到买得起的 —— items 已按价格升序,
+    // 从低到价累计到余额上限即可。避免"一进页面按钮不亮, 要先手动点一次按余额精简"。
+    {
+      let left = bal, next = new Set();
+      for (const x of items) {
+        if (x.noBase || x.noOffer || x.kind !== '炫彩') continue;
+        if (x.price <= left) { next.add(x.itemId); left -= x.price; }
+      }
+      s.selected = next;
+    }
     s.loaded = true;
     s.done = 0;
     s.fail = 0;
@@ -658,6 +667,9 @@ async function beChromaBuy() {
   s.fail = 0;
   s.limited = 0;
   s.current = '准备中…';
+  // 1.7.33: 分小批下单 —— 每 25 单停 2s 让客户端消化扣款/入库事件,
+  // 从源头减少连续下单到第 30+ 单时的连接中断/限流。对账逻辑完全不动。
+  const BE_BATCH_SIZE = 25, BE_BATCH_PAUSE = 2000;
   let lastError = '', anyPending = false;
   const bought = [];    // 1.7.16: 已提交订单的商品, 尾部统一对账
   const failList = [];  // 1.7.17: 逐件失败明细 (名称+原因), 完成时一次性汇报
@@ -745,7 +757,15 @@ async function beChromaBuy() {
         }
       }
       beChromaRender();
-      if (!s.stop && i < list.length - 1) await beChromaSleep(250);
+      if (!s.stop && i < list.length - 1) {
+        await beChromaSleep(250);
+        // 1.7.33: 批间喘息 —— 每 BE_BATCH_SIZE 单停一下, 让客户端消化堆积的下单/入库事件,
+        // 降低后续单触发连接中断的概率; 对账阶段保持原样不动。
+        if ((i + 1) % BE_BATCH_SIZE === 0) {
+          beChromaStatus('已下单 ' + (i + 1) + ' / ' + list.length + '，稍作停顿让客户端缓一下…');
+          await beChromaSleep(BE_BATCH_PAUSE);
+        }
+      }
     }
     // ===== 阶段二: 一次性对账 —— 钱包扣款总额 + 库存入库逐件核对 =====
     if (bought.length) {
