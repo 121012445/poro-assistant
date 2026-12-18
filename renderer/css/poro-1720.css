@@ -630,3 +630,75 @@ body.akari-mode:not(.dark) #page-tools .btn-primary { color: var(--ink-1) !impor
 #page-home .pc-champ i { margin-left: 3px; font-style: normal; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 #page-home .pc-none { font-size: var(--fs-2xs); color: var(--ink-3); }
 #page-home .pc-foot { margin: 8px 0 0; font-size: var(--fs-2xs); color: var(--ink-3); }
+
+/* ============================================================================
+   1.7.34 战绩详情页紧凑排版 —— 以装备图标 20px 为基准等比压缩其余图案/字号,
+   让一队 5 行能在一屏内看完。仅作用于首页战绩详情 .og-game-detail,
+   实时对局浮窗 .lmp-body 有自己的 grid 规则, 不受影响。
+   雷达图用 CSS 等比缩放 viewBox(280x152→190x103), 不改 JS、不改海报。
+   ============================================================================ */
+.og-game-detail .ak-row,
+.og-game-detail .ak-colhead { min-width: 1080px; gap: 6px; padding-left: 8px; padding-right: 8px; font-size: var(--fs-xs); }
+.og-game-detail .ak-colhead { gap: 6px; }
+.og-game-detail .ak-thead { min-height: 26px; padding: 2px 8px; gap: 10px; font-size: var(--fs-xs); }
+/* 列宽: 与列头一一对应, 装备列 90px 不动(图标 20px 基准) */
+/* 表头「玩家」跨头像(38)+名字(150)+间隙(6) = 194, 与数据行两列对齐 */
+.og-game-detail .ak-c-player { flex: 1 1 194px; min-width: 158px; }
+.og-game-detail .ak-c-info { flex: 0 0 100px; }
+.og-game-detail .ak-c-augs { flex: 1 1 120px; }
+.og-game-detail .ak-c-mid { flex: 0 0 90px; }
+.og-game-detail .ak-c-bars { flex: 0 0 150px; }
+.og-game-detail .ak-c-casts { flex: 0 0 34px; }
+.og-game-detail .ak-c-pings { flex: 0 0 46px; }
+.og-game-detail .ak-c-radar { flex: 0 0 190px; }
+.og-game-detail .ak-c-panel { flex: 0 0 116px; }
+/* 数据行高 140→104, 头像 52→38 */
+.og-game-detail .ak-row { gap: 2px; padding-top: 3px; padding-bottom: 3px; }
+.og-game-detail .ak-rowmain { min-height: 104px; gap: 6px; }
+.og-game-detail .ak-champwrap { width: 38px; flex: 0 0 38px; }
+.og-game-detail .ak-champ { width: 38px; height: 38px; }
+.og-game-detail .ak-level { min-width: 14px; height: 14px; font-size: 10px; line-height: 14px; }
+.og-game-detail .ak-namecol { flex: 1 1 150px; min-width: 120px; gap: 1px; }
+.og-game-detail .ak-name { font-size: var(--fs-xs); }
+.og-game-detail .ak-namecol .ak-kda { font-size: 14px; }
+.og-game-detail .ak-namecol .ak-kd,
+.og-game-detail .ak-namecol .ak-kp { font-size: 10px; }
+/* 1.7.34: 评分行去掉胶囊背景/左内边距, 与上面四行(名字/KDA/KDA比/参团)严格左对齐 */
+.og-game-detail .ak-namecol .ak-opsc { margin-top: 0; padding: 0; background: transparent; border-radius: 0; font-size: 10px; }
+.og-game-detail .ak-namecol .ak-opsc b { font-size: 11px; }
+.og-game-detail .ak-infolist { flex: 0 0 100px; gap: 2px; font-size: 10px; }
+.og-game-detail .ak-infolist .ogd-rank .pi { width: 11px; height: 11px; }
+.og-game-detail .ak-picon { width: 13px; height: 13px; }
+.og-game-detail .ak-party { height: 15px; font-size: 10px; }
+/* 强化词条 22→17 高, 图标 18→14 */
+.og-game-detail .ak-augs { flex: 1 1 120px; gap: 2px; }
+.og-game-detail .ak-aug { height: 17px; padding: 0 4px 0 2px; font-size: 10px; }
+.og-game-detail .ak-aug img { width: 14px; height: 14px; }
+.og-game-detail .ak-aug span { font-size: 10px; }
+/* 属性面板 146→116 */
+.og-game-detail .ak-panel { flex: 0 0 116px; }
+/* 装备列 90px / 图标 20px 不变 —— 它是本次压缩的基准 */
+/* 六项数据条 178→150, 文字与条同步降档 */
+.og-game-detail .ak-bars { flex: 0 0 150px; gap: 1px; }
+.og-game-detail .ak-sbar { gap: 0; }
+.og-game-detail .ak-sbar-l { flex-basis: 26px; font-size: 10px; line-height: 10px; }
+.og-game-detail .ak-sbar-v { font-size: 11px; line-height: 10px; }
+.og-game-detail .ak-sbar-p { flex-basis: 26px; font-size: 10px; line-height: 10px; }
+.og-game-detail .ak-sbar-t { height: 3px; }
+/* 技能释放 30→22, 信号 18→14 */
+.og-game-detail .ak-castslot { flex: 0 0 34px; }
+.og-game-detail .ak-casts { gap: 2px; }
+.og-game-detail .ak-cast-cell { width: 22px; height: 22px; }
+.og-game-detail .ak-cast-img,
+.og-game-detail .ak-cast-ph { width: 22px; height: 22px; }
+.og-game-detail .ak-cast-ph { line-height: 22px; font-size: 10px; }
+.og-game-detail .ak-cast-cell b { min-width: 12px; height: 12px; font-size: 9px; line-height: 12px; }
+.og-game-detail .ak-pingslot { flex: 0 0 46px; }
+.og-game-detail .ak-ping-cell { height: 15px; gap: 2px; }
+.og-game-detail .ak-ping-total { height: 13px; }
+.og-game-detail .ak-ping-total b { font-size: var(--fs-xs); }
+.og-game-detail .ak-ping-ico { width: 14px; height: 14px; }
+/* 雷达图 280×152 → 190×103, CSS 等比缩放 SVG, 字号随之缩小 */
+.og-game-detail .ak-radarwrap,
+.og-game-detail .ak-c-radar { flex: 0 0 190px; }
+.og-game-detail .ak-radar { width: 190px; height: 103px; }

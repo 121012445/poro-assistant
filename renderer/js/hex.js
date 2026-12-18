@@ -1418,7 +1418,10 @@ function renderOpggGameDetail(norm, container, options) {
     const V = radarVals(p);
     // 1.7.0: 列宽 220→280 + 五边形 R 37→54。VBH 152/CY 74: svg 底部收进行高内,
     // 否则下角标注被 140px 行高裁掉半截 (08:59 版实测)
-    const VBW = 280, VBH = 152, CX = 140, CY = 74, R = 54, LBL = 70, N = 5;
+    // 1.7.34: 修角标被裁 —— 原 CY=74/LBL=70/R=54 使顶"参团"标签算到 y≈-4(文字上沿-15)、
+    // 底"分均承伤/输出转化"数值到 y≈152.6(下沿155.6), 均超出 viewBox 0 0 280 152 被裁。
+    // 改为 CY=78/LBL=58/R=50: 图形略缩, 但 5 个角标(含双行文字)全部落进 viewBox, 比例不变、CSS 190x103 不改。
+    const VBW = 280, VBH = 152, CX = 140, CY = 78, R = 50, LBL = 58, N = 5;
     const pt = (i, ratio) => {
       const ang = -Math.PI / 2 + i * Math.PI * 2 / N;
       return `${(CX + Math.cos(ang) * R * ratio).toFixed(1)},${(CY + Math.sin(ang) * R * ratio).toFixed(1)}`;
