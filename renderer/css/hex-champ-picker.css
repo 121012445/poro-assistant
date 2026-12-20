@@ -1,0 +1,69 @@
+/* ============================================================================
+   Poro — 海斗强化资料 · 手动选英雄
+   ----------------------------------------------------------------------------
+   不在游戏中也能输入英雄名, 查看该英雄适配的强化胜率排序。
+   走现有语义令牌, 明暗自适应。
+   ========================================================================== */
+
+.hex-champ-picker {
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+}
+.hex-champ-picker > label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.hex-champ-picker-box { display: flex; gap: 8px; align-items: center; }
+.hex-champ-picker-box input { flex: 1 1 auto; min-width: 0; }
+.hex-champ-picker-box button { flex: 0 0 auto; }
+/* 候选列表 */
+.hex-champ-hits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.hex-champ-hits[hidden] { display: none; }
+.hex-champ-hit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xs);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .16s, background .16s;
+}
+.hex-champ-hit:hover { border-color: var(--accent); background: var(--bg-hover); }
+.hex-champ-hit img { width: 22px; height: 22px; border-radius: 4px; flex: 0 0 auto; object-fit: cover; }
+.hex-champ-hit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hex-champ-none { grid-column: 1 / -1; padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px; }
+/* context 里的"手动查看"标记 */
+.hex-manual-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--accent-soft, var(--bg-hover));
+  color: var(--accent-deep);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 500;
+}
+body.dark .hex-manual-tag { color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hex-champ-hit { transition: none; }
+}

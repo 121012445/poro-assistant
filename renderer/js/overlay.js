@@ -6,7 +6,19 @@
   const stateEl = document.getElementById('state');
   const titleEl = document.getElementById('title');
   const dotEl = document.getElementById('dot');
+  const viewToggle = document.getElementById('viewToggle');
   const api = window.lolAPI || null;
+
+  // 视图偏好: 列表 / 网格。存 localStorage, 浮窗重建后仍记住用户选择。
+  const VIEW_KEY = 'poro-bench-overlay-view';
+  let viewMode = 'list';
+  try { if (localStorage.getItem(VIEW_KEY) === 'grid') viewMode = 'grid'; } catch (e) {}
+  function applyView() {
+    if (!listEl) return;
+    listEl.classList.toggle('grid-view', viewMode === 'grid');
+    if (viewToggle) viewToggle.title = viewMode === 'grid' ? '切换到列表视图' : '切换到网格视图';
+  }
+  applyView();
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
@@ -25,8 +37,8 @@
     titleEl.textContent = d.title || '备战区';
     dotEl.className = 'dot' + (items.length ? ' on' : '');
 
-    // 只在内容真的变了才重绘, 否则每帧重建 DOM 会让按钮闪
-    const key = items.map(it => it.id + ':' + it.tag + ':' + it.comparison + ':' + (it.winRate == null ? '-' : Number(it.winRate).toFixed(5))).join(',') + '|' + state + '|' + stateClass;
+    // 只在内容真的变了才重绘, 否则每帧重建 DOM 会让按钮闪(包括头像)
+    const key = items.map(it => it.id + ':' + it.tag + ':' + it.comparison + ':' + (it.icon || '') + ':' + (it.winRate == null ? '-' : Number(it.winRate).toFixed(5))).join(',') + '|' + state + '|' + stateClass;
     if (key === lastKey) return;
     lastKey = key;
 
@@ -37,13 +49,41 @@
       return;
     }
 
-    listEl.innerHTML = items.map(it =>
-      '<button class="item" title="' + esc(it.comparison || '') + '" data-id="' + it.id + '">' +
+    // 胜率语义色: 一眼可分强弱。50% 为基准, 高/低各分两档。
+    // 阈值只影响颜色, 不改变任何数据与排序; 无胜率就不上色。
+    const rateClass = (r) => {
+      if (r == null || !Number.isFinite(Number(r))) return '';
+      const p = Number(r) * 100;
+      if (p >= 56) return ' rate-high';
+      if (p >= 52) return ' rate-good';
+      if (p <= 44) return ' rate-low';
+      if (p <= 48) return ' rate-bad';
+      return '';
+    };
+    // 头像: 有 URL 就渲染 img, 加载失败 onerror 时切到首字圆形占位。
+    // 首字取英雄名第一个字符, 纯展示, 转义后拼接。
+    const avatarHtml = (it) => {
+      const initial = esc(String(it.name || '?').trim().charAt(0) || '?');
+      if (it.icon) {
+        return '<img class="avatar" src="' + esc(it.icon) + '" alt="" ' +
+          'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' +
+          '<span class="avatar-ph" style="display:none">' + initial + '</span>';
+      }
+      return '<span class="avatar-ph">' + initial + '</span>';
+    };
+    listEl.innerHTML = items.map(it => {
+      const hasRate = it.winRate != null && Number.isFinite(Number(it.winRate));
+      const rate = hasRate ? (Number(it.winRate) * 100).toFixed(1) + '%' : '';
+      const tip = hasRate
+        ? '历史胜率 ' + rate + (it.comparison ? ' · ' + it.comparison : '')
+        : (it.comparison || '');
+      return '<button class="item" title="' + esc(tip) + '" data-id="' + it.id + '">' +
+        avatarHtml(it) +
         '<span class="name">' + esc(it.name) + '</span>' +
-        (it.winRate != null && Number.isFinite(Number(it.winRate)) ? '<span class="rate">' + (Number(it.winRate) * 100).toFixed(1) + '%</span>' : '') +
+        (hasRate ? '<span class="rate' + rateClass(it.winRate) + '">' + rate + '</span>' : '') +
         (it.tag ? '<span class="tag' + (it.tag === '备选' ? ' subset' : '') + '">' + esc(it.tag) + '</span>' : '') +
-      '</button>'
-    ).join('');
+      '</button>';
+    }).join('');
 
     stateEl.textContent = state;
     stateEl.className = 'state' + (stateClass ? ' ' + stateClass : '');
@@ -56,6 +96,14 @@
     if (!Number.isInteger(id) || id <= 0) return;
     if (api && api.overlaySwap) api.overlaySwap(id);
   });
+
+  if (viewToggle) {
+    viewToggle.addEventListener('click', () => {
+      viewMode = viewMode === 'grid' ? 'list' : 'grid';
+      try { localStorage.setItem(VIEW_KEY, viewMode); } catch (e) {}
+      applyView();
+    });
+  }
 
   document.getElementById('hide').addEventListener('click', () => {
     if (api && api.overlayHide) api.overlayHide();

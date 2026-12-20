@@ -2146,7 +2146,8 @@ body.dark .pp-aug-share em { background: linear-gradient(90deg, #8a6420, #e0b76a
 .mp-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp-kda { font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .mp-kda b { font-weight: 700; } .mp-kda b:first-child { color: #eaf1ff; }
-.mp-sub { font-size: 10px; color: #8b96b3; margin-top: 1px; white-space: nowrap; }
+.mp-sub { font-size: 10px; color: #8b96b3; margin-top: 1px; display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+.mp-sub > span { white-space: nowrap; }
 
 .mp-augs { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mp-aug { display: flex; align-items: center; gap: 5px; height: 17px; padding: 0 6px; border-radius: var(--radius-xs);

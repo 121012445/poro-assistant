@@ -54,6 +54,7 @@ function _benchAlertReset() {
   _benchOverlayDismissed = false;
   if (benchAlertOn) _benchSetState('已开启', 'positive');
   _benchSwapCancel();
+  _benchAutoGrabbedSession = false;   // 新一局重置自动抢额度
   // 列表缓存必须清掉: 下一局选人时若沿用旧数据, 会列出上一局才可选的英雄
   _benchSubsetIds = [];
   _benchPickableIds = null;
@@ -142,6 +143,26 @@ const BENCH_SWAP_AFTER_CD_MS = 100;  // 冷却刚结束就出手容易撞上竞�
 const BENCH_SWAP_MAX_WAIT_MS = 3500; // 本地记录的等待超过此值说明时间戳不可信, 改为盲试
 let _benchSwapTask = null;           // { championId, startedAt, until, tries, waitedLocally, scheduledFor }
 let _benchSwapTimer = null;
+
+// ===== 一键秒换 / 自动换心愿 (默认关, 全程走 guardWrite 合规门禁) =====
+// 心愿英雄存 ID 数组 (storeSet 'benchWishIds'), 顺序即优先级。
+// 自动换 = BAN_PICK 阶段持续监听备战席, 只要心愿列表里有英雄出现在
+// "已过门禁的可换列表"里、且当前英雄不是更高优先级心愿, 就自动换过去; 卡保护期的
+// 精准重试由 benchSwapNow 内部负责(排到冷却结束再发, 15s 放弃)。换到心愿或心愿都不可换时停手。
+let benchAutoGrabOn = false;
+let _benchWishIds = [];             // 心愿英雄 ID, 按优先级排序
+let _benchAutoGrabbedSession = false; // 兼容旧变量: 现在只作"本局是否自动换到过"的记录, 不再作为硬门槛
+const BENCH_AUTOGRAB_COOLDOWN_MS = 800; // 两次自动换之间的最小间隔, 防止事件风暴
+let _benchAutoGrabLastAt = 0;
+
+// ===== 换人方式: api (默认) / click (模拟点击, 实验性) =====
+// api  = 直接调 LCU bench/swap, 瞬时稳定 (现有默认)
+// click= 模拟点击客户端界面上的备战席图标, 依赖屏幕坐标校准, 受权限/分辨率影响
+// 无论哪种方式, 都走同一套 guardWrite 门禁; 点击后都用 LCU 只读确认真实结果。
+let benchSwapMode = 'api';
+let benchClickArea = null;          // 校准区域 {left,top,width,height} (窗口内比例), null=用默认
+let benchClickPerRow = 0;           // 每行最多几个图标, 0=单行铺满
+
 const _benchTierSeen = {};          // mode → 已经据此重绘过的强度榜加载时间, 避免加载完成回调反复重绘
 let _benchSwapBtnsKey = '';          // 上一次渲染的按钮集合, 避免选人事件高频重绘
 let _benchLastSession = null;        // 最近一次选人会话, 供列表事件到来时重绘
@@ -375,6 +396,11 @@ function _benchCanGrab(championId, tag) {
   return true;
 }
 
+// 供「选人情报」模块读取当前英雄池 (只读, 不改变任何状态)。
+window.benchPoolSnapshot = function () {
+  return { subset: (_benchSubsetIds || []).slice(), pickable: (_benchPickableIds || []).slice() };
+};
+
 function benchSetSubset(list) {
   _benchSubsetIds = Array.isArray(list)
     ? list.filter(id => typeof id === 'number' && id > 0) : [];
@@ -513,6 +539,9 @@ function benchRenderSwapButtons(session) {
   _benchOverlayItems = usable.map(it => ({
     id: it.id,
     name: (champNumMap?.[String(it.id)]?.name) || ('英雄#' + it.id),
+    // 头像 URL: app.js 的 champImg 会解析数字 ID→英文文件名。运行时调用(app.js 已加载),
+    // 取不到就留空, 浮窗侧有首字占位兜底, 不影响换人。
+    icon: (typeof champImg === 'function' ? champImg(it.id) : ''),
     tag: it.tag,
     comparison: benchSwapComparison(s, it.id),
     ...(hexRecommendContext?.isHex && _benchHexRateCache.has(it.id) ? _benchHexRateCache.get(it.id) : {})
@@ -542,9 +571,60 @@ function _benchSwapCancel() {
   _benchSwapTask = null;
 }
 
+// 模拟点击换人: 目标英雄在可换列表里的序号 → 主进程算出屏幕坐标并点击 →
+// 用 LCU 只读接口确认是否真的换到了。全程不做高频重试, 不给点中与否下妄断。
+// 注意坐标依赖校准: 界面图标顺序与 _benchOverlayItems 一致(备战席在前、备选池在后),
+// 若客户端版本改了布局, 用户可在设置里调整备战席区域比例。
+async function benchSwapByClick(championId) {
+  const name = champNumMap?.[String(championId)]?.name || ('英雄#' + championId);
+  const items = Array.isArray(_benchOverlayItems) ? _benchOverlayItems : [];
+  const index = items.findIndex(it => Number(it.id) === Number(championId));
+  if (index < 0) {
+    _benchSetSwapState('模拟点击失败：' + name + ' 不在当前可换列表', 'negative');
+    return;
+  }
+  if (typeof lolAPI.benchClickSlot !== 'function') {
+    _benchSetSwapState('模拟点击不可用：当前版本不支持', 'negative');
+    return;
+  }
+  _benchSetSwapState('模拟点击 ' + name + '（槽位 ' + (index + 1) + '/' + items.length + '）…', 'accent');
+  let r;
+  try {
+    r = await lolAPI.benchClickSlot({
+      index, count: items.length, area: benchClickArea, perRow: benchClickPerRow
+    });
+  } catch (e) {
+    _benchSetSwapState('模拟点击异常：' + ((e && e.message) || e), 'negative');
+    return;
+  }
+  if (!r || !r.ok) {
+    _benchSetSwapState('模拟点击失败：' + ((r && r.reason) || '未知原因'), 'negative');
+    try { lolAPI.debugLog?.('[BENCH] click-swap failed reason=' + (r && r.reason)); } catch (e) {}
+    return;
+  }
+  // 点击已发出, 用 LCU 只读确认真实结果 —— 只有 session 里自己的英雄变成目标才算成功。
+  await new Promise(res => setTimeout(res, 400));
+  let confirmed = false;
+  try {
+    const sess = await lolAPI.lcuRequest('GET', '/lol-champ-select/v1/session');
+    const team = (sess && !sess.__error && Array.isArray(sess.myTeam)) ? sess.myTeam : [];
+    const self = team.find(p => p.cellId === sess.localPlayerCellId);
+    confirmed = Number(self?.championId) === Number(championId);
+  } catch (e) {}
+  if (confirmed) {
+    _benchSetSwapState('已换到 ' + name + '（模拟点击已确认）', 'positive');
+    try { lolAPI.debugLog?.('[BENCH] click-swap success champion=' + championId + ' slot=' + (index + 1)); } catch (e) {}
+    _benchAutoGrabbedSession = true;   // 兼容旧变量: 记录本局曾自动换成功
+  } else {
+    _benchSetSwapState('已点击 ' + name + '，但未确认换到（可能坐标偏移/冷却/被队友抢）——请核对客户端', 'negative');
+    try { lolAPI.debugLog?.('[BENCH] click-swap unconfirmed champion=' + championId + ' phys=' + JSON.stringify(r.phys)); } catch (e) {}
+  }
+}
+
 function benchSwapNow(championId) {
   if (!guardWrite('备战区换英雄')) return;
   _benchSwapCancel();
+  // 统一走 LCU 接口换人 (与客户端 bench/swap 接口一致)。模拟点击链路已停用, 不再分派。
   const now = Date.now();
   _benchSwapTask = {
     championId,
@@ -611,6 +691,176 @@ async function _benchSwapAttempt() {
   _benchSwapTimer = setTimeout(_benchSwapAttempt, wait);
 }
 
+// ===== 心愿解析 / 一键秒换 / 自动抢 =====
+// 心愿输入支持英雄名或数字 ID, 逗号/空格分隔; 运行时用 champNumMap 反查名字。
+function _benchParseWishInput(text) {
+  const raw = String(text || '').split(/[,，\s、]+/).map(s => s.trim()).filter(Boolean);
+  const byName = {};
+  if (champNumMap && typeof champNumMap === 'object') {
+    Object.keys(champNumMap).forEach(id => {
+      const n = champNumMap[id]?.name;
+      if (n) byName[String(n).toLowerCase()] = Number(id);
+    });
+  }
+  const ids = [];
+  raw.forEach(tok => {
+    let id = null;
+    if (/^\d+$/.test(tok)) id = Number(tok);
+    else if (byName[tok.toLowerCase()]) id = byName[tok.toLowerCase()];
+    if (id > 0 && !ids.includes(id)) ids.push(id);
+  });
+  return ids;
+}
+function saveBenchWishInput() {
+  const input = document.getElementById('benchWishInput');
+  const ids = _benchParseWishInput(input?.value);
+  _benchWishIds = ids;
+  storeSet('benchWishIds', ids.join(','));
+  const state = document.getElementById('benchWishState');
+  if (state) state.textContent = ids.length ? ('已存 ' + ids.length + ' 个心愿英雄') : '未设置心愿英雄';
+  toolMsg(ids.length ? '<span style="color:var(--positive)">心愿英雄已保存 (' + ids.length + ')</span>' : '心愿列表已清空');
+  return ids;
+}
+function _benchLoadWish() {
+  const raw = storeGet('benchWishIds');
+  _benchWishIds = String(raw || '').split(',').map(s => Number(s)).filter(n => n > 0);
+  const input = document.getElementById('benchWishInput');
+  if (input && raw) {
+    input.value = _benchWishIds.map(id => champNumMap?.[String(id)]?.name || ('#' + id)).join(', ');
+  }
+  const state = document.getElementById('benchWishState');
+  if (state) state.textContent = _benchWishIds.length ? ('已存 ' + _benchWishIds.length + ' 个心愿英雄') : '未设置心愿英雄';
+}
+
+// 从"已过门禁的可换列表"里按心愿优先级挑一个还没换到的英雄。
+// excludeId: 当前英雄, 跳过它(避免已换到后反复发起同一个)。
+// betterThanRank: 只挑优先级严格高于该名次的心愿 (-1 表示不限); 用于"已是心愿就不降优先级换"。
+function _benchPickWishTarget(excludeId, betterThanRank) {
+  if (!_benchWishIds.length) return null;
+  const usable = Array.isArray(_benchOverlayItems) ? _benchOverlayItems : [];
+  const minRank = Number.isInteger(betterThanRank) ? betterThanRank : -1;
+  for (let rank = 0; rank < _benchWishIds.length; rank++) {
+    const wishId = _benchWishIds[rank];
+    if (wishId === excludeId) continue;
+    if (minRank >= 0 && rank >= minRank) continue;   // 不比当前心愿更优先 → 跳过
+    if (usable.some(it => Number(it.id) === wishId)) return wishId;
+  }
+  return null;
+}
+
+// 当前自己的英雄 ID (未确认/开局未选时为 0)。
+function _benchCurrentChampionId(session) {
+  const s = session || _benchLastSession;
+  if (!s || !Array.isArray(s.myTeam)) return 0;
+  const mine = s.myTeam.find(p => p && p.cellId === s.localPlayerCellId);
+  return Number(mine && mine.championId) || 0;
+}
+
+// 一键秒换: 手动点按钮, 抢心愿列表里第一个当前可换的英雄; 没设心愿则抢列表第一个。
+function benchQuickSwap() {
+  if (typeof guardWrite === 'function' && !guardWrite('一键秒换')) return;
+  const items = Array.isArray(_benchOverlayItems) ? _benchOverlayItems : [];
+  if (!items.length) { toolMsg('当前没有可换的英雄'); return; }
+  const target = _benchPickWishTarget() || Number(items[0].id);
+  benchSwapNow(target);
+}
+
+// 自动换心愿: 每次选人会话更新时调用。BAN_PICK 阶段持续监听备战席,
+// 优先换到心愿列表里排名最靠前、且当前可换的英雄; 已经拿着某个心愿时, 只在有更高优先级
+// 心愿出现时才升级, 不降到低优先级。卡保护期的重试由 benchSwapNow 内部负责。
+// 真正写入前再过一次 guardWrite 合规门禁。
+function benchAutoGrabTick(session) {
+  if (!benchAutoGrabOn) return;
+  if (!_benchWishIds.length) return;                // 没设心愿, 不替用户乱换
+  if (_benchSwapTask) return;                       // 有正在进行的换人/重试任务, 不叠加
+  if (!session || !session.timer || session.timer.phase !== 'BAN_PICK') return;
+  const now = Date.now();
+  if (now - _benchAutoGrabLastAt < BENCH_AUTOGRAB_COOLDOWN_MS) return;
+
+  const currentId = _benchCurrentChampionId(session);
+  const currentRank = _benchWishIds.indexOf(currentId); // -1 = 当前英雄不在心愿里
+  // 只挑比当前心愿更优先的; 当前不是心愿时(rank=-1)任一心愿都算升级。
+  const target = _benchPickWishTarget(currentId, currentRank >= 0 ? currentRank : -1);
+  if (!target) return;                              // 心愿英雄当前都不可换 / 已是最高优先级心愿
+
+  if (typeof guardWrite === 'function' && !guardWrite('自动换心愿英雄')) return;
+  _benchAutoGrabLastAt = now;
+  _benchAutoGrabbedSession = true;
+  try { lolAPI.debugLog?.('[BENCH] auto-swap champion=' + target + ' current=' + currentId + ' currentRank=' + currentRank); } catch (e) {}
+  benchSwapNow(target);
+}
+
+function toggleBenchAutoGrab(on) {
+  benchAutoGrabOn = !!on;
+  storeSet('benchAutoGrab', benchAutoGrabOn ? '1' : '0');
+  if (!benchAutoGrabOn) { _benchAutoGrabbedSession = false; _benchSwapCancel(); }
+  const state = document.getElementById('benchAutoGrabState');
+  if (state) state.textContent = benchAutoGrabOn ? '已开启（持续自动换到心愿英雄）' : '已关闭';
+  toolMsg(benchAutoGrabOn
+    ? '<span style="color:var(--positive)">自动换已开启</span>（选人阶段持续监听备战席，按心愿优先级自动换，卡保护期重试）'
+    : '自动换已关闭');
+}
+function _benchRestoreAutoGrab() {
+  benchAutoGrabOn = storeGet('benchAutoGrab') === '1';
+  const toggle = document.getElementById('benchAutoGrabToggle');
+  if (toggle) toggle.checked = benchAutoGrabOn;
+  const state = document.getElementById('benchAutoGrabState');
+  if (state) state.textContent = benchAutoGrabOn ? '已开启（持续自动换到心愿英雄）' : '已关闭';
+  _benchLoadWish();
+  _benchRestoreSwapMode();
+}
+
+// ===== 换人方式切换 (api 默认 / click 模拟点击) =====
+function toggleBenchSwapMode(mode) {
+  // 换人方式已统一为 LCU 接口 (bench/swap), 模拟点击选项已下线。
+  // 保留该函数仅为兼容旧调用, 一律强制回 api。
+  benchSwapMode = 'api';
+  storeSet('benchSwapMode', 'api');
+  _benchRenderSwapMode();
+  toolMsg('换人统一走客户端接口（稳定）：点浮窗英雄卡片即可换人');
+}
+function _benchRenderSwapMode() {
+  const sel = document.getElementById('benchSwapMode');
+  if (sel) sel.value = benchSwapMode;
+  const tip = document.getElementById('benchSwapModeTip');
+  if (tip) tip.textContent = '接口：直接调客户端换人接口，瞬时稳定';
+}
+function _benchRestoreSwapMode() {
+  // 换人统一走接口 (bench/swap)。清掉旧版可能存下的 click 模式, 防止升级后仍从模拟点击启动。
+  benchSwapMode = 'api';
+  storeSet('benchSwapMode', 'api');
+  benchClickPerRow = Math.max(0, Math.min(20, parseInt(storeGet('benchClickPerRow'), 10) || 0));
+  try {
+    const raw = storeGet('benchClickArea');
+    benchClickArea = raw ? JSON.parse(raw) : null;
+  } catch (e) { benchClickArea = null; }
+  const perRow = document.getElementById('benchClickPerRow');
+  if (perRow) perRow.value = String(benchClickPerRow || '');
+  _benchRenderSwapMode();
+}
+function saveBenchClickCalib() {
+  const perRowEl = document.getElementById('benchClickPerRow');
+  const v = parseInt(perRowEl?.value, 10);
+  benchClickPerRow = (Number.isFinite(v) && v >= 0) ? Math.min(20, v) : 0;
+  storeSet('benchClickPerRow', String(benchClickPerRow));
+  // 区域比例输入框 (可选, 留空=用默认)
+  const str = (id) => (document.getElementById(id)?.value || '').trim();
+  const left = str('benchClickLeft'), top = str('benchClickTop'), width = str('benchClickWidth'), height = str('benchClickHeight');
+  if (left || top || width || height) {
+    const num = (x, d) => { const n = parseFloat(x); return Number.isFinite(n) ? n : d; };
+    benchClickArea = {
+      left: num(left, 0.12), top: num(top, 0.12),
+      width: num(width, 0.76), height: num(height, 0.16)
+    };
+    storeSet('benchClickArea', JSON.stringify(benchClickArea));
+    toolMsg('模拟点击校准已保存（区域 ' + [benchClickArea.left, benchClickArea.top, benchClickArea.width, benchClickArea.height].join(', ') + '）');
+  } else {
+    benchClickArea = null;
+    storeSet('benchClickArea', '');
+    toolMsg('模拟点击校准已重置为默认区域');
+  }
+}
+
 // 浮窗点击 -> 直接复用主窗口那条换人流程 (guardWrite 门禁 / 重试 / 合规拦截都在里面)。
 // 绝不能让浮窗自己再写一套请求逻辑, 否则两处行为会分叉, 合规模式也可能被绕过。
 if (window.lolAPI && lolAPI.onOverlaySwap) {
@@ -631,6 +881,7 @@ function handleChampSelectEvent(session) {
   updateHexRecommendationContext(session); // 海斗强化页跟随当前锁定/悬停英雄刷新
   benchAlertWatch(session);        // 备战区倒计时提醒 (纯本地提示, 不写入客户端)
   benchRenderSwapButtons(session); // 可换英雄按钮 (点击才写入, 受合规模式门禁)
+  benchAutoGrabTick(session);      // 自动换心愿 (默认关, BAN_PICK 持续监听按优先级换, 受合规门禁)
   _benchRenderDiag(session);       // 数据源诊断行
   // 阶段刚切进 BAN_PICK 时强制重拉: 抽卡池这时候才可能有值, 而 WS 那边只推节点级事件,
   // 没有子资源事件可以依赖 (见 main/lcu-ws.js 的 FORWARD_URIS 注释)。

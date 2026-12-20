@@ -468,9 +468,10 @@ function drawTimelineChart(chart) {
       const cText = css.getPropertyValue('--text-muted').trim() || '#888';
       const cFont = css.getPropertyValue('font-family').trim() || 'sans-serif';
       const cWin = css.getPropertyValue('--positive').trim() || '#27ae60';
+      const cLose = css.getPropertyValue('--negative').trim() || '#e74c3c';
       ctx.clearRect(0, 0, W, H);
-      // 网格
-      ctx.strokeStyle = 'rgba(128,128,140,0.18)';
+      // 竖向时间网格
+      ctx.strokeStyle = 'rgba(128,128,140,0.16)';
       ctx.lineWidth = 1;
       for (const gm of [5, 10, 15, 20, 25, 30, 35, 40]) {
         if (gm > tMax) break;
@@ -478,30 +479,69 @@ function drawTimelineChart(chart) {
         ctx.fillStyle = cText; ctx.font = '10px ' + cFont; ctx.textAlign = 'center';
         ctx.fillText(gm + '分', x(gm), H - 4);
       }
+      // 横向差值网格 ( 上正下负的刻度线, 让"领先多少"能读出来)
+      const zeroInView = yLo < 0 && yHi > 0;
+      ctx.strokeStyle = 'rgba(128,128,140,0.1)';
+      ctx.setLineDash([3, 3]);
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const gy = padT + frac * (H - padT - padB);
+        ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
+      }
+      ctx.setLineDash([]);
       // 零轴: 改成贴合数据后它有可能落在图外, 越界就不画
-      if (yLo < 0 && yHi > 0) {
-        ctx.strokeStyle = 'rgba(128,128,140,0.4)';
+      if (zeroInView) {
+        ctx.strokeStyle = 'rgba(128,128,140,0.45)';
+        ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(padL, y(0)); ctx.lineTo(W - padR, y(0)); ctx.stroke();
       }
       // 经济差折线 (降采样到 120 点)
       const step = Math.max(1, Math.floor(diffs.length / 120));
+      const sampled = [];
+      for (let i = 0; i < diffs.length; i += step) sampled.push(diffs[i]);
+      const lastD = diffs[diffs.length - 1];
+      if (sampled[sampled.length - 1] !== lastD) sampled.push(lastD);
+      // 面积填充: 折线到零轴之间按正/负分别着语义色, 领先/落后一眼可分
+      if (sampled.length > 1) {
+        const baselineY = zeroInView ? y(0) : (lo >= 0 ? H - padB : padT);
+        const traceArea = () => {
+          ctx.beginPath();
+          ctx.moveTo(x(sampled[0].t), baselineY);
+          for (const d of sampled) ctx.lineTo(x(d.t), y(d.diff));
+          ctx.lineTo(x(sampled[sampled.length - 1].t), baselineY);
+          ctx.closePath();
+        };
+        if (zeroInView) {
+          // 正区 (蓝方领先) 绿, 负区 (红方领先) 红, 用裁剪分块填充
+          ctx.save();
+          ctx.beginPath(); ctx.rect(padL, padT, W - padL - padR, Math.max(0, baselineY - padT)); ctx.clip();
+          traceArea(); ctx.fillStyle = hexA(cWin, .18); ctx.fill();
+          ctx.restore();
+          ctx.save();
+          ctx.beginPath(); ctx.rect(padL, baselineY, W - padL - padR, Math.max(0, H - padB - baselineY)); ctx.clip();
+          traceArea(); ctx.fillStyle = hexA(cLose, .18); ctx.fill();
+          ctx.restore();
+        } else {
+          traceArea();
+          ctx.fillStyle = hexA(lo >= 0 ? cWin : cLose, .14);
+          ctx.fill();
+        }
+      }
+      // 折线本体
       ctx.beginPath();
       let first = true;
-      for (let i = 0; i < diffs.length; i += step) {
-        const d = diffs[i];
+      for (const d of sampled) {
         if (first) { ctx.moveTo(x(d.t), y(d.diff)); first = false; }
         else ctx.lineTo(x(d.t), y(d.diff));
       }
-      const lastD = diffs[diffs.length - 1];
-      ctx.lineTo(x(lastD.t), y(lastD.diff));
-      ctx.strokeStyle = cWin; ctx.lineWidth = 1.6; ctx.stroke();
-      // 击杀事件点
+      ctx.strokeStyle = cWin; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
+      // 击杀事件点 ( 描边实心点, 蓝/红语义色)
       for (const k of (chart.kills || [])) {
         const at = diffs.reduce((best, d) => (Math.abs(d.t - k.t) < Math.abs(best.t - k.t) ? d : best), diffs[0]);
         ctx.beginPath();
-        ctx.arc(x(at.t), y(at.diff), 2.5, 0, Math.PI * 2);
+        ctx.arc(x(at.t), y(at.diff), 3, 0, Math.PI * 2);
         ctx.fillStyle = k.team === 100 ? '#5b9bd5' : '#e05555';
         ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke();
       }
       // 图例
       ctx.font = '10px ' + cFont; ctx.textAlign = 'left';
@@ -531,6 +571,27 @@ if (typeof window !== 'undefined' && !window.__poroTlResizeBound) {
   });
 }
 function fmtGoldShort(v) { return v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v); }
+// 主题色 (可能是 #rgb / #rrggbb / rgb() / 具名) → 带 alpha 的 rgba, 用于曲线面积填充。
+// 解析失败时退回中性灰, 绝不让坏颜色把整块画面画没。
+function hexA(color, alpha) {
+  const c = String(color || '').trim();
+  let m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (m) {
+    const n = parseInt(m[1], 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+  }
+  m = /^#([0-9a-f]{3})$/i.exec(c);
+  if (m) {
+    const r = parseInt(m[1][0] + m[1][0], 16), g = parseInt(m[1][1] + m[1][1], 16), b = parseInt(m[1][2] + m[1][2], 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  m = /^rgba?\(([^)]+)\)$/i.exec(c);
+  if (m) {
+    const p = m[1].split(',').map(s => s.trim());
+    if (p.length >= 3) return `rgba(${parseInt(p[0], 10) || 0},${parseInt(p[1], 10) || 0},${parseInt(p[2], 10) || 0},${alpha})`;
+  }
+  return `rgba(128,128,140,${alpha})`;
+}
 
 // ========== AI 复盘 ==========
 // 复盘风格: 只改口吻, 不放松事实约束 —— 每条都必须落在数据上, 不做无依据的评价。

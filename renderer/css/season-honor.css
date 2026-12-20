@@ -1,0 +1,52 @@
+/* 上赛季最高段位 + 英雄荣誉里程碑。纯增量覆盖层，不动原样式。 */
+
+/* 段位卡下方的"上赛季最高"小字。克制、不抢当前段位视觉。 */
+.rank-card-past {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: var(--fs-xs, 11px);
+  color: var(--text-muted, #9fb0bf);
+  letter-spacing: .01em;
+}
+
+/* 英雄详情弹窗里的"我的荣誉"卡片。复用 opgg-box 的视觉语言，保持一致。 */
+.honor-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+body.dark .honor-box { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.1); }
+.honor-box h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #e8eef4);
+}
+.honor-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.honor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
+  color: var(--text-secondary, #cbd5e0);
+}
+.honor-chip b { color: var(--accent, #3fd0d4); font-weight: 700; font-variant-numeric: tabular-nums; }
+.honor-chip.hot { background: rgba(74, 222, 128, 0.12); }
+.honor-chip.hot b { color: #4ade80; }
+.honor-note {
+  margin-top: 7px;
+  font-size: 10px;
+  color: var(--text-muted, #8a99a8);
+  line-height: 1.5;
+}
+.honor-empty { font-size: 11px; color: var(--text-muted, #8a99a8); }

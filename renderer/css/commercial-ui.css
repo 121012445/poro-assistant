@@ -1,0 +1,74 @@
+/* ============================================================================
+   Poro — 商业版质感层 (commercial-ui.css)
+   ----------------------------------------------------------------------------
+   五个维度一次性提升, 只改视觉呈现, 不动任何 DOM 结构与交互逻辑。
+   加载在 css 链最后。关键原则: 复用现有语义令牌 (--bg-*/--text-*/--accent/
+   --fs-*/--border-strong), 不另造令牌, 避免加深"多套变量"的混乱。
+     ① 色彩令牌: 统一描边/表面用现有令牌, 消除硬编码。
+     ② 字体层级: 复用 --fs-* 字阶, 全局数字等宽。
+     ③ 卡片留白: 统一圆角/描边/悬停抬升 (选择器对准真实存在的卡片类)。
+     ④ 数据可视化: 数值强调、表格斑马纹、语义色对齐。
+     ⑤ 动效反馈: 页面淡入、按钮微反馈、骨架屏微光, 遵守 reduced-motion。
+   明暗主题自动适配 (body.dark 变量); 不改胜负配色 (沿用现有 semantic 色)。
+   ========================================================================== */
+
+/* ---------- ① 色彩令牌精炼 ---------- */
+/* 面板/区块统一用"极淡令牌描边 + 中性表面", 深浅主题各取各的变量值。
+   只作用于外层容器, 不动按钮/输入框这些已有独立规范的控件。 */
+:root { --cu-radius: 12px; --cu-radius-sm: 8px; }
+.tool-card, .stat-card, .hx-card, .home-fun-card, .rv-box, .ogd-wrap,
+.ad-panel, .rp-panel, .ms-panel, .lpc-panel, .rbk-panel, .rm-panel {
+  border: 1px solid var(--border) !important;
+}
+
+/* ---------- ② 字体层级 (复用 --fs-* 字阶) ---------- */
+/* 全局数字等宽: 战绩/胜率/时间戳纵向对齐, 是"专业感"最直接的来源。 */
+body, .page, table, .num, .hstat, .ako-big, .hc-value { font-variant-numeric: tabular-nums; }
+/* 页面标题与副标题统一到既有字阶, 不再散落写法。 */
+.page-header h1, .page-header h2 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.01em; }
+.page-header .page-sub, .page-sub { font-size: var(--fs-md); color: var(--text-secondary); }
+
+/* ---------- ③ 卡片与留白 ---------- */
+/* 统一圆角 (真实存在的卡片类)。用 --cu-radius 保持单点可调。 */
+.tool-card, .kpi-card, .stat-card, .hx-card, .chg-card, .home-fun-card,
+.automation-mode-card, .rv-box, .ogd-wrap {
+  border-radius: var(--cu-radius) !important;
+}
+/* 悬停微抬升: 只对可交互卡片, 商业应用常见的克制反馈。 */
+.tool-card, .chg-card {
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.tool-card:hover, .chg-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+  border-color: var(--accent) !important;
+}
+
+/* ---------- ④ 数据可视化 ---------- */
+/* 数值强调: 复用 --fs-2xl 字阶, 让关键指标一眼可见。只对真实数值类生效。 */
+.hc-value, .ako-big { font-size: var(--fs-2xl); font-weight: 600; letter-spacing: -.02em; }
+/* 表格斑马纹 + 悬停高亮: 长表格可读性提升, 不完全依赖颜色传达信息。 */
+table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--bg-hover) 45%, transparent); }
+table tbody tr:hover { background: var(--bg-hover); }
+/* 语义色与令牌对齐: 保持现有色值, 只把零散的正负类名收敛到语义令牌。 */
+.pos, .up, .win { color: var(--positive) !important; }
+.neg, .down, .lose { color: var(--negative) !important; }
+
+/* ---------- ⑤ 动效与反馈 ---------- */
+/* 页面切换动画沿用 v6.css 已有的 v6PageIn (更精致), 不覆盖, 避免降级。 */
+/* 工具卡片按钮微反馈: 按下的轻微缩放, 让点击"有手感"。限定范围避免误伤窗口控制按钮。 */
+.tool-card:active, .chg-card:active { transform: scale(.99); }
+/* 骨架屏微光: 加载占位更像商业应用。 */
+.skel-row, .skeleton { 
+  background: linear-gradient(90deg, var(--bg-hover) 25%, var(--bg-secondary) 50%, var(--bg-hover) 75%);
+  background-size: 200% 100%;
+  animation: cuShimmer 1.4s ease-in-out infinite;
+}
+@keyframes cuShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* 无障碍底线: 尊重系统"减少动态效果"。 */
+@media (prefers-reduced-motion: reduce) {
+  .skel-row, .skeleton { animation: none !important; }
+  .tool-card, .chg-card { transition: none !important; }
+  .tool-card:hover, .chg-card:hover, .tool-card:active, .chg-card:active { transform: none !important; }
+}

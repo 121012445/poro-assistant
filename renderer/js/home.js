@@ -90,8 +90,28 @@ function rankPromoHtml(q) {
     + '<span>' + label + '</span></div>';
 }
 
+// 取"上赛季最高段位": 优先 LCU 顶层字段, 再退回 queueMap 单双排项里的
+// highestRankedEntry.previousSeasonEndTier/ Division(缓存路径也保留 queueMap, 不会丢)。
+function seasonHighFromRanked(ranked) {
+  if (!ranked) return null;
+  let tier = ranked.highestPreviousSeasonEndTier || '';
+  let division = ranked.highestPreviousSeasonEndDivision || '';
+  const solo = ranked.queueMap && ranked.queueMap.RANKED_SOLO_5x5;
+  if ((!tier || !division) && solo) {
+    const hre = solo.highestRankedEntry || {};
+    tier = tier || hre.previousSeasonEndTier || hre.previousSeasonHighestTier || solo.previousSeasonEndTier || '';
+    division = division || hre.previousSeasonEndDivision || hre.previousSeasonHighestDivision || solo.previousSeasonEndDivision || '';
+  }
+  return tier ? { tier, division } : null;
+}
+
 // 段位卡片 (统一用 home-ranks 大卡片, 与 premium 设计一致; 旧 rank-mini 已弃用)
-function renderRankCards(queues) {
+// seasonHigh: { tier, division }, 只在自己+有值时显示。
+function renderRankCards(queues, seasonHigh) {
+  const pastTier = seasonHigh && seasonHigh.tier ? rankTierCN(seasonHigh.tier) : '';
+  const pastLine = pastTier
+    ? `<div class="rank-card-past">上赛季最高 ${escapeHtml(pastTier)} ${escapeHtml(seasonHigh.division || '')}</div>`
+    : '';
   return RANK_QUEUE_LABELS.map(([queueKey, label]) => {
     const q = queues ? queues[queueKey] : null;
     if (!q || !q.tier) {
@@ -99,7 +119,7 @@ function renderRankCards(queues) {
       const prov = q && (q.isProvisional || Number(q.provisionalGamesRemaining) > 0);
       const rem = prov ? (Number(q.provisionalGamesRemaining) || 0) : 0;
       const text = prov ? ('未定级' + (rem > 0 ? ` · 剩${rem}场` : '')) : '无排位';
-      return `<div class="rank-card"><div class="rank-card-label">${label}</div><div class="rank-card-tier is-unranked">${text}</div></div>`;
+      return `<div class="rank-card"><div class="rank-card-label">${label}</div><div class="rank-card-tier is-unranked">${text}</div>${queueKey === 'RANKED_SOLO_5x5' ? pastLine : ''}</div>`;
     }
     const t = rankTierCN(q.tier);
     const lp = q.leaguePoints || 0;
@@ -109,6 +129,7 @@ function renderRankCards(queues) {
       <div class="rank-card-label">${label}</div>
       <div class="rank-card-tier" data-tier="${q.tier}">${t} ${q.division || ''}</div>
       <div class="rank-card-record"><span class="v-k">${q.wins || 0}</span>胜 <span class="v-d">${q.losses || 0}</span>负 · <span class="${wr >= 50 ? 'v-k' : 'v-d'}">${wr}%</span> · ${lp}LP</div>
+      ${queueKey === 'RANKED_SOLO_5x5' ? pastLine : ''}
       ${rankPromoHtml(q)}
     </div>`;
   }).join("");
@@ -2831,7 +2852,8 @@ function renderEmptyPlayerHome(panel, s, isSelf, server, ranked, message, canRet
     ? summonerDisplayName(s)
     : (s.gameName || s.displayName || s.name || '未知玩家') + (s.tagLine ? '#' + s.tagLine : '');
   const icon = s.profileIconId >= 0 ? profileIcon(s.profileIconId) : placeholder((s.gameName || '?')[0]);
-  const rankHtml = renderRankCards(ranked?.queueMap || {});
+  const seasonHigh = isSelf ? seasonHighFromRanked(ranked) : null;
+  const rankHtml = renderRankCards(ranked?.queueMap || {}, seasonHigh);
   panel.innerHTML = `
     <div class="home-layout">
       ${homeSearchMarkup('输入名字搜索 (好友/最近对局的人)；输 名字# 可按 Tag 筛选')}
@@ -3744,7 +3766,10 @@ async function loadHomeStats(force, opts) {
         try { writeHomeCacheEntry(cacheKey,JSON.stringify(payload)); } catch(e) {}
         if(isSelf) writeHomeSelfCache(includePractice,payload).catch(()=>{});
         const ranksEl=panel.querySelector('.home-ranks');
-        if(ranksEl) ranksEl.innerHTML=renderRankCards(rv.queueMap);
+        if(ranksEl) {
+          const seasonHigh = isSelf ? seasonHighFromRanked(rv) : null;
+          ranksEl.innerHTML=renderRankCards(rv.queueMap, seasonHigh);
+        }
       }
       const chipsEl=panel.querySelector('.home-mmr');
       if(chipsEl) chipsEl.innerHTML=renderHomeMmr(buildHomeMmr(ranked?.queueMap||{},modeStats,wr,s),ranked,rankFromCache,false,homeProfileCrossRegion());

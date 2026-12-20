@@ -1,0 +1,22 @@
+/* ============================================================================
+   Poro — 回归修复层
+   ----------------------------------------------------------------------------
+   修正 commercial-ui.css 引入的两处视觉回归, 加载在最后覆盖:
+     ① .ako-big 被误从 16px 拉到 24px, 战绩统计数字过大 -> 恢复原尺寸。
+     ② 战绩详情(.og-game-detail)里海克斯 .ak-aug 被压到 10px/图标14px, 看不清
+        -> 提到 11px/图标16px, 并提高文字对比度。
+   只改这两处, 不动其余任何样式。
+   ========================================================================== */
+
+/* ① 战绩统计数字恢复原本 16px (commercial-ui.css 曾误设为 var(--fs-2xl)=24px) */
+.ako-big { font-size: 16px !important; font-weight: 700 !important; letter-spacing: normal !important; }
+.hc-value { font-size: var(--fs-lg) !important; }
+
+/* ② 战绩详情海克斯强化可读性: 字号/图标放大 + 文字提亮 */
+.og-game-detail .ak-aug { height: 20px !important; padding: 0 5px 0 3px !important; font-size: 11px !important; }
+.og-game-detail .ak-aug img { width: 16px !important; height: 16px !important; }
+.og-game-detail .ak-aug span { font-size: 11px !important; font-weight: 600 !important; color: var(--text-primary) !important; }
+/* 稀有度文字保留语义色但提亮一档, 避免棱彩/黄金在深色背景下发灰 */
+.og-game-detail .ak-aug[data-r="白银"] span { color: #b9c6d6 !important; }
+.og-game-detail .ak-aug[data-r="黄金"] span { color: #e8bd5e !important; }
+.og-game-detail .ak-aug[data-r="棱彩"] span { color: #d0a6f7 !important; }

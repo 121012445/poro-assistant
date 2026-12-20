@@ -125,7 +125,7 @@
         <div class="mp-id">
           <div class="mp-name" title="${esc(p.name || '')}">${esc(p.name || '未知')}</div>
           <div class="mp-kda"><b>${p.k}</b> / <b>${p.d}</b> / <b>${p.a}</b></div>
-          <div class="mp-sub">${kda} KDA · ${pos}${kp ? ' · 参团 ' + kp + '%' : ''}</div>
+          <div class="mp-sub"><span>${kda} KDA${pos ? ' · ' + pos : ''}</span>${kp ? '<span>参团 ' + kp + '%</span>' : ''}</div>
         </div>
       </div>
       <div class="mp-augs">${augRows(p)}</div>

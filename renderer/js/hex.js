@@ -6,7 +6,7 @@ if (typeof poroIcon !== 'function') { globalThis.poroIcon = () => '<svg class="p
 // 因此 index.html 中必须排在 app.js 之前加载。
 
 // ========== 海克斯大乱斗强化 (HexBox 式自采样本库) ==========
-// 样本来源: SGP 战绩 SUMMARY 的 playerAugment1-6 (queueId 2400), 随战绩查询自动积累
+// 样本数据: 战绩 SUMMARY 的 playerAugment1-6 (queueId 2400), 随战绩查询自动积累
 // 名称/图标: CommunityDragon cherry-augments.json (zh_cn 优先)
 // 内置表 (assets/augments-meta.js, 随包分发): 启动时就有名称与图标地址,
     // 不用等 CommunityDragon —— 统计卡片的强化行以前在"还没拉完/拉失败"时是空的。
@@ -21,6 +21,9 @@ let hexRecommendContext = { isHex: false, champId: 0, queueId: 0, checkedAt: 0, 
 let _hexContextToken = 0;
 let hexDataScope = 'all';
 let hexBrowseStage = 'all';
+// 手动选英雄(不在游戏中也能查适配海克斯): 0=未选, 否则是英雄数字 ID。
+// 与 hexRecommendContext.champId(游戏内自动识别)互不覆盖: 手动优先, 进游戏自动识别时让位。
+let hexManualChampId = 0;
 let hexWinStats = { championId: 0, scope: 'all', loading: false, data: null, error: '', requestId: 0 };
 
 function setHexDataScope(scope) {
@@ -35,6 +38,76 @@ function setHexDataScope(scope) {
 function setHexBrowseStage(stage) {
   hexBrowseStage = ['1', '2', '3', '4'].includes(String(stage)) ? String(stage) : 'all';
   renderHexList();
+}
+
+// ---------- 手动选英雄(不在游戏中也能查适配海克斯) ----------
+// 不在海克斯大乱斗对局里时, 玩家可自己选一个英雄, 查看该英雄适配的强化胜率排序。
+function setHexManualChampion(id) {
+  hexManualChampId = Math.max(0, Number(id) || 0);
+  try { storeSet('hexManualChamp', hexManualChampId ? String(hexManualChampId) : ''); } catch (e) {}
+  if (hexManualChampId) loadHexWinStats(hexManualChampId);
+  renderHexList();
+}
+function clearHexManualChampion() { setHexManualChampion(0); }
+// 英雄字典懒加载: 启动时 allChampions 可能还没拉取完(或没连客户端), 这里主动补一次。
+// 用主进程已有的 gamedata 缓存, 不额外增加网络请求。
+let hexChampDictLoading = false;
+async function ensureHexChampDict() {
+  ensureChampMap();
+  if (champNumMap && Object.keys(champNumMap).length) return true;
+  if (hexChampDictLoading) return false;
+  if (!lolAPI || typeof lolAPI.getChampions !== 'function') return false;
+  hexChampDictLoading = true;
+  try {
+    const res = await lolAPI.getChampions();
+    const champs = res?.champions || {};
+    if (Object.keys(champs).length) {
+      allChampions = champs;
+      champNumMap = {};
+      // DDragon 的 name 是称号(疾风剑豪/盲僧), title 才是常用名(亚索/李青)。
+      // 两个都存, 搜索时两个都能匹配。
+      Object.keys(champs).forEach(k => {
+        champNumMap[champs[k].key] = { id: k, name: champs[k].name, title: champs[k].title || '' };
+      });
+      return true;
+    }
+  } catch (e) {}
+  finally { hexChampDictLoading = false; }
+  return false;
+}
+
+// 渲染英雄选择器的候选列表(按名字/ID过滤; 字典来自 allChampions, 缺失时懒加载)
+async function renderHexChampPicker(query) {
+  const box = document.getElementById('hexChampHits');
+  if (!box) return;
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) { box.innerHTML = ''; box.hidden = true; return; }
+  await ensureHexChampDict();
+  const entries = Object.keys(champNumMap || {}).map(id => ({
+    id: +id,
+    name: champNumMap[id]?.name || '',
+    title: champNumMap[id]?.title || '',
+    key: champNumMap[id]?.id || ''
+  }))
+    // DDragon: name=称号(疾风剑豪), title=常用名(亚索)。两个都匹配, 用户怎么叫都能搜到。
+    .filter(c => (c.name || c.title) && (
+      c.name.toLowerCase().includes(q) || c.title.toLowerCase().includes(q) || String(c.id) === q
+    ))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    .slice(0, 40);
+  box.hidden = false;
+  box.innerHTML = entries.length
+    ? entries.map(c => '<button type="button" class="hex-champ-hit" data-id="' + c.id + '">' +
+        (c.key ? '<img src="' + escapeHtml(champImg(c.id)) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+        '<span>' + escapeHtml(c.name) + (c.title && c.title !== c.name ? ' · ' + escapeHtml(c.title) : '') + '</span></button>').join('')
+    : '<div class="hex-champ-none">没有匹配的英雄</div>';
+  Array.from(box.querySelectorAll('.hex-champ-hit')).forEach(btn => {
+    btn.addEventListener('click', () => {
+      setHexManualChampion(btn.getAttribute('data-id'));
+      const input = document.getElementById('hexChampSearch');
+      if (input) { input.value = ''; box.innerHTML = ''; box.hidden = true; }
+    });
+  });
 }
 const HEX_RARITY_CN = { kSilver: '白银', kGold: '黄金', kPrismatic: '棱彩', kNone: '' };
 
@@ -136,7 +209,7 @@ const HEX_AUG_META_CACHE_KEY = 'poro.hexAugMeta.v1';
 let _hexAugFetching = null;
 let _hexAugLastTryAt = 0;
 
-// 强化元数据 (id -> 名称/图标) 只来源 CommunityDragon 的 cherry-augments.json。
+// 强化元数据 (id -> 名称/图标) 由强化元数据表提供 (cherry-augments)。
 // 2026-09-28 教训: 用户在"重连进对局"的同时启动应用, 启动那一瞬间拉取失败,
 // 而这里原本只在启动时拉一次、没有重试也没有兜底 —— 整个会话强化列表一直是空的,
 // 三选一识别全程报"强化图标资料尚未加载"。现在三层防御:
@@ -466,13 +539,15 @@ let _augmentActiveUntil = 0;             // 此刻之前保持高频扫描 (见 
 let _augmentNonHexStreak = 0;
 let _augmentNonHexLastCheckedAt = 0;
 let _augmentPausedNonHex = false;
-const AUGMENT_SCAN_ACTIVE_MS = 500;
-const AUGMENT_SCAN_IDLE_MS = 1200;
+const AUGMENT_SCAN_ACTIVE_MS = 400;
+const AUGMENT_SCAN_IDLE_MS = 700;
 const AUGMENT_SCAN_ACTIVE_HOLD_MS = 4000;
 const AUGMENT_NON_HEX_CHECKS_TO_PAUSE = 5;
 const AUGMENT_OFFER_MEMORY_MS = 6500;
-const AUGMENT_LAYOUT_MISSES_TO_HIDE = 3;
-const AUGMENT_MIN_VISIBLE_MS = 1800;
+const AUGMENT_LAYOUT_MISSES_TO_HIDE = 2;
+// 选完卡后浮窗滞留时间下限: 降到 500ms(原 900)。接口确认已选数量增加时会走更快的
+// 立即隐藏通道, 这里只兜底"接口没给强化字段"的纯视觉判定场景。
+const AUGMENT_MIN_VISIBLE_MS = 500;
 let _augmentCurrentStage = 1;
 let _augmentKnownSelectedIds = [];
 let _augmentShownSelectedCount = null;
@@ -500,7 +575,9 @@ function augmentStageFromLevel(level) {
 async function probeLiveAugmentState(force = false) {
   const now = Date.now();
   const generation = _augmentScanGeneration;
-  if (!force && now - _augmentLiveProbe.checkedAt < 1200) return _augmentLiveProbe.pending || _augmentLiveProbe.state;
+  // 选完卡后靠 Live Client Data 的已选数量变化立即隐藏浮窗; 节流从 1200ms 降到 400ms,
+  // 让"已选强化 +1"最快 0.4 秒内被发现, 而不是选完还要等 1.2 秒。这是本地 LCU 请求, 开销很小。
+  if (!force && now - _augmentLiveProbe.checkedAt < 400) return _augmentLiveProbe.pending || _augmentLiveProbe.state;
   if (_augmentLiveProbe.pending) return _augmentLiveProbe.pending;
   _augmentLiveProbe.pending = (async () => {
     let itemIds = [];
@@ -618,12 +695,12 @@ async function loadAugmentOverlayLayout() {
     const layout = await lolAPI.getAugmentOverlayLayout();
     const anchor = document.getElementById('augmentOverlayAnchor');
     const scale = document.getElementById('augmentOverlayScale');
-    if (anchor) anchor.value = layout?.anchor || 'top-left';
+    if (anchor) anchor.value = layout?.anchor || 'above-cards';
     if (scale) scale.value = String(layout?.scale || 1);
   } catch (e) {}
 }
 async function saveAugmentOverlayLayout() {
-  const anchor = document.getElementById('augmentOverlayAnchor')?.value || 'top-left';
+  const anchor = document.getElementById('augmentOverlayAnchor')?.value || 'above-cards';
   const scale = Number(document.getElementById('augmentOverlayScale')?.value) || 1;
   const result = await lolAPI.setAugmentOverlayLayout({ anchor, scale });
   if (result?.__error) showToast('浮窗布局保存失败: ' + result.__error, 'negative');
@@ -832,19 +909,28 @@ async function scanCurrentAugmentOffers(manual = false, chain = 0) {
     for (const offer of (result.offers || [])) {
       const slot = Number(offer?.slot);
       if (!offer?.accepted || !offer?.name || slot < 0 || slot > 2) continue;
-      if (offer.confirmedBy === 'ocr' || offer.confirmedBy === 'ocr-shard' || !offer.confirmedBy) {
+      // 单帧 vs 两帧确认分级:
+      //   · 精确 OCR(完整名称/唯一说明短语命中, matchKind=exact) 与碎片卡 —— 证据充分, 单帧即确认,
+      //     省掉连续两帧的抓屏+OCR(实测每轮约 1 秒, 这是"识别慢"的主因)。
+      //   · 高置信视觉(vision-safe, 已过 score≥门槛 且 margin≥门槛) —— 同样单帧确认。
+      //   · 模糊 OCR(形近字/缺字猜测, matchKind=fuzzy) 与其它弱视觉 —— 保持两帧, 防棱彩光效误判。
+      const kind = String(offer.confirmedBy || '');
+      const isExactOcr = (kind === 'ocr' || kind === 'ocr-shard' || !kind) && offer.matchKind === 'exact';
+      const isShard = kind === 'ocr-shard';
+      const isSafeVision = kind === 'vision-safe';
+      if (kind === 'ocr' || kind === 'ocr-shard' || !kind) {
         const previous = _augmentOcrMemory.get(slot);
         const hits = previous && previous.name === offer.name && now - previous.seenAt <= AUGMENT_OFFER_MEMORY_MS ? previous.hits + 1 : 1;
         _augmentOcrMemory.set(slot, { name: offer.name, hits, seenAt: now });
-        if (hits >= 2) {
-          _augmentOfferMemory.set(slot, Object.assign({}, offer, { seenAt: now, confirmedBy: 'ocr-repeat' }));
+        if (hits >= 2 || isExactOcr || isShard) {
+          _augmentOfferMemory.set(slot, Object.assign({}, offer, { seenAt: now, confirmedBy: isExactOcr ? 'ocr-exact' : 'ocr-repeat' }));
           _augmentVisionMemory.delete(slot);
         }
-      } else if (String(offer.confirmedBy || '').startsWith('vision')) {
+      } else if (kind.startsWith('vision')) {
         const previous = _augmentVisionMemory.get(slot);
         const hits = previous && previous.name === offer.name && now - previous.seenAt <= AUGMENT_OFFER_MEMORY_MS ? previous.hits + 1 : 1;
         _augmentVisionMemory.set(slot, { name: offer.name, hits, seenAt: now });
-        if (hits >= 2) _augmentOfferMemory.set(slot, Object.assign({}, offer, { seenAt: now, confirmedBy: 'vision-repeat' }));
+        if (hits >= 2 || isSafeVision) _augmentOfferMemory.set(slot, Object.assign({}, offer, { seenAt: now, confirmedBy: isSafeVision ? 'vision-safe-1' : 'vision-repeat' }));
       }
     }
     for (const [slot, offer] of _augmentOfferMemory) {
@@ -853,17 +939,22 @@ async function scanCurrentAugmentOffers(manual = false, chain = 0) {
     for (const [slot, vote] of _augmentOcrMemory) if (now - vote.seenAt > AUGMENT_OFFER_MEMORY_MS) _augmentOcrMemory.delete(slot);
     for (const [slot, vote] of _augmentVisionMemory) if (now - vote.seenAt > AUGMENT_OFFER_MEMORY_MS) _augmentVisionMemory.delete(slot);
     const detected = [0, 1, 2].map(slot => _augmentOfferMemory.get(slot)).filter(Boolean);
-    const uniqueNames = new Set(detected.map(x => x.name));
     const seenTimes = detected.map(x => x.seenAt);
     const sameRound = seenTimes.length === 3 && Math.max(...seenTimes) - Math.min(...seenTimes) <= AUGMENT_OFFER_MEMORY_MS;
-    if (detected.length !== 3 || uniqueNames.size !== 3 || !sameRound) {
+    // 只要求三个 slot 都有确认结果且同轮。旧版还要求 uniqueNames.size===3, 但 slot 本就
+    // 一一对应三张卡; 当 OCR 把不同卡识别成同名(如三张属性碎片都叫"获得属性锻造器")或
+    // 视觉把两张卡认成同一英雄时, 该门禁会误判为"没识别到"而整轮隐藏浮窗 —— 这正是
+    // "刷新时偶尔消失"的根因。展示层按 slot 逐条构造, 不依赖名字互异, 故取消该限制。
+    if (detected.length !== 3 || !sameRound) {
       _augmentScanFailures++;
       await restoreAugmentOverlayIfNeeded();
-      // "同一槽位跨两帧同名才入选"是准确率门槛, 但两帧之间白等扫描循环的 500ms
-      // 纯属浪费 —— 尤其手动重扫(F6)时卡片就在画面上, 玩家正等着结果。
-      // 这里立刻补采一帧把确认补齐(只补一次, 用 chain 防自旋):
-      // 一轮实测约 0.6s(抓屏+视觉 0.5s + OCR 0.13s), 补帧后确认延迟从 ~2.2s 降到 ~1.2s。
-      if ((manual || chain > 0) && chain < 1 && generation === _augmentScanGeneration) {
+      // "同一槽位跨两帧同名才入选"是准确率门槛, 但两帧之间白等扫描循环的间隔
+      // 纯属浪费 —— 尤其卡片刚出现的首帧, 玩家正等着结果。
+      // 只要本轮已识别到至少一张卡(detected.length>0)就立刻补采一帧把确认补齐
+      // (只补一次, 用 chain 防自旋): 首帧读到卡片但 hits 还不够时, 补帧能在
+      // 下一帧直接满足两帧确认, 识别延迟从 ~2 轮降到 1 轮。
+      // 完全没识别到卡(detected=0)时不补, 避免对布局误判的画面高频空转。
+      if (detected.length > 0 && chain < 1 && generation === _augmentScanGeneration) {
         setTimeout(() => {
           if (generation !== _augmentScanGeneration) return;
           scanCurrentAugmentOffers(false, chain + 1).catch(() => {});
@@ -1083,7 +1174,9 @@ function renderHexList(filter = "") {
   if (!el) return;
   const context = document.getElementById('hexContext');
   const isHex = !!hexRecommendContext.isHex;
-  const championId = isHex ? +hexRecommendContext.champId || 0 : 0;
+  // 手动选英雄优先: 不在游戏中也能查适配海克斯。游戏中自动识别时, 自动结果优先。
+  const championId = isHex ? (+hexRecommendContext.champId || hexManualChampId) : hexManualChampId;
+  const manualMode = !isHex && hexManualChampId > 0;
   // 没有英雄就没有数据：把统计条、数据筛选、搜索行收起来，别让一页控件
   // 围着一个空列表转。浮窗设置保留（不进游戏时正是调它的时机）。
   const hexPage = document.getElementById('page-hex');
@@ -1094,9 +1187,9 @@ function renderHexList(filter = "") {
   if (championId && hexWinStats.championId !== championId) loadHexWinStats(championId);
   const published = hexWinStats.championId === championId ? hexWinStats.data : null;
   if (context) {
-    if (!isHex) {
+    if (!isHex && !championId) {
       context.className = 'hex-context waiting';
-      context.innerHTML = '<div class="hex-context-mark">' + poroIcon('hourglass') + '</div><div><b>等待海克斯大乱斗选人</b><span>进入模式后会自动识别当前所选英雄，并按英雄适配数据排序。</span></div>';
+      context.innerHTML = '<div class="hex-context-mark">' + poroIcon('hourglass') + '</div><div><b>选择英雄查看适配强化</b><span>在下方输入英雄名，即可离线查看该英雄的强化胜率排序；进入海克斯大乱斗后会自动识别。</span></div>';
     } else if (!championId) {
       context.className = 'hex-context active';
       context.innerHTML = '<div class="hex-context-mark">' + poroIcon('sparkle') + '</div><div><b>已识别海克斯大乱斗</b><span>选择或悬停英雄后，这里会立即切换为英雄专属推荐。</span></div>';
@@ -1106,9 +1199,10 @@ function renderHexList(filter = "") {
       const sampleText = champStats?.g ? `你的个人历史 ${champStats.g} 场` : '尚无该英雄的个人强化记录';
       context.className = 'hex-context active';
       let sourceText = '真实对局胜率加载中…';
-      if (published) sourceText = `ARAMKit ${published.version || ''} · 英雄样本 ${hexCompactNumber(published.championGames)}${published.stale ? ' · 离线缓存' : ''}`;
+      if (published) sourceText = `英雄样本 ${hexCompactNumber(published.championGames)}${published.stale ? ' · 离线缓存' : ''}`;
       else if (hexWinStats.championId === championId && hexWinStats.error) sourceText = '胜率数据暂时不可用，已回退个人记录';
-      context.innerHTML = image + '<div><b>' + escapeHtml(name) + ' · 强化胜率排序</b><span>' + escapeHtml(sourceText) + '；' + escapeHtml(sampleText) + '。</span></div>';
+      const modeTag = manualMode ? '<em class="hex-manual-tag">手动查看</em>' : '';
+      context.innerHTML = image + '<div><b>' + escapeHtml(name) + ' · 强化胜率排序' + modeTag + '</b><span>' + escapeHtml(sourceText) + '；' + escapeHtml(sampleText) + '。</span></div>';
     }
   }
   const all = hexAugList(championId, hexBrowseStage);
@@ -1120,14 +1214,14 @@ function renderHexList(filter = "") {
     const stageLabel = hexBrowseStage === 'all' ? '综合' : `第 ${hexBrowseStage} 轮`;
     const scopeLabel = hexDataScope === 'high' ? '高分段' : '全分段';
     stats.textContent = published
-      ? `${scopeLabel} · ${stageLabel}真实胜率 ${publicCount} 个 · 版本 ${published.version || '--'} · 数据日期 ${published.dataDate || '--'} · 数据源 ARAMKit`
+      ? `${scopeLabel} · ${stageLabel}真实胜率 ${publicCount} 个 · 版本 ${published.version || '--'} · 数据日期 ${published.dataDate || '--'}`
       : (hexWinStats.loading ? '正在加载真实对局胜率…' : `个人总使用 ${tg} 次`);
   }
-  if (!isHex) {
+  if (!isHex && !championId) {
     el.innerHTML = '<div class="poro-empty"><div class="poro-empty-icon" aria-hidden="true">' +
       '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M7 3h10M7 21h10M8 3v3.6a4 4 0 0 0 1.2 2.8L12 12l2.8-2.6A4 4 0 0 0 16 6.6V3M8 21v-3.6a4 4 0 0 1 1.2-2.8L12 12l2.8 2.6A4 4 0 0 1 16 17.4V21"></path>' +
-      '</svg></div><b>等待海克斯大乱斗</b><span>进入选人后显示官方静态强化资料及你的个人使用记录。</span></div>';
+      '</svg></div><b>选择英雄查看适配强化</b><span>在上方输入英雄名，即可离线查看该英雄的强化胜率排序。</span></div>';
     return;
   }
   if (!championId) {

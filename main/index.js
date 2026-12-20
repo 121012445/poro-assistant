@@ -116,11 +116,16 @@ const aramkit = require('./aramkit');
 // 选人浮窗的两块支撑: 读客户端窗口矩形 (koffi 直调 user32, 无需编译) + 纯函数位置计算
 const winRect = require('./win-rect');
 const gtForeground = require('./foreground');   // 输入浮窗抢前台/还焦点 (koffi 直调 user32)
+const mouseClick = require('./mouse-click');    // 模拟点击 (备战席换人可选模式, koffi 直调 user32)
+const benchLocate = require('./bench-locate');  // 备战席槽位定位 (纯函数)
 const glossary = require('./lol-glossary');
 const overlayPosition = require('./overlay-position');
 const augmentRecognizerFactory = require('./augment-recognizer');
 const augmentVision = require('./augment-vision');
 const augmentOcrMatch = require('./augment-ocr-match');
+const { createFrameCache } = require('./augment-frame-cache');
+// 三选一画面未换卡时完全静态; 帧缓存让稳定期跳过模板比对+OCR(约 1.1s), 只留抓屏。
+const augmentFrameCache = createFrameCache({ log: logErr });
 const hotkeyPollerFactory = require('./hotkey-poller');
 const { createOcrWorker } = require('./ocr-worker');
 const { createSgpCache } = require('./sgp-cache');
@@ -550,7 +555,12 @@ ipcMain.handle('overlay:update', async (e, payload) => {
         tag: String(it.tag || '').substring(0, 8),
         comparison: String(it.comparison || '').substring(0, 240),
         winRate: it?.winRate != null && Number.isFinite(Number(it.winRate)) ? Number(it.winRate) : null,
-        games: Math.max(0, Number(it?.games) || 0)
+        games: Math.max(0, Number(it?.games) || 0),
+        // 英雄头像 URL: 只放行 DDragon 的 https 图片, 防止渲染层注入任意外链。
+        icon: (function () {
+          const u = String(it?.icon || '');
+          return /^https:\/\/ddragon\.leagueoflegends\.com\/cdn\/[\w.\/-]+\.(png|jpg|webp)$/i.test(u) ? u.substring(0, 300) : '';
+        })()
       })),
     state: String(p.state || '').substring(0, 200),
     stateClass: String(p.stateClass || '').substring(0, 40)
@@ -875,16 +885,43 @@ ipcMain.handle('bp-overlay:status', async () => ({
 let augmentOverlayWindow = null;
 let augmentOverlayPayload = { champion: '', items: [], state: '' };
 const AUGMENT_OVERLAY_SIZE = { width: 410, height: 262 };
+// 贴卡上方横条: 三张卡一行的精简评分条, 宽度由卡位几何算出, 高度按屏高比例。
+const AUGMENT_CARDS_STRIP = { heightRatio: 0.055, minHeight: 42, maxHeight: 76, gapRatio: 0.012, sidePadRatio: 0.015 };
+const AUGMENT_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'above-cards'];
 let lastAugmentOverlayScale = 1;
 const AUGMENT_LAYOUT_FILE = () => path.join(USER_DATA, 'augment-overlay-layout.json');
 function readAugmentOverlayLayout() {
   try {
     const raw = JSON.parse(fs.readFileSync(AUGMENT_LAYOUT_FILE(), 'utf8'));
     return {
-      anchor: ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(raw?.anchor) ? raw.anchor : 'top-left',
+      anchor: AUGMENT_ANCHORS.includes(raw?.anchor) ? raw.anchor : 'above-cards',
       scale: [0.85, 1, 1.15].includes(Number(raw?.scale)) ? Number(raw.scale) : 1
     };
-  } catch (e) { return { anchor: 'top-left', scale: 1 }; }
+  } catch (e) { return { anchor: 'above-cards', scale: 1 }; }
+}
+
+// 贴卡上方: 用与 OCR 完全相同的卡位几何 (offerCenters) 定位三张卡,
+// 横条覆盖三卡宽度, 放在卡片图标上沿之上。slot 0/1/2 与识别结果一一对应。
+function augmentCardsStripMetrics(game, area, layout) {
+  const centers = augmentVision.offerCenters(game.width, game.height);
+  const cardW = Math.max(180, Math.round(game.height * 0.245));
+  const sidePad = Math.max(8, Math.round(game.height * AUGMENT_CARDS_STRIP.sidePadRatio));
+  const left = Math.max(0, Math.min(centers[0] - cardW / 2, game.width - cardW));
+  const rightEdge = Math.min(game.width, Math.max(centers[2] + cardW / 2, left + cardW));
+  const width = Math.max(cardW, Math.round(rightEdge - left + sidePad * 2));
+  const height = Math.max(AUGMENT_CARDS_STRIP.minHeight, Math.min(AUGMENT_CARDS_STRIP.maxHeight,
+    Math.round(game.height * AUGMENT_CARDS_STRIP.heightRatio * layout.scale)));
+  const gap = Math.max(6, Math.round(game.height * AUGMENT_CARDS_STRIP.gapRatio));
+  const iconTop = Math.round(game.height * 0.205);          // 卡片图标上沿 (见 augment-vision.offerIconRects)
+  let x = game.x + left - sidePad;
+  let y = game.y + iconTop - height - gap;
+  const bounds = {
+    x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(y, area.y + area.height - height)),
+    width: Math.min(width, area.width),
+    height
+  };
+  return { scale: layout.scale, bounds, centers, cardW, left, sidePad };
 }
 
 function augmentOverlayMetrics() {
@@ -894,6 +931,10 @@ function augmentOverlayMetrics() {
   try { display = game ? electronScreen.getDisplayMatching(game) : electronScreen.getPrimaryDisplay(); } catch (e) {}
   const area = display?.workArea || { x: 0, y: 0, width: 1280, height: 720 };
   const layout = readAugmentOverlayLayout();
+  // 贴卡模式必须有游戏窗口矩形; 拿不到时回退到四角竖版, 避免把横条摆到屏幕角落。
+  if (layout.anchor === 'above-cards' && game && game.width > 200 && game.height > 200) {
+    return augmentCardsStripMetrics(game, area, layout);
+  }
   // 以 1440p 为视觉基准，同时考虑系统 DPI。限制范围避免小屏不可读或大屏遮挡过多。
   const heightScale = game?.height ? game.height / 1440 : area.height / 1080;
   const dpiScale = Math.max(1, Number(display?.scaleFactor) || 1);
@@ -920,7 +961,7 @@ ipcMain.handle('augment-overlay:layout:get', async () => readAugmentOverlayLayou
 ipcMain.handle('augment-overlay:layout:set', async (e, input) => {
   try {
     const layout = {
-      anchor: ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(input?.anchor) ? input.anchor : 'top-left',
+      anchor: AUGMENT_ANCHORS.includes(input?.anchor) ? input.anchor : 'above-cards',
       scale: [0.85, 1, 1.15].includes(Number(input?.scale)) ? Number(input.scale) : 1
     };
     fs.mkdirSync(USER_DATA, { recursive: true });
@@ -932,16 +973,25 @@ ipcMain.handle('augment-overlay:layout:set', async (e, input) => {
 
 function pushAugmentOverlayData() {
   if (!augmentOverlayWindow || augmentOverlayWindow.isDestroyed()) return;
-  try { augmentOverlayWindow.webContents.send('augment-overlay:data', augmentOverlayPayload); } catch (e) {}
+  // 贴卡模式用横条按 slot 对齐三张卡; 四角模式保持原竖版列表。渲染层据此切换样式。
+  const mode = readAugmentOverlayLayout().anchor === 'above-cards' ? 'cards' : 'corner';
+  // 贴卡模式把单卡实际宽度带给渲染层, 让评分胶囊宽度与下方卡片保持一致 (不再写死 132px)。
+  let cardW = 0;
+  if (mode === 'cards') {
+    try { cardW = Math.max(1, Math.round(augmentOverlayMetrics().cardW || 0)); } catch (e) {}
+  }
+  try { augmentOverlayWindow.webContents.send('augment-overlay:data', Object.assign({}, augmentOverlayPayload, { mode, cardW })); } catch (e) {}
 }
 
 function showAugmentOverlayWindow(win, reason) {
   if (!win || win.isDestroyed()) return false;
   try {
     const metrics = augmentOverlayMetrics();
+    const cardsMode = readAugmentOverlayLayout().anchor === 'above-cards';
     lastAugmentOverlayScale = metrics.scale;
     win.setBounds(metrics.bounds);
-    try { win.webContents.setZoomFactor(metrics.scale); } catch (e) {}
+    // 贴卡横条的尺寸已含 scale 且被 clamp, 再叠 zoom 会撑爆条高; 四角模式沿用原缩放。
+    try { win.webContents.setZoomFactor(cardsMode ? 1 : metrics.scale); } catch (e) {}
     win.setOpacity(1);
     win.setAlwaysOnTop(true, 'screen-saver', 1);
     win.setIgnoreMouseEvents(true, { forward: false });
@@ -2088,7 +2138,17 @@ ipcMain.handle('game:recognizeAugments', async (e, candidates) => {
     }
     // 高频自动扫描先只检查六条卡框边缘；没有三选一卡片时不加载图标模板，也不启动 OCR。
     const layoutDetected = augmentVision.isLikelyOfferLayout(screenshot);
-    if (!layoutDetected) return { source: source.name, width: screenshot.getSize().width, height: screenshot.getSize().height, offers: [], layoutDetected: false };
+    if (!layoutDetected) {
+      augmentFrameCache.clear();   // 离开三选一画面即失效, 下一局/下一轮重新识别
+      return { source: source.name, width: screenshot.getSize().width, height: screenshot.getSize().height, offers: [], layoutDetected: false };
+    }
+    // 帧缓存: 三张卡图标区域指纹未变(用户没换卡)时, 直接复用上轮识别结果,
+    // 跳过约 700 个模板比对与 3~6 次 OCR —— 这是稳定期"识别慢"的主因。
+    const frameFp = augmentFrameCache.fingerprint(screenshot);
+    const cached = augmentFrameCache.get(frameFp);
+    if (cached) {
+      return Object.assign({ source: source.name, cached: true, layoutDetected: true }, cached);
+    }
     const rawCandidates = Array.isArray(candidates) ? candidates : [];
     const iconNames = new Map();
     for (const row of rawCandidates) {
@@ -2128,6 +2188,8 @@ ipcMain.handle('game:recognizeAugments', async (e, candidates) => {
             margin: 1,
             accepted: true,
             confirmedBy: item.confirmedBy || 'ocr',
+            // 精确 OCR 命中单帧即可确认; 透传给渲染层省掉一轮 ~1s 的重复抓屏。
+            matchKind: item.matchKind || '',
             alternatives: []
           };
           const iconUnique = iconNames.get(String(visionOffer?.icon || '').trim().toLowerCase())?.size === 1;
@@ -2151,6 +2213,7 @@ ipcMain.handle('game:recognizeAugments', async (e, candidates) => {
             margin: 1,
             accepted: true,
             confirmedBy: item.confirmedBy || 'ocr',
+            matchKind: item.matchKind || '',
             alternatives: []
           }));
       } catch (ocrError) {
@@ -2165,6 +2228,11 @@ ipcMain.handle('game:recognizeAugments', async (e, candidates) => {
       }
     } else {
       result.offers?.forEach(item => { item.accepted = false; });
+    }
+    // 只缓存"凑齐三张且都被接受"的结果: 部分识别(OCR 只读到 1~2 张)不缓存,
+    // 让下一轮继续补帧, 避免把残缺结果固化。
+    if (result.offers && result.offers.length === 3 && result.offers.every(o => o && o.accepted)) {
+      augmentFrameCache.put(frameFp, result);
     }
     return Object.assign({ source: source.name, layoutDetected: true }, result);
   } catch (error) {
@@ -2316,7 +2384,7 @@ const LCU_PREFIXES = ['/lol-summoner', '/lol-ranked', '/lol-champ-select', '/lol
   '/lol-chat', '/lol-regalia', '/lol-loot', '/lol-event-hub', '/lol-missions', '/lol-challenges', '/lol-game-settings', '/lol-item-sets',
   '/lol-lobby-team-builder',
   // 以下三个渲染层早就在调用, 但一直不在白名单里, 请求全被拒绝:
-  //   回放观看 (sona-extra.js) 整个功能不可用; 新账号无历史时的大区识别兜底 (home.js getPlatformId) 从未生效。
+  //   回放观看功能曾不可用; 新账号无历史时的大区识别兜底 (home.js getPlatformId) 从未生效。
   // /riotclient 只放行这一条只读路径, 不放行整个前缀 (其下有重启客户端界面等接口)。
   '/lol-replays', '/lol-platform-config', '/riotclient/region-locale',
   // 自动点赞 (autoflow.js); 掉线重连用的 /lol-gameflow/v1/reconnect 已在 /lol-gameflow 前缀内
@@ -2326,6 +2394,8 @@ const LCU_PREFIXES = ['/lol-summoner', '/lol-ranked', '/lol-champ-select', '/lol
   // 精粹炫彩批量购买 (be-chroma.js): 目录 / 库存 / 余额只读 + 明确的单笔下单
   // (1.7.0d: /swagger 已从白名单移除 —— 正式版客户端不挂文档路由, 8 条候选全 404,
   //  精粹商店也不再自省接口, 这条前缀没有调用方了)
+  // 英雄荣誉里程碑 (champions.js): 只读玩家荣誉进度, 按英雄展示
+  '/lol-statstones',
   '/lol-store', '/lol-inventory', '/lol-purchase-widget'];
 
 let lcuStatusCache = { t: 0, data: null };
@@ -3494,6 +3564,51 @@ ipcMain.handle('app:version', async () => {
   } catch (e) {}
   try { return String(app.getVersion()); } catch (e) { return 'unknown'; }
 });
+
+// ---------- 备战席"模拟点击"换人 (可选模式, 默认走 LCU 接口) ----------
+// 渲染层给出目标英雄在可换列表中的 index/count 与校准区域; 这里算屏幕坐标并点击。
+// 安全约束: ① 必须拿到客户端窗口矩形 ② 坐标必须落在窗口内 ③ 点击前激活客户端窗口。
+// 点击后由渲染层用 LCU 只读接口确认是否真换到目标, 本 IPC 不假装成功。
+ipcMain.handle('bench:click-slot', async (e, payload) => {
+  try {
+    if (!mouseClick.available()) return { ok: false, reason: '当前环境不支持模拟点击' };
+    const index = Number(payload?.index), count = Number(payload?.count);
+    if (!Number.isInteger(index) || !Number.isInteger(count) || index < 0 || index >= count) {
+      return { ok: false, reason: '无效的槽位参数' };
+    }
+    const rect = winRect.getLeagueClientRect();
+    if (!rect || !(rect.width > 0) || !(rect.height > 0)) {
+      return { ok: false, reason: '未找到客户端窗口' };
+    }
+    const rel = benchLocate.slotCenter(index, count, payload?.area, Number(payload?.perRow) || 0);
+    if (!rel) return { ok: false, reason: '槽位计算失败' };
+    const dip = benchLocate.toScreen(rel, rect);
+    if (!dip) return { ok: false, reason: '坐标换算失败' };
+    // 二次校验: 屏幕坐标必须落在客户端窗口矩形内 (含 2px 容差)
+    if (dip.x < rect.x - 2 || dip.x > rect.x + rect.width + 2 ||
+        dip.y < rect.y - 2 || dip.y > rect.y + rect.height + 2) {
+      return { ok: false, reason: '坐标越出客户端窗口' };
+    }
+    // DIP → 物理像素: SetCursorPos 吃物理坐标; 主进程 per-monitor aware。
+    let phys = dip;
+    try {
+      const r = electronScreen.dipToScreenRect(null, { x: dip.x, y: dip.y, width: 1, height: 1 });
+      if (r && Number.isFinite(r.x) && Number.isFinite(r.y)) phys = { x: r.x, y: r.y };
+    } catch (e2) {}
+    // 激活客户端窗口, 让点击落在正确目标上
+    try { gtForeground.focusWindowClass('RCLIENT'); } catch (e3) {}
+    const result = mouseClick.clickAt(phys.x, phys.y);
+    return Object.assign({}, result, { dip, phys, area: rel });
+  } catch (err) {
+    return { ok: false, reason: String((err && err.message) || err) };
+  }
+});
+
+// 模拟点击能力自检, 供设置页显示"可用/不可用"
+ipcMain.handle('bench:click-status', async () => ({
+  available: mouseClick.available(),
+  window: (() => { try { return !!winRect.getLeagueClientRect(); } catch (e) { return false; } })()
+}));
 
 // 提权状态: 正式版与受限版(asInvoker)共用同一份代码, 界面上要能如实说明
 // "游戏内热键/聊天预填为什么用不了", 否则用户只会看到一个 Win32 错误码。

@@ -1,0 +1,119 @@
+/* 主题氛围包: 4 套配色, 只覆盖语义令牌, 不动布局/组件规则。
+   切换靠 body[data-mood]; 深色氛围由 JS 同步加 body.dark class。
+   变量定义对齐 premium.css(:root 浅色) / dark.css(body.dark 深色) 的键集合。 */
+
+/* ---------- 极光紫 (深色) ---------- */
+body[data-mood="aurora"] {
+  --bg-primary: #1b1828;
+  --bg-secondary: #221f33;
+  --bg-card: #26223a;
+  --bg-hover: #302b47;
+  --border: #3a3455;
+  --border-strong: #4a4370;
+  --border-hover: #5b5288;
+  --text-primary: #eeebf7;
+  --text-secondary: #c3bade;
+  --text-muted: #9a90b8;
+  --accent: #b49aff;
+  --accent-deep: #cbb8ff;
+  --accent2: #6b5aa8;
+  --accent-soft: rgba(180, 154, 255, 0.16);
+  --accent-bright: #c9b6ff;
+  --data-blue: #a89cf0;
+  --data-teal: #6fd8c4;
+  --data-violet: #c4a8ff;
+  --data-gold: #e6c184;
+  --data-rose: #f0a1c4;
+  --heading-ink: #eeebf7;
+}
+html:has(body[data-mood="aurora"]) { color-scheme: dark; }
+
+/* ---------- 赛博荧光 (深色) ---------- */
+body[data-mood="cyber"] {
+  --bg-primary: #0b0d0a;
+  --bg-secondary: #121610;
+  --bg-card: #161b13;
+  --bg-hover: #1f271a;
+  --border: #2b3423;
+  --border-strong: #3b4a30;
+  --border-hover: #52663f;
+  --text-primary: #eaf5e0;
+  --text-secondary: #b9cba8;
+  --text-muted: #8d9f7c;
+  --accent: #c2f04a;
+  --accent-deep: #d8ff73;
+  --accent2: #4c6326;
+  --accent-soft: rgba(194, 240, 74, 0.14);
+  --accent-bright: #d8ff73;
+  --data-blue: #9fd85a;
+  --data-teal: #7fe0a8;
+  --data-violet: #c8b0ff;
+  --data-gold: #e8d95e;
+  --data-rose: #ff8fa8;
+  --heading-ink: #eaf5e0;
+}
+html:has(body[data-mood="cyber"]) { color-scheme: dark; }
+
+/* ---------- 薄荷 (浅色) ---------- */
+body[data-mood="mint"] {
+  --bg-primary: #f0f8f5;
+  --bg-secondary: #e3f2ec;
+  --bg-card: #fbfefd;
+  --bg-hover: #dceee6;
+  --border: #c6e2d7;
+  --border-strong: #a9d1c2;
+  --border-hover: #86baa6;
+  --text-primary: #183a30;
+  --text-secondary: #3b6457;
+  --text-muted: #5a8375;
+  --accent: #0d9488;
+  --accent-deep: #0b7a70;
+  --accent2: #99e6d4;
+  --accent-soft: #e0f5ee;
+  --accent-bright: #0d9488;
+  --data-blue: #2b8fb8;
+  --data-teal: #0d9488;
+  --data-violet: #6d6bbf;
+  --data-gold: #a8751f;
+  --data-rose: #b5456a;
+  --heading-ink: #183a30;
+}
+html:has(body[data-mood="mint"]) { color-scheme: light; }
+
+/* ---------- 奶油 (浅色) ---------- */
+body[data-mood="butter"] {
+  --bg-primary: #fdf9f0;
+  --bg-secondary: #f8f1e2;
+  --bg-card: #fffdf8;
+  --bg-hover: #f4ead6;
+  --border: #ecdfc6;
+  --border-strong: #ddcaa6;
+  --border-hover: #c8ad7e;
+  --text-primary: #453a28;
+  --text-secondary: #6b5b43;
+  --text-muted: #8b7a60;
+  --accent: #b9711a;
+  --accent-deep: #965a12;
+  --accent2: #f0d5a4;
+  --accent-soft: #fbf1de;
+  --accent-bright: #a8651a;
+  --data-blue: #3a7fa8;
+  --data-teal: #2f8a76;
+  --data-violet: #7c62b8;
+  --data-gold: #b9711a;
+  --data-rose: #b2555f;
+  --heading-ink: #453a28;
+}
+html:has(body[data-mood="butter"]) { color-scheme: light; }
+
+/* ---------- 弹窗里的氛围色板 ---------- */
+.theme-popover .theme-mood-swatch { gap: 5px; }
+.theme-popover .theme-mood-swatch .theme-dot {
+  width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+}
+.theme-popover .theme-mood-swatch .theme-dot.m-aurora { background: linear-gradient(135deg, #5b4a8c, #a98bff); }
+.theme-popover .theme-mood-swatch .theme-dot.m-cyber { background: linear-gradient(135deg, #1f2a12, #c2f04a); }
+.theme-popover .theme-mood-swatch .theme-dot.m-mint { background: linear-gradient(135deg, #bfe8d9, #0d9488); }
+.theme-popover .theme-mood-swatch .theme-dot.m-butter { background: linear-gradient(135deg, #f3e3c0, #c98a2e); }
+.theme-popover .theme-mood-swatch .theme-dot.m-default { background: linear-gradient(135deg, #7aa9f9, #2563eb); }

@@ -158,6 +158,7 @@ async function importPoroBackup() {
     'dutyLabels',
     'augmentJournal', 'autoHonor', 'autoReconnect', 'autoReturnLobby', 'autoReturnQueue',
     'benchAlert', 'benchOverlay', 'bpOverlay', 'chatLock', 'chatLockValue', 'chatStatusMessage',
+    'benchSwapMode', 'benchClickArea', 'benchClickPerRow',
     'spellLockOn', 'spellLockIds',
     'compliance', 'gsCameraMode', 'hexDataScope', 'includePractice', 'opggLoadout',
     'sideAnnounce', 'uiTheme', 'navCollapsed',
@@ -229,6 +230,8 @@ function loadConfig() {
       const bo = document.getElementById('benchOverlayToggle');
       if (bo) bo.checked = true;
     }
+    // 一键秒换 / 自动抢: 开关与心愿列表 (默认关, 恢复时只回显 UI)
+    if (typeof _benchRestoreAutoGrab === 'function') _benchRestoreAutoGrab();
     // 选人助手浮窗默认开（它替代了已下线的克制关系页），只有用户明确关过才关。
     bpOverlayOn = storeGet('bpOverlay') !== '0';
     {

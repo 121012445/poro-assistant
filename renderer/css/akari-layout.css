@@ -1,0 +1,84 @@
+/* ============================================================================
+   Poro — 布局骨架样式覆盖层
+   ----------------------------------------------------------------------------
+   配合 js/akari-layout.js: 5 主入口侧栏 + 二级 tab + 大留白低密度。
+   全部走现有语义令牌, 明暗自适应。不动任何组件内部布局, 只调整节奏与呼吸感。
+   ========================================================================== */
+
+/* ---------- 侧栏 5 主入口 ---------- */
+.sidebar-nav .akari-nav { position: relative; }
+.sidebar-nav .akari-nav .akari-nav-dot {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--negative);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+.sidebar-nav .akari-nav.akari-nav-live .akari-nav-dot { opacity: 1; }
+.sidebar-nav .akari-nav.akari-nav-offline { opacity: .5; }
+
+/* ---------- 二级 tab 栏 (下划线指示) ---------- */
+.akari-subtabs {
+  display: none;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--border);
+}
+.akari-subtabs.is-visible { display: flex; }
+.akari-subtab {
+  position: relative;
+  padding: 8px 16px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color .16s ease;
+}
+.akari-subtab::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(.6);
+  transition: opacity .16s ease, transform .16s ease;
+}
+.akari-subtab:hover { color: var(--text-primary); background: transparent; border-color: transparent; }
+.akari-subtab.active { color: var(--accent-deep); font-weight: 600; }
+body.dark .akari-subtab.active, body.dark .akari-subtab:hover { color: var(--accent); }
+.akari-subtab.active::after { opacity: 1; transform: scaleX(1); }
+
+/* ---------- 大留白低密度 ---------- */
+/* 只调容器呼吸感, 不动组件内部尺寸, 避免破坏既有对齐测量 (live 页等)。 */
+.main-content { padding: 28px 36px 40px; }
+.page-header { margin-bottom: 22px; }
+.page-header h1 { margin-bottom: 6px; }
+.page-header .page-sub { margin-top: 0; }
+
+/* 卡片间距拉大: 从密集堆叠变成有节奏的排列 */
+.tools-grid { gap: 18px 20px; }
+.tool-card { padding: 20px 22px; }
+.tool-card h3 { margin-bottom: 8px; }
+
+/* 首页英雄网格/统计卡留白 */
+.home-hero, .home-stats { margin-bottom: 18px; }
+
+/* ---------- 无障碍 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .akari-subtab, .akari-subtab::after, .sidebar-nav .akari-nav .akari-nav-dot { transition: none; }
+}

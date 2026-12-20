@@ -34,8 +34,33 @@
   .meta em.high { color:#3fd0d4; background:rgba(63,208,212,.14); }
   .meta em.medium { color:#fbbf24; background:rgba(251,191,36,.13); }
   .foot { margin-top:7px; padding-left:2px; color:#6f8090; font-size:10px; }
+
+  /* 贴卡上方: 不再是一条连续宽黑条 —— 面板透明, 三个独立小胶囊各自对准一张卡,
+     胶囊之间露出游戏卡片, 视觉宽度大幅收窄。slot 仍与卡片 0/1/2 一一对应。 */
+  .panel.cards-mode { display:flex; flex-direction:column; padding:0; border-radius:0;
+    background:transparent; border:none; box-shadow:none; }
+  .panel.cards-mode .head, .panel.cards-mode .foot { display:none; }
+  .panel.cards-mode .list { flex:1 1 auto; margin:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:6px; align-items:start; }
+  /* 胶囊宽度与下方卡片实际宽度一致 (由主进程按卡位几何算出 --cs-cell-w), 占满整格, 不连成条 */
+  .panel.cards-mode .cs-cell { justify-self:center; width:var(--cs-cell-w, 100%); min-width:0; box-sizing:border-box;
+    display:flex; flex-direction:column; justify-content:center; gap:1px;
+    padding:3px 6px; border-radius:7px; border:1px solid rgba(63,208,212,.28);
+    background:rgba(19,24,32,.9); box-shadow:0 3px 10px rgba(0,0,0,.4); overflow:hidden; }
+  .panel.cards-mode .cs-cell.empty { background:transparent; border-color:transparent; box-shadow:none; }
+  .panel.cards-mode .cs-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:700; line-height:1.15; }
+  .panel.cards-mode .cs-score { display:block; font-size:12px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .panel.cards-mode .cs-score.positive { color:#4ade80; }
+  .panel.cards-mode .cs-score.negative { color:#f87171; }
+  .panel.cards-mode .cs-score.neutral { color:#fbbf24; }
+  .panel.cards-mode .cs-score.unknown { color:#6f8090; font-size:10px; }
+  .panel.cards-mode .cs-sub { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#8fa0b4; font-size:9px; line-height:1.15; }
+  /* 覆盖 overlay-v6.css 的 !important 边框/hover */
+  .panel.cards-mode .cs-cell { border-color:rgba(63,208,212,.28) !important; background:rgba(19,24,32,.9) !important; }
+  .panel.cards-mode .cs-cell.empty { border-color:transparent !important; background:transparent !important; }
+  .panel.cards-mode .cs-cell:hover { background:rgba(30,42,54,.95) !important; }
 </style>
-<link rel="stylesheet" href="css/overlay-v6.css?v=2026121105">
+<link rel="stylesheet" href="css/overlay-v6.css?v=202612200435">
 </head>
 <body>
   <div class="panel">
@@ -43,6 +68,6 @@
     <div class="list" id="list"></div>
     <div class="foot" id="state">F6 重新识别 · 仅提示，不会自动选择</div>
   </div>
-  <script src="js/augment-overlay.js"></script>
+  <script src="js/augment-overlay.js?v=202612200435"></script>
 </body>
 </html>

@@ -5,6 +5,71 @@ if (typeof poroIcon !== 'function') { globalThis.poroIcon = () => '<svg class="p
 // 由 _debug_archive/split_renderer.py 从 app.js 抽出; 依赖 utils.js 与 app.js 里的全局函数,
 // 因此 index.html 中必须排在 app.js 之前加载。
 
+// ========== 我的英雄荣誉里程碑 (Statstones) ==========
+// 只读接口, 一次会话缓存一份。详情弹窗异步填入, 不阻塞弹窗打开。
+let _honorCache = null;
+let _honorLoading = false;
+async function loadMyHonor() {
+  if (_honorCache) return _honorCache;
+  if (_honorLoading) return null;
+  _honorLoading = true;
+  try {
+    const r = await lolAPI.lcuRequest('GET', '/lol-statstones/v2/player-summary-self');
+    if (Array.isArray(r) && !r.__error) {
+      _honorCache = {};
+      for (const it of r) {
+        const id = Number(it && it.championId);
+        if (id > 0) _honorCache[id] = it;
+      }
+    }
+  } catch (e) {}
+  finally { _honorLoading = false; }
+  return _honorCache;
+}
+function honorHtmlFor(championId) {
+  const id = Number(championId);
+  if (!id) return '';
+  // 先同步渲染缓存里的数据; 没有则留空位, 由 fillHonorAsync 异步补。
+  const it = _honorCache && _honorCache[id];
+  if (!it) return '<div class="honor-box" id="honorBox" data-cid="' + id + '"></div>';
+  const milestones = Number(it.milestonesPassed) || 0;
+  const lit = Number(it.stonesIlluminated) || 0;
+  const owned = Number(it.stonesOwned) || 0;
+  const avail = Number(it.stonesAvailable) || 0;
+  const full = avail > 0 && lit >= avail;
+  return '<div class="honor-box">' +
+    '<h3>我的荣誉</h3>' +
+    '<div class="honor-grid">' +
+      '<span class="honor-chip">里程碑 <b>' + milestones + '</b></span>' +
+      '<span class="honor-chip' + (full ? ' hot' : '') + '">宝石点亮 <b>' + lit + '/' + avail + '</b></span>' +
+      '<span class="honor-chip">拥有 <b>' + owned + '</b></span>' +
+    '</div>' +
+    '<div class="honor-note">来自你在此英雄上的游戏内荣誉进度</div>' +
+  '</div>';
+}
+async function fillHonorAsync(championId) {
+  const box = document.getElementById('honorBox');
+  if (!box || Number(box.getAttribute('data-cid')) !== Number(championId)) return;
+  const map = await loadMyHonor();
+  if (!map) { if (box.isConnected) box.innerHTML = ''; return; }
+  const it = map[Number(championId)];
+  if (!it || !box.isConnected) { if (box.isConnected) box.innerHTML = ''; return; }
+  const milestones = Number(it.milestonesPassed) || 0;
+  const lit = Number(it.stonesIlluminated) || 0;
+  const owned = Number(it.stonesOwned) || 0;
+  const avail = Number(it.stonesAvailable) || 0;
+  const full = avail > 0 && lit >= avail;
+  box.className = 'honor-box';
+  box.removeAttribute('data-cid');
+  box.innerHTML = '<h3>我的荣誉</h3>' +
+    '<div class="honor-grid">' +
+      '<span class="honor-chip">里程碑 <b>' + milestones + '</b></span>' +
+      '<span class="honor-chip' + (full ? ' hot' : '') + '">宝石点亮 <b>' + lit + '/' + avail + '</b></span>' +
+      '<span class="honor-chip">拥有 <b>' + owned + '</b></span>' +
+    '</div>' +
+    '<div class="honor-note">来自你在此英雄上的游戏内荣誉进度</div>';
+}
+
 // ========== op.gg 英雄数据 ==========
 let opggPosList = [];  // 扁平化: [{championId, position, stats, rank, championData}]
 async function loadOpgg() {
@@ -213,6 +278,9 @@ async function showChampionDetail(key) {
     </div>
     <div class="champ-skills"><h3>技能</h3><div class="skill-list">${passive}${spells}</div></div>
     ${opggHtml}
+    ${honorHtmlFor(c.key)}
     <div class="champ-skins"><h3>皮肤预览 (${baseSkins.length})</h3><div class="skin-grid">${skins}</div></div>`;
+  // 荣誉数据异步补入(缓存未就绪时先留空位), 不阻塞弹窗打开。
+  if (typeof fillHonorAsync === 'function') fillHonorAsync(c.key).catch(() => {});
 }
 function closeModal() { document.getElementById("championModal").classList.remove("active"); }

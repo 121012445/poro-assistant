@@ -1,0 +1,170 @@
+/* ============================================================================
+   Poro — 交互质感提升层
+   ----------------------------------------------------------------------------
+   只改视觉呈现, 不动任何布局结构与交互逻辑。加载在 css 链最后,
+   用选择器 specificity 覆盖既有样式。三处:
+     ① 战绩详情: 标签条下划线选中态 + 事件页时间轴 + 曲线容器
+     ② 页面切换: 工具箱分类标签下划线选中态 + 左侧导航细节
+   全程使用主题变量, 明暗两套主题都自动适配。
+   ========================================================================== */
+
+/* ---------- ① 战绩详情 · 标签条下划线选中态 ---------- */
+/* 详情弹窗里的 ogd 标签当前是通用 .tab-btn 的药丸填充式; 改成无填充
+   无背景、无边框、仅底部一条指示线的样式, 更轻、层级更清楚。 */
+.ogd-tabs {
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.ogd-tabs .ogd-tab {
+  position: relative;
+  height: 32px;
+  padding: 0 14px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  color: var(--text-muted);
+  font-weight: 500;
+  transition: color .16s ease;
+}
+.ogd-tabs .ogd-tab::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(.6);
+  transition: opacity .16s ease, transform .16s ease;
+}
+.ogd-tabs .ogd-tab:hover {
+  color: var(--text-primary) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.ogd-tabs .ogd-tab.active,
+.ogd-tabs .ogd-tab.active:hover {
+  color: var(--accent-deep) !important;
+  font-weight: 600;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.ogd-tabs .ogd-tab.active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+body.dark .ogd-tabs .ogd-tab.active { color: var(--accent) !important; }
+
+/* ---------- ① 战绩详情 · 事件页时间轴 ---------- */
+/* 给事件流加一条竖直时间轴 + 每个事件一个圆点, 蓝/红方用语义色区分。 */
+.ogd-ev-list {
+  position: relative;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.ogd-ev-list::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+.ogd-ev {
+  position: relative;
+  padding-left: 26px;
+}
+.ogd-ev::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: var(--text-muted);
+  box-shadow: 0 0 0 3px var(--bg-card);
+  z-index: 1;
+}
+.ogd-ev.is-blue::before { background: #4a86d8; }
+.ogd-ev.is-red::before { background: #d85858; }
+.ogd-ev.is-none::before { background: #e0a34a; }
+/* 一血那行整条轻微高亮, 让关键节点在时间轴上一眼可见 */
+.ogd-ev:has(.ogd-ev-fb) { background: color-mix(in srgb, #e0a34a 7%, transparent); }
+/* 时间数字改成等宽, 对齐更整齐 */
+.ogd-ev-t { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ---------- ① 战绩详情 · 曲线容器 ---------- */
+/* 曲线 canvas 已经画了网格/面积/事件点 (见 review.js drawTimelineChart);
+   这里给容器一点呼吸感, 并把图例区与图分开。 */
+.ogd-pane[data-pane="curve"] .rv-box { padding-bottom: 12px; }
+.rv-canvas { margin-top: 4px; }
+
+/* ---------- ② 页面切换 · 工具箱分类标签下划线选中态 ---------- */
+/* 现在是药丸填充式; 改成无填充无填充、底部指示线的标签条。
+   保留吸顶、滚动高亮、条数角标等全部逻辑 (tools-nav.js 不动)。 */
+#page-tools .tools-nav {
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+}
+#page-tools .tools-nav .tools-nav-chip {
+  position: relative;
+  padding: 6px 14px 8px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+#page-tools .tools-nav .tools-nav-chip::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(.6);
+  transition: opacity .16s ease, transform .16s ease;
+}
+#page-tools .tools-nav .tools-nav-chip:hover {
+  color: var(--text-primary) !important;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+#page-tools .tools-nav .tools-nav-chip.active,
+#page-tools .tools-nav .tools-nav-chip.active:hover {
+  color: var(--accent-deep) !important;
+  font-weight: 600;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+#page-tools .tools-nav .tools-nav-chip.active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+body.dark #page-tools .tools-nav .tools-nav-chip.active { color: var(--accent) !important; }
+#page-tools .tools-nav .tools-nav-chip.active .tnc-count { color: var(--accent); }
+
+/* ---------- ② 页面切换 · 左侧导航细节 ---------- */
+/* 选中项加一个细微的左侧指示, 与顶部下划线标签呼应; 不动尺寸与间距。 */
+.sidebar-nav .nav-item.active { position: relative; }
+.sidebar-nav .nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}

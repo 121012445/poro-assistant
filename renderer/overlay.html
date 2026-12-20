@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data: https://ddragon.leagueoflegends.com">
 <title>Poro 备战区浮窗</title>
 <style>
   /* 独立窗口: 透明底 + 圆角面板。浮在客户端之上, 所以用深色底 + 亮字保证可读。 */
@@ -47,6 +47,16 @@
     color: #9fb0bf; font-size: 14px; cursor: pointer;
   }
   .bar .hide:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  /* 视图切换: 列表 / 网格。只改容器 class, 数据与点击链路不变。 */
+  .bar .view-toggle {
+    -webkit-app-region: no-drag;
+    width: 20px; height: 18px; line-height: 16px; text-align: center;
+    border-radius: 4px; border: 1px solid transparent;
+    color: #9fb0bf; cursor: pointer; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bar .view-toggle:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  .bar .view-toggle svg { width: 13px; height: 13px; display: block; }
   .list {
     -webkit-app-region: no-drag;
     flex: 1 1 auto;
@@ -58,6 +68,39 @@
   }
   .list::-webkit-scrollbar { width: 6px; }
   .list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 3px; }
+  /* 网格视图: 头像墙, 一格一个英雄, 一眼扫全备战席+备选池。
+     头像占主导, 名字小字在下, 胜率做成右上角小角标; 点击链路(.item[data-id])不变。 */
+  .list.grid-view {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 6px;
+    align-content: start;
+  }
+  .list.grid-view .item {
+    flex-direction: column; justify-content: flex-start; gap: 2px;
+    padding: 5px 2px 4px; text-align: center; position: relative;
+  }
+  .list.grid-view .item .avatar,
+  .list.grid-view .item .avatar-ph { width: 40px; height: 40px; border-radius: 6px; }
+  .list.grid-view .item .name {
+    flex: 0 1 auto; width: 100%; font-size: 10px; line-height: 1.2;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* 胜率独占右上角, 完整显示(整数部分不能被标签盖住)。提高层级确保压在标签之上。 */
+  .list.grid-view .item .rate {
+    position: absolute; top: 2px; right: 2px; min-width: 0; z-index: 2;
+    font-size: 10px; padding: 0 3px; border-radius: 3px;
+    background: rgba(10, 14, 20, 0.92);
+  }
+  /* 标签缩成小圆点: 青色=备战席, 绿色=备选。窄格里放不下"备战席"三个字,
+     文字会盖住胜率整数部分只剩".1%", 所以 font-size:0 隐藏文字, 改用颜色区分。 */
+  .list.grid-view .item .tag {
+    position: absolute; top: 5px; left: 5px; z-index: 1;
+    width: 7px; height: 7px; padding: 0; border-radius: 50%;
+    font-size: 0; line-height: 0; overflow: hidden;
+    background: #3fd0d4;
+  }
+  .list.grid-view .item .tag.subset { background: #4ade80; }
   .item {
     display: flex; align-items: center; gap: 6px;
     width: 100%; box-sizing: border-box;
@@ -71,8 +114,19 @@
   }
   .item:hover { background: rgba(63, 208, 212, 0.12); border-color: rgba(63, 208, 212, 0.42); }
   .item:active { transform: translateY(1px); }
+  /* 英雄头像: 比纯文字更易扫读。加载失败时 onerror 隐藏, 用首字圆形占位兜底。 */
+  .item .avatar { flex:0 0 auto; width:30px; height:30px; border-radius:5px; object-fit:cover; background:rgba(0,0,0,.3); }
+  .item .avatar-ph { flex:0 0 auto; width:30px; height:30px; border-radius:5px; display:grid; place-items:center;
+    background:rgba(63,208,212,.14); color:#3fd0d4; font-weight:800; font-size:13px; }
   .item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item .rate { flex:0 0 auto; color:#3fd0d4; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .item .rate { flex:0 0 auto; min-width:46px; text-align:right; color:#3fd0d4; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+  /* 胜率语义色: 强弱一眼可分, 只上色不改数值 */
+  .item .rate.rate-high { color:#4ade80; }
+  .item .rate.rate-good { color:#8fd46a; }
+  .item .rate.rate-bad { color:#f0a35e; }
+  .item .rate.rate-low { color:#f87171; }
+  /* 名称固定左对齐列 + 胜率/标签右列对齐, 数据排成一列更容易扫读 */
+  .item .name { flex:1 1 auto; }
   .item .tag {
     flex: 0 0 auto; font-size: 10px; padding: 1px 5px; border-radius: 4px;
     background: rgba(255, 255, 255, 0.09); color: #9fb0bf;
@@ -91,18 +145,21 @@
   .state.negative { color: #f87171; }
   .state.accent { color: #3fd0d4; }
 </style>
-<link rel="stylesheet" href="css/overlay-v6.css?v=2026121105">
+<link rel="stylesheet" href="css/overlay-v6.css?v=202612200432">
 </head>
 <body>
   <div class="panel">
     <div class="bar">
       <span class="dot" id="dot"></span>
       <span class="title" id="title">备战区</span>
+      <button class="view-toggle" id="viewToggle" type="button" title="切换列表/网格视图">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      </button>
       <span class="hide" id="hide" title="收起（下次进选人自动出现）">×</span>
     </div>
     <div class="list" id="list"><div class="empty">等待选人…</div></div>
     <div class="state" id="state"></div>
   </div>
-  <script src="js/overlay.js"></script>
+  <script src="js/overlay.js?v=202612202102"></script>
 </body>
 </html>

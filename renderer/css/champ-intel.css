@@ -1,0 +1,74 @@
+/* ============================================================================
+   Poro — 选人情报(数据版)
+   ----------------------------------------------------------------------------
+   实时对局页选人态: 敌方阵容 + 可用英雄池 + 点英雄看强化 TOP10。
+   走现有语义令牌, 明暗自适应。
+   ========================================================================== */
+
+.champ-intel {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+}
+.champ-intel[hidden] { display: none; }
+.ci-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.ci-head b { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.ci-head span { font-size: 11px; color: var(--text-muted); }
+.ci-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ci-col h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.ci-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.ci-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xs);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+  transition: border-color .16s, background .16s;
+  overflow: hidden;
+}
+.ci-chip:hover { border-color: var(--accent); background: var(--bg-hover); color: var(--text-primary); }
+.ci-chip img { width: 34px; height: 34px; border-radius: 4px; object-fit: cover; }
+.ci-chip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-empty { grid-column: 1 / -1; padding: 12px; text-align: center; color: var(--text-muted); font-size: 11px; }
+
+/* 强化 TOP10 区 */
+.ci-augments {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.ci-augments[hidden] { display: none; }
+.ci-aug-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ci-aug-head b { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.ci-aug-head button {
+  width: 22px; height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ci-aug-head button:hover { color: var(--text-primary); background: var(--bg-hover); }
+.ci-aug-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.ci-aug-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; background: var(--bg-secondary); font-size: 11px; }
+.ci-aug-rank { width: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ci-aug-row img { width: 18px; height: 18px; border-radius: 3px; object-fit: cover; flex: 0 0 auto; }
+.ci-aug-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.ci-aug-wr { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .ci-body, .ci-aug-list { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ci-chip { transition: none; }
+}

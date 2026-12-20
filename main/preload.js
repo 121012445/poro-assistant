@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld('lolAPI', {
   lcuStatus: () => ipcRenderer.invoke('lcu:status'),
   lcuReconnect: () => ipcRenderer.invoke('lcu:reset'),
   lcuRequest: (method, path, body) => ipcRenderer.invoke('lcu:request', method, path, body),
+  // 备战席模拟点击 (可选模式)
+  benchClickSlot: (payload) => ipcRenderer.invoke('bench:click-slot', payload),
+  benchClickStatus: () => ipcRenderer.invoke('bench:click-status'),
   // 按精确名字查全部 Riot ID (Riot Client 别名服务; 国服客户端也有)
   playerAliasLookup: (gameName) => ipcRenderer.invoke('player:aliasLookup', gameName),
   // 一批 PUUID 分别属于哪个大区。第二个参数限定只查哪几个区 (省请求)

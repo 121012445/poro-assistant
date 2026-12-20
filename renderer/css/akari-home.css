@@ -1,0 +1,36 @@
+/* ============================================================================
+   Poro — 首页增强 (仅回顶按钮)
+   ----------------------------------------------------------------------------
+   曾尝试照搬 Akari 双栏骨架, 但 Poro 的组件(统计卡/模式表/常用英雄/对局列表)
+   都是为单列全宽设计的, 塞进窄栏会压缩/拉伸/遮挡。已放弃双栏, 回到原生单列渲染。
+   本文件只保留「回到顶部」按钮 —— 纯增量, 不改首页任何布局。
+   ========================================================================== */
+
+/* ---------- 回到顶部按钮 ---------- */
+.akari-scroll-top {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity .18s ease, transform .18s ease, background .16s;
+}
+.akari-scroll-top.is-visible { opacity: .9; pointer-events: auto; transform: translateY(0); }
+.akari-scroll-top:hover { opacity: 1; background: var(--bg-hover); color: var(--accent); }
+.akari-scroll-top svg { width: 18px; height: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-scroll-top { transition: none; }
+}

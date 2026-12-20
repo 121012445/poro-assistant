@@ -1,0 +1,178 @@
+/* ============================================================================
+   Poro — Akari 式工具箱模态窗样式
+   ----------------------------------------------------------------------------
+   左侧竖排分类 + 右侧内容, 全屏遮罩。只在打开时显示, 不动原页面任何样式。
+   走现有语义令牌, 明暗自适应。
+   ========================================================================== */
+
+body.akari-modal-open { overflow: hidden; }
+
+.akari-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw;
+}
+.akari-modal.is-open { display: flex; }
+.akari-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  backdrop-filter: blur(3px);
+}
+.akari-modal-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 96vw);
+  height: min(760px, 92vh);
+  overflow: hidden;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .45);
+  animation: akariModalIn .2s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes akariModalIn {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* 头部: 标题 + 搜索 + 关闭 */
+.akari-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 0 auto;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.akari-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.akari-modal-title svg { width: 19px; height: 19px; color: var(--accent); }
+.akari-modal-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  min-width: 220px;
+}
+.akari-modal-search svg { width: 15px; height: 15px; color: var(--text-muted); flex: 0 0 auto; }
+.akari-modal-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.akari-modal-search input::placeholder { color: var(--text-muted); }
+.akari-modal-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background .16s, color .16s;
+}
+.akari-modal-close:hover { background: var(--bg-hover); color: var(--text-primary); }
+.akari-modal-close svg { width: 16px; height: 16px; }
+
+/* 主体: 左分类 + 右内容 */
+.akari-modal-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.akari-modal-side {
+  flex: 0 0 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-secondary);
+  overflow-y: auto;
+}
+.akari-modal-cat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s, color .16s;
+}
+.akari-modal-cat:hover { background: var(--bg-hover); color: var(--text-primary); }
+.akari-modal-cat.active { background: var(--accent-soft, var(--bg-hover)); color: var(--accent-deep); }
+body.dark .akari-modal-cat.active { color: var(--accent); }
+.akari-modal-cat.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.amc-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amc-count {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.akari-modal-cat.active .amc-count { color: var(--accent); }
+
+.akari-modal-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 22px 26px 40px;
+}
+/* 工具箱搬进模态后: 去掉 .page 的 hidden/动画, 隐藏原来的横向分类标签(左栏已替代) */
+.akari-modal-content #page-tools { display: block !important; animation: none !important; }
+.akari-modal-content #page-tools .tools-nav { display: none !important; }
+.akari-modal-content #page-tools .page-header { margin-top: 0; }
+.akari-modal-content #page-tools .tools-grid { gap: 18px 20px; }
+
+/* 无障碍: 减少动态效果 */
+@media (prefers-reduced-motion: reduce) {
+  .akari-modal-panel { animation: none; }
+  .akari-modal-cat, .akari-modal-close { transition: none; }
+}

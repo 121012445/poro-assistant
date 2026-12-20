@@ -121,11 +121,13 @@ function matchAugmentNames(text, candidates, limit = 3) {
     selectedNames.add(item.name);
   }
   const exact = selected.sort((a, b) => a.index - b.index).slice(0, Math.max(0, Number(limit) || 0));
-  if (exact.length) return exact;
+  // matchKind 让渲染层区分"精确命中"与"模糊猜测": 精确命中(完整名称/唯一说明短语)单帧即可确认,
+  // 省掉连续两帧的抓屏+OCR(实测每轮约 1 秒); 模糊猜测(形近字/缺字)仍需两帧防棱彩光效误判。
+  if (exact.length) return exact.map(item => Object.assign({}, item, { matchKind: 'exact' }));
   const hinted = descriptionHintMatches(normalized, candidates).slice(0, Math.max(0, Number(limit) || 0));
-  if (hinted.length) return hinted;
+  if (hinted.length) return hinted.map(item => Object.assign({}, item, { matchKind: 'exact' }));
   const fuzzy = fuzzyTitleMatch(normalized, candidates);
-  return fuzzy ? [Object.assign({ index: 0, end: fuzzy.length }, fuzzy)] : [];
+  return fuzzy ? [Object.assign({ index: 0, end: fuzzy.length, matchKind: 'fuzzy' }, fuzzy)] : [];
 }
 
 // 属性锻造器等程序生成的随机属性碎片强化不在候选库里（cherry-augments 无此项），

@@ -438,7 +438,7 @@ body.akari-mode:not(.dark) #page-tools .btn-primary { color: var(--ink-1) !impor
 }
 
 /* ============================================================================
-   实时卡片战绩行 · Akari 分析台质感 (v1.7.32)
+   实时卡片战绩行 · 分析台质感 (v1.7.32)
    参照 .workbuddy/samples/battle-*.png 与 v8-akari.css 的设计语言:
    白底实色 + 1px 细线分隔 + 数字等宽加粗 + 死亡数语义红 + 克制配色。
    替换 v4.css 的「彩色淡底 + 左侧色条 + 彩色胜负徽标 + 圆角」软萌观感。
@@ -463,7 +463,7 @@ body.akari-mode:not(.dark) #page-tools .btn-primary { color: var(--ink-1) !impor
   border: 1px solid var(--line) !important;
 }
 
-/* 模式: 标签退后(灰字), 让 KDA 数字成为焦点 —— Akari 的层次逻辑 */
+/* 模式: 标签退后(灰字), 让 KDA 数字成为焦点 —— 层次逻辑 */
 #page-live .lp-recent .ri-card.ri-akari .ri-mode {
   font-size: 10.5px !important;
   font-weight: 600 !important;
@@ -702,3 +702,23 @@ body.akari-mode:not(.dark) #page-tools .btn-primary { color: var(--ink-1) !impor
 .og-game-detail .ak-radarwrap,
 .og-game-detail .ak-c-radar { flex: 0 0 190px; }
 .og-game-detail .ak-radar { width: 190px; height: 103px; }
+
+/* ============================================================================
+   1.7.35 对局风格称号 (K头能手/输出核心/团战发动机/...) —— 实时对局卡片标签行。
+   与 lp-metric 同款克制化: 小圆角 + 1px 细线 + 淡底, 文字保留语义色。
+   每人最多 1 个, 语义三档: warn 提醒留意 / good 值得针对 / info 中性画像。
+   ============================================================================ */
+#page-live .lp-role {
+  display: inline-flex; align-items: center; flex-shrink: 0;
+  padding: 0 4px; border-radius: 4px; white-space: nowrap;
+  font-size: var(--fs-2xs); font-weight: 700; line-height: 15px; cursor: help;
+  border: 1px solid color-mix(in srgb, var(--role-c, var(--accent)) 30%, transparent) !important;
+  background: color-mix(in srgb, var(--role-c, var(--accent)) 9%, transparent) !important;
+  color: var(--role-c, var(--ink-2));
+}
+#page-live .lp-role-warn { --role-c: var(--warning); }
+#page-live .lp-role-good { --role-c: var(--positive); }
+#page-live .lp-role-info { --role-c: var(--ink-2); }
+body.dark #page-live .lp-role-warn { --role-c: #e8b45c; }
+body.dark #page-live .lp-role-good { --role-c: #5fd39a; }
+body.dark #page-live .lp-role-info { --role-c: #b7c4dd; }

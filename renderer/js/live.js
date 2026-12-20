@@ -1404,7 +1404,7 @@ function formatMatchTime(ts) {
 // 两行后 KDA 能单独成列右对齐, 竖着扫一遍就是一串等宽数字, 比夹在文字后面好读。
 // 胜负靠整行微染 + 胜/负字标出, 颜色只做辅助, 不靠它单独承载信息。
 function recentIcon(r, p, opts) {
-  // card=true 时给实时卡片用：KDA 拆出死亡数，Akari 风格里死亡数字用语义色强调。
+  // card=true 时给实时卡片用：KDA 拆出死亡数，死亡数字用语义色强调。
   // 详情浮窗(lpd-recent)不传这个参数，保持原样，不受卡片观感改动影响。
   const card = !!(opts && opts.card);
   const rc = champOfLive(r.champId);
@@ -1949,6 +1949,12 @@ function buildLivePills(p, premadeGroupId) {
   if (thigh && thigh.hit) {
     specialTags.push(`<span class="lp-metric lp-tag-thigh" title="${escapeHtml(thigh.tip)}">大腿</span>`);
   }
+  // 1.7.35: 对局风格称号 (K头能手/输出核心/团战发动机/...) —— 只看近期战绩里已算好的队内占比,
+  // 零新增请求; 判定与阈值全在 role-tags.js, 每人最多 1 个, 字段缺失/样本不足不贴。
+  const roleTag = (typeof window !== 'undefined' && window.PoroRoleTags && typeof window.PoroRoleTags.tagHtml === 'function')
+    ? window.PoroRoleTags.tagHtml(p.recent)
+    : '';
+  if (roleTag) specialTags.push(roleTag);
   const champCounts = {};
   for (const r of p.recent) champCounts[r.champId] = (champCounts[r.champId] || 0) + 1;
   let mainChampId = 0, mainChampN = 0;

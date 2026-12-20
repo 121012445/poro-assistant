@@ -7,7 +7,7 @@ function ensureChampMap() {
   // 空表也要重建: 首页提速后可能先于 DDragon 数据渲染, 早期调用会创建空映射表
   if (!champNumMap || !Object.keys(champNumMap).length) {
     champNumMap = {};
-    Object.keys(allChampions).forEach(k => { champNumMap[allChampions[k].key] = { id: k, name: allChampions[k].name }; });
+    Object.keys(allChampions).forEach(k => { champNumMap[allChampions[k].key] = { id: k, name: allChampions[k].name, title: allChampions[k].title || '' }; });
   }
 }
 // 国服战绩/选人接口对新英雄使用 60000+国际ID (60011=剑圣11), 需归一化
