@@ -1,0 +1,6 @@
+/* 常用英雄经典原画头像（P5）：仅作用于本层接管的 img，保持圆形裁切不变形 */
+#playerPanel .home-champ-row img.poro-skin-avatar,
+#playerPanel .hr-acc-preview .hr-chip img.poro-skin-avatar {
+  object-fit: cover;
+  object-position: 50% 50%;
+}

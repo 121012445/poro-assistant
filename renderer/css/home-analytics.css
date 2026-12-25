@@ -1,0 +1,240 @@
+/* 首页可分析性增量样式：组合筛选 + 汇总联动 + 摘要模块自定义 + 命令面板分组 */
+#page-home #playerPanel .hr-home .hr-games-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 0 2px;
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-select {
+  height: 28px;
+  padding: 0 22px 0 9px;
+  border: 1px solid var(--hr-border, var(--border));
+  border-radius: 7px;
+  background: var(--bg-card, var(--bg));
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 26px;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 12px) 12px, calc(100% - 8px) 12px;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-select:hover {
+  border-color: var(--accent, var(--primary));
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-select:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, var(--primary)) 26%, transparent);
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-reset {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--primary)) 34%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent, var(--primary)) 10%, transparent);
+  color: var(--accent-bright, var(--accent, var(--primary)));
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-reset[hidden] { display: none !important; }
+#page-home #playerPanel .hr-home .hr-games-head .ha-reset:hover {
+  background: color-mix(in srgb, var(--accent, var(--primary)) 18%, transparent);
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-sync-summary {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 7px 11px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--primary)) 24%, transparent);
+  background: color-mix(in srgb, var(--accent, var(--primary)) 7%, var(--bg-card, var(--bg)));
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+#page-home #playerPanel .hr-home .hr-games-head .ha-sync-summary[hidden] { display: none !important; }
+#page-home #playerPanel .hr-home .hr-games-head .ha-sync-summary b { color: var(--text); font-weight: 600; }
+#page-home #playerPanel .hr-home .hr-games-head .ha-sync-summary b.pos,
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .pos { color: var(--positive); }
+#page-home #playerPanel .hr-home .hr-games-head .ha-sync-summary b.neg,
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .neg { color: var(--negative); }
+/* 筛选开启时隐藏原始固定汇总数字（保留「训练/自定义计入」勾选） */
+#page-home #playerPanel .hr-home .hr-matches[data-ha-filter="1"] .rk-summary-bar > span:not(.rk-toggle) {
+  display: none !important;
+}
+
+/* ---------- 摘要模块自定义 ---------- */
+#page-home #playerPanel .hr-home .hr-acc-head {
+  position: relative;
+}
+#page-home #playerPanel .hr-home .hr-acc.ha-pop-open {
+  overflow: visible;
+}
+#page-home #playerPanel .hr-home .ha-mod-btn {
+  margin: 0 8px 0 0;
+  padding: 0 10px;
+  height: 24px;
+  border: 1px solid var(--hr-border, var(--border));
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .ha-mod-btn:hover,
+#page-home #playerPanel .hr-home .ha-mod-btn[aria-expanded="true"] {
+  border-color: var(--accent, var(--primary));
+  color: var(--accent-bright, var(--accent, var(--primary)));
+}
+#page-home #playerPanel .hr-home .ha-mod-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1000;
+  width: 232px;
+  padding: 10px;
+  border: 1px solid var(--hr-border, var(--border));
+  border-radius: 11px;
+  background: var(--bg-card, var(--bg));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .22);
+}
+#page-home #playerPanel .hr-home .ha-mod-pop[hidden] { display: none !important; }
+#page-home #playerPanel .hr-home .ha-mod-pop-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--hr-line-soft, var(--border));
+}
+#page-home #playerPanel .hr-home .ha-mod-pop-title b { font-size: 12px; color: var(--text); }
+#page-home #playerPanel .hr-home .ha-mod-pop-title small { font-size: 10px; color: var(--text-muted); }
+#page-home #playerPanel .hr-home .ha-mod-rows { display: flex; flex-direction: column; gap: 3px; padding: 6px 0; }
+#page-home #playerPanel .hr-home .ha-mod-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 28px;
+  color: var(--text);
+  cursor: grab;
+}
+#page-home #playerPanel .hr-home .ha-mod-row:hover { background: var(--bg-hover); }
+#page-home #playerPanel .hr-home .ha-mod-row.is-off { opacity: .55; }
+#page-home #playerPanel .hr-home .ha-mod-row.is-drag { opacity: .7; cursor: grabbing; }
+#page-home #playerPanel .hr-home .ha-mod-row.is-over {
+  box-shadow: inset 0 2px 0 var(--accent, var(--primary));
+}
+#page-home #playerPanel .hr-home .ha-mod-grip {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: -2px;
+  user-select: none;
+}
+#page-home #playerPanel .hr-home .ha-mod-row label {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  line-height: 28px;
+  cursor: pointer;
+}
+#page-home #playerPanel .hr-home .ha-mod-row input { accent-color: var(--accent, var(--primary)); margin: 0; }
+#page-home #playerPanel .hr-home .ha-mod-move { display: inline-flex; gap: 2px; }
+#page-home #playerPanel .hr-home .ha-mod-move button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--hr-border, var(--border));
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 18px;
+  cursor: pointer;
+}
+#page-home #playerPanel .hr-home .ha-mod-move button:hover:not(:disabled) {
+  color: var(--accent-bright, var(--accent, var(--primary)));
+  border-color: var(--accent, var(--primary));
+}
+#page-home #playerPanel .hr-home .ha-mod-move button:disabled { opacity: .35; cursor: default; }
+#page-home #playerPanel .hr-home .ha-mod-pop-tip {
+  padding: 6px 2px 0;
+  border-top: 1px solid var(--hr-line-soft, var(--border));
+  font-size: 10px;
+  color: var(--text-muted);
+}
+#page-home #playerPanel .hr-home .hr-acc-body {
+  display: flex;
+  flex-direction: column;
+}
+#page-home #playerPanel .hr-home .hr-acc-body > [hidden],
+#page-home #playerPanel .hr-home .hr-acc-body .home-bottom > [hidden],
+#page-home #playerPanel .hr-home .hr-spark[hidden],
+#page-home #playerPanel .hr-home .hr-acc-dots[hidden] {
+  display: none !important;
+}
+#page-home #playerPanel .hr-home .hr-acc-body .home-bottom.is-single {
+  grid-template-columns: 1fr;
+}
+#page-home #playerPanel .hr-home .ha-mod-empty {
+  padding: 14px 2px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* ---------- 命令面板（Ctrl+K）分组与键盘选中 ---------- */
+.poro-search-group {
+  padding: 8px 10px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--text-muted);
+}
+.poro-search-group:first-child { padding-top: 2px; }
+.poro-search-item.is-active,
+.poro-search-item.is-first {
+  background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--accent, var(--primary));
+}
+.poro-search-item-cat { opacity: .85; }
+.poro-search-item-kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.poro-search-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-home #playerPanel .hr-home .ha-mod-pop { box-shadow: none; }
+}

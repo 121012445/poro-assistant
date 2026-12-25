@@ -40,21 +40,20 @@
     window.poroNavigateTo(link.getAttribute('data-nav-page'), link.getAttribute('data-nav-target'));
   });
 
-  // ---------- 1. 全局搜索面板 (Ctrl+K) ----------
-  // 索引来源: 工具箱 5 个 .tools-section 的标题 + 其下 h3 / label 文本。
-  // 不改动 HTML 结构, 运行时动态建索引。
+  // ---------- 1. 命令面板 (Ctrl+K) ----------
+  // 分组索引: 页面导航 / 快捷操作 / 功能设置 / 英雄 / 强化 / 最近玩家。
+  // 不改动 HTML 结构, 运行时动态建索引; 上下键选择、回车执行、Esc 关闭。
   function buildSettingIndex() {
     const index = [];
     $$('.tools-section').forEach(sec => {
       const cat = sec.getAttribute('data-cat') || '';
       const secTitle = sec.textContent.trim().slice(0, 20) || cat;
-      index.push({ id: sec.id, title: secTitle, cat, kind: 'section' });
-      // 收集该分区后续的 tool-card 标题(直到下一个 .tools-section)
+      index.push({ id: sec.id, title: secTitle, cat, group: '功能设置', action: 'nav:' + (sec.id || '') });
       let node = sec.nextElementSibling;
       while (node && !node.classList.contains('tools-section')) {
         if (node.classList && node.classList.contains('tool-card')) {
           const h3 = $('h3', node);
-          if (h3) index.push({ id: node.id || sec.id, title: h3.textContent.trim(), cat, kind: 'card' });
+          if (h3) index.push({ id: node.id || sec.id, title: h3.textContent.trim(), cat, group: '功能设置', action: 'nav:' + (node.id || sec.id || '') });
         }
         node = node.nextElementSibling;
       }
@@ -62,58 +61,236 @@
     return index;
   }
 
+  function buildCommandIndex() {
+    const index = [];
+    // 页面导航
+    $$('.nav-item[data-page]').forEach(a => {
+      const page = a.getAttribute('data-page');
+      const label = ($('span', a)?.textContent || a.textContent || '').trim();
+      if (label) index.push({ title: label, cat: '页面', group: '页面导航', action: 'page:' + page });
+    });
+    // 快捷操作
+    const cmds = [
+      ['切换深色模式', '外观', 'cmd:dark'],
+      ['切换浅色模式', '外观', 'cmd:light'],
+      ['氛围 · 极光', '外观', 'mood:aurora'],
+      ['氛围 · 赛博', '外观', 'mood:cyber'],
+      ['氛围 · 薄荷', '外观', 'mood:mint'],
+      ['氛围 · 奶油', '外观', 'mood:butter'],
+      ['默认配色', '外观', 'mood:default'],
+      ['战绩行 · 精简视图', '首页', 'cmd:density:compact'],
+      ['战绩行 · 详细视图', '首页', 'cmd:density:detailed'],
+      ['界面密度 · 紧凑', '外观', 'cmd:uidensity:compact'],
+      ['界面密度 · 标准', '外观', 'cmd:uidensity:normal'],
+      ['界面密度 · 宽松', '外观', 'cmd:uidensity:relaxed'],
+      ['挑战称号墙', '首页', 'cmd:titles'],
+      ['浮窗指挥台', '工具', 'cmd:overlayhub'],
+      ['配置存档管理', '工具', 'cmd:configslots'],
+      ['选人胜率角标 · 开/关', '对局', 'cmd:wrtoggle'],
+      ['英雄经典原画头像 · 开/关', '外观', 'cmd:skinavatars'],
+      ['配装推荐 · 只读预览', '对局', 'cmd:loadoutview'],
+      ['数据口径与可信度', '诊断', 'cmd:provenance'],
+      ['运行界面体检', '诊断', 'cmd:uiaudit'],
+      ['DOM 自愈检查', '诊断', 'cmd:domheal'],
+      ['打开工具箱', '工具', 'page:tools']
+    ];
+    cmds.forEach(([title, cat, action]) => index.push({ title, cat, group: '快捷操作', action }));
+    // 功能设置
+    buildSettingIndex().forEach(x => index.push(x));
+    // 英雄（按中文名去重；allChampions 与 champNumMap 常有重叠）
+    try {
+      const seenName = new Set();
+      Object.entries(allChampions || {}).forEach(([key, c]) => {
+        const cn = (c.title || c.name || '').trim();
+        const alias = c.name && c.name !== cn ? c.name : '';
+        if (!cn || seenName.has(cn)) return;
+        seenName.add(cn);
+        index.push({ title: cn, cat: alias || '英雄', group: '英雄', action: 'champ:' + key });
+      });
+      Object.entries(champNumMap || {}).forEach(([id, c]) => {
+        const cn = (c.title || c.name || '').trim();
+        if (!cn || seenName.has(cn)) return;
+        seenName.add(cn);
+        index.push({ title: cn, cat: '英雄', group: '英雄', action: 'champ:' + (c.id || id) });
+      });
+    } catch (e) {}
+    // 强化
+    try {
+      Object.values(window.PORO_AUG_META || {}).forEach(a => {
+        if (a && a.name) index.push({ title: a.name, cat: a.rarity || '强化', group: '强化', action: 'aug:' + a.name });
+      });
+    } catch (e) {}
+    // 最近玩家（近 20 场对局里的队友/对手，去重）
+    try {
+      const owner = typeof homeGamesOwner !== 'undefined' ? homeGamesOwner : null;
+      const seen = new Set();
+      (Array.isArray(homeGamesData) ? homeGamesData : []).slice(0, 20).forEach(g => {
+        (g.participants || []).forEach(p => {
+          if (!p || !p.puuid || p.puuid === owner || seen.has(p.puuid)) return;
+          const name = p.riotIdGameName || p.gameName || p.summonerName || '';
+          if (!name) return;
+          seen.add(p.puuid);
+          index.push({ title: name, cat: p.riotIdTagLine || p.tagLine || '玩家', group: '最近玩家', action: 'player:' + p.puuid });
+        });
+      });
+    } catch (e) {}
+    return index;
+  }
+
   let searchIndex = [];
+  let activeHit = 0;
+  let visibleHits = [];
+  function refreshIndex() { searchIndex = buildCommandIndex(); }
+
   function ensureSearchUI() {
     if ($('#poroSearchModal')) return;
     const modal = document.createElement('div');
     modal.id = 'poroSearchModal';
     modal.className = 'poro-search-modal';
     modal.innerHTML =
-      '<div class="poro-search-box" role="dialog" aria-modal="true" aria-label="全局搜索">' +
+      '<div class="poro-search-box" role="dialog" aria-modal="true" aria-label="命令面板">' +
         '<div class="poro-search-input-wrap">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
-          '<input id="poroSearchInput" type="text" placeholder="搜索设置项…" autocomplete="off" aria-label="搜索设置">' +
+          '<input id="poroSearchInput" type="text" placeholder="搜索页面、英雄、强化、设置或玩家…" autocomplete="off" aria-label="命令面板">' +
           '<kbd>Esc</kbd>' +
         '</div>' +
         '<div class="poro-search-results" id="poroSearchResults"></div>' +
+        '<div class="poro-search-foot"><span>↑↓ 选择 · Enter 执行</span><span>Ctrl+K 打开</span></div>' +
       '</div>';
     document.body.appendChild(modal);
     const input = $('#poroSearchInput');
-    input.addEventListener('input', renderSearchResults);
+    input.addEventListener('input', () => { activeHit = 0; renderSearchResults(); });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { closeSearch(); e.stopPropagation(); }
-      if (e.key === 'Enter') { const first = $('.poro-search-item', $('#poroSearchResults')); if (first) first.click(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
+      else if (e.key === 'Enter') { e.preventDefault(); const hit = visibleHits[activeHit]; if (hit) runCommand(hit); }
     });
     modal.addEventListener('click', (e) => { if (e.target === modal) closeSearch(); });
+  }
+
+  function moveActive(delta) {
+    if (!visibleHits.length) return;
+    activeHit = (activeHit + delta + visibleHits.length) % visibleHits.length;
+    $$('.poro-search-item', $('#poroSearchResults')).forEach((btn, i) => {
+      const on = i === activeHit;
+      btn.classList.toggle('is-active', on);
+      btn.classList.toggle('is-first', on);
+      if (on) btn.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function runCommand(hit) {
+    const a = hit.action || '';
+    try {
+      if (a.startsWith('page:')) window.switchPage(a.slice(5));
+      else if (a.startsWith('nav:')) window.poroNavigateTo('tools', a.slice(4));
+      else if (a.startsWith('champ:')) {
+        const key = a.slice(6);
+        if (key && typeof window.showChampionDetail === 'function') {
+          window.switchPage('champions');
+          window.showChampionDetail(key);
+        }
+      } else if (a.startsWith('aug:')) {
+        window.switchPage('hex');
+        const name = a.slice(4);
+        setTimeout(() => {
+          const el = Array.from(document.querySelectorAll('#page-hex *, #page-hex')).find(x => x.children.length === 0 && (x.textContent || '').includes(name));
+          if (el) el.scrollIntoView({ block: 'center' });
+        }, 120);
+      } else if (a.startsWith('player:')) {
+        if (typeof window.searchPlayerByPuuid === 'function') window.searchPlayerByPuuid(a.slice(7));
+      } else if (a === 'cmd:dark' || a === 'cmd:light') {
+        if (typeof window.pickThemeMode === 'function') window.pickThemeMode(a === 'cmd:dark' ? 'dark' : 'light');
+      } else if (a.startsWith('mood:')) {
+        if (typeof window.pickThemeMood === 'function') window.pickThemeMood(a.slice(5));
+      } else if (a.startsWith('cmd:density:')) {
+        const v = a.slice(12);
+        try { localStorage.setItem('poroHomeRowDensity', v); } catch (e) {}
+        window.switchPage('home');
+        setTimeout(() => {
+          const panel = document.getElementById('playerPanel');
+          if (panel) $$('.hr-matches, .home-games', panel).forEach(el => { el.dataset.density = v; });
+        }, 150);
+      } else if (a.startsWith('cmd:uidensity:')) {
+        const v = a.slice(14);
+        if (typeof window.poroSetUiDensity === 'function') window.poroSetUiDensity(v);
+      } else if (a === 'cmd:titles') {
+        if (typeof window.poroOpenTitles === 'function') window.poroOpenTitles();
+      } else if (a === 'cmd:overlayhub') {
+        if (typeof window.poroOpenOverlayHub === 'function') window.poroOpenOverlayHub();
+      } else if (a === 'cmd:configslots') {
+        if (typeof window.poroOpenConfigSlots === 'function') window.poroOpenConfigSlots();
+      } else if (a === 'cmd:wrtoggle') {
+        if (typeof window.poroToggleWrBadge === 'function') {
+          const on = window.poroToggleWrBadge();
+          if (typeof showToast === 'function') showToast('选人头像胜率角标已' + (on ? '开启' : '关闭'), on ? 'positive' : 'neutral');
+        }
+      } else if (a === 'cmd:uiaudit') {
+        if (typeof window.poroNavigateTo === 'function') window.poroNavigateTo('tools', 'diagnosticsOutput');
+        setTimeout(() => { if (typeof window.poroRunUiAudit === 'function') window.poroRunUiAudit(); }, 160);
+      } else if (a === 'cmd:domheal') {
+        if (typeof window.poroRunDomHeal === 'function') window.poroRunDomHeal();
+      } else if (a === 'cmd:skinavatars') {
+        if (window.PoroSkinAvatars) {
+          window.PoroSkinAvatars.toggle();
+          const on = window.PoroSkinAvatars.enabled();
+          if (typeof showToast === 'function') showToast('常用英雄经典原画头像已' + (on ? '开启' : '关闭（恢复经典官方图标）'), on ? 'positive' : 'neutral');
+        }
+      } else if (a === 'cmd:loadoutview') {
+        if (typeof window.poroOpenLoadoutView === 'function') window.poroOpenLoadoutView();
+      } else if (a === 'cmd:provenance') {
+        if (typeof window.poroOpenProvenance === 'function') window.poroOpenProvenance();
+      }
+    } catch (e) {}
+    closeSearch();
   }
 
   function renderSearchResults() {
     const q = ($('#poroSearchInput')?.value || '').trim().toLowerCase();
     const box = $('#poroSearchResults');
     if (!box) return;
+    if (!searchIndex.length) refreshIndex();
+    const groups = ['页面导航', '快捷操作', '功能设置', '英雄', '强化', '最近玩家'];
+    let hits;
     if (!q) {
-      box.innerHTML = '<div class="poro-search-hint">输入关键词，例如「接受」「符文」「海克斯」「热键」</div>';
-      return;
+      // 空查询展示常用入口（页面 + 快捷操作 + 前 4 个设置），像命令面板而不是空白提示
+      hits = searchIndex.filter(x => x.group === '页面导航' || x.group === '快捷操作').slice(0, 16)
+        .concat(searchIndex.filter(x => x.group === '功能设置').slice(0, 4));
+    } else {
+      hits = searchIndex.filter(x => (x.title + ' ' + (x.cat || '') + ' ' + (x.group || '')).toLowerCase().includes(q));
+      // 精确标题优先
+      hits.sort((a, b) => (b.title.toLowerCase().startsWith(q) ? 1 : 0) - (a.title.toLowerCase().startsWith(q) ? 1 : 0));
+      hits = hits.slice(0, 30);
     }
-    if (!searchIndex.length) searchIndex = buildSettingIndex();
-    const hits = searchIndex.filter(x => (x.title + x.cat).toLowerCase().includes(q)).slice(0, 12);
-    if (!hits.length) { box.innerHTML = '<div class="poro-search-hint">没有匹配的设置项</div>'; return; }
-    box.innerHTML = hits.map((x, i) =>
-      '<button type="button" class="poro-search-item' + (i === 0 ? ' is-first' : '') + '" data-target="' + x.id + '" data-cat="' + x.cat + '">' +
-        '<span class="poro-search-item-title">' + escapeHtml(x.title) + '</span>' +
-        '<span class="poro-search-item-cat">' + escapeHtml(x.cat) + '</span>' +
-      '</button>').join('');
-    $$('.poro-search-item', box).forEach(btn => {
-      btn.addEventListener('click', () => {
-        window.poroNavigateTo('tools', btn.getAttribute('data-target'));
-        closeSearch();
+    visibleHits = hits;
+    if (activeHit >= hits.length) activeHit = 0;
+    if (!hits.length) { box.innerHTML = '<div class="poro-search-hint">没有匹配的命令或内容</div>'; return; }
+    let html = '';
+    let idx = 0;
+    groups.forEach(g => {
+      const items = hits.filter(x => x.group === g);
+      if (!items.length) return;
+      html += '<div class="poro-search-group">' + escapeHtml(g) + '</div>';
+      items.forEach(x => {
+        const on = idx === activeHit;
+        html += '<button type="button" class="poro-search-item' + (on ? ' is-active is-first' : '') + '" data-idx="' + idx + '">'
+          + '<span class="poro-search-item-title">' + escapeHtml(x.title) + '</span>'
+          + (x.cat ? '<span class="poro-search-item-cat">' + escapeHtml(x.cat) + '</span>' : '')
+          + '</button>';
+        idx++;
       });
+    });
+    box.innerHTML = html;
+    $$('.poro-search-item', box).forEach(btn => {
+      btn.addEventListener('click', () => runCommand(visibleHits[Number(btn.dataset.idx)]));
     });
   }
 
   function openSearch() {
     ensureSearchUI();
-    if (!searchIndex.length) searchIndex = buildSettingIndex();
+    refreshIndex();
+    activeHit = 0;
     const modal = $('#poroSearchModal');
     modal.classList.add('is-open');
     const input = $('#poroSearchInput');

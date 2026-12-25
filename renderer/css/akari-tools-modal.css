@@ -82,21 +82,30 @@ body.akari-modal-open { overflow: hidden; }
   font-size: 13px;
 }
 .akari-modal-search input::placeholder { color: var(--text-muted); }
+/* 钉死盒模型: premium.css 的 `button:not(...) { padding:0 16px; min-height:38px }`
+   会把 30px 按钮的内容盒挤成 0 宽, place-items:center 的 × 从内容盒左缘
+   (正好是按钮中心)向右溢出半个字宽, 看起来就偏右。与 poro-1720.css 的
+   .modal-close 修复同源, 这里用 !important 让 × 真正居中。 */
 .akari-modal-close {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
+  display: grid !important;
+  place-items: center !important;
+  box-sizing: border-box !important;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  flex: 0 0 auto !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  line-height: 1 !important;
   cursor: pointer;
   transition: background .16s, color .16s;
 }
-.akari-modal-close:hover { background: var(--bg-hover); color: var(--text-primary); }
-.akari-modal-close svg { width: 16px; height: 16px; }
+.akari-modal-close:hover { background: var(--bg-hover) !important; color: var(--text-primary) !important; }
+.akari-modal-close svg { width: 16px; height: 16px; display: block; }
 
 /* 主体: 左分类 + 右内容 */
 .akari-modal-body {

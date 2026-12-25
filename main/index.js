@@ -90,6 +90,10 @@ const safeModeActive = process.env.PORO_DISABLE_GPU === '1'
 // 对局提示用 <audio> 播放合成结果: 默认策略下窗口长时间无交互 (打游戏时没人点 Poro)
 // 会让 play() 抛 NotAllowedError, 表现成"提示突然不响了"。这里一次性放开。
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// 1.7.35 (内存治理): 限制渲染进程 V8 老生代上限, 防止长时间挂机时 JS 堆无上限膨胀。
+// 本机实测 2026-12-25: Poro 主渲染进程 12 小时从 234MB 涨到 6.3GB, 提交量逼近系统上限,
+// 触发整机每秒数万次换页, 导致 LOL 对局后半段帧率断崖式下跌。
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=1024');
 if (safeModeActive) {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch('disable-gpu');
@@ -2915,7 +2919,9 @@ function dropShareCardWin() {
   try { if (win && !win.isDestroyed()) win.destroy(); } catch (e) {}
 }
 
+let _lastShareCardUse = Date.now();
 function acquireShareCardWin(w, h, dark) {
+  _lastShareCardUse = Date.now();
   if (shareCardWin && shareCardWin.isDestroyed()) shareCardWin = null;
   if (shareCardWin) {
     try {
@@ -2932,7 +2938,9 @@ function acquireShareCardWin(w, h, dark) {
     // 1.6.81: javascript 打开只是为了「问一句排完版没有 / 内容到底多高」(见 waitShareCardReady)。
     // 卡片的 CSP 是 default-src 'none', 文档里的脚本照样跑不起来, 注入走的 executeJavaScript
     // 不受页面 CSP 限制 —— 安全性没有变化。
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, javascript: true }
+    // 1.7.34: 离屏窗口 show:false, 默认会被 Chromium 隐藏页节流(timer 降到 1s、rAF 可能暂停),
+    // 表现为 ready timeout 甚至 executeJavaScript 一直不返回 → 预览永远「正在生成图片…」。
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, javascript: true, backgroundThrottling: false }
   });
   // 1.6.79: BrowserWindow 构造时的 height 会被主屏 workArea 高度夹住 (本机 920 逻辑像素,
   // 用户 DPI 1.5 时 1784px 的生涯海报被压到 857 → capturePage 只截到上半截, 复制出来只剩一部分)。
@@ -2957,16 +2965,20 @@ function acquireShareCardWin(w, h, dark) {
 // 图标先出图, 也不能让「复制」卡两秒多 (1.6.80 的固定 260ms 就是太短, 才有半张图)。
 const SHARE_CARD_READY_BUDGET = 1200;
 const SHARE_CARD_READY_JS = '(function(){return new Promise(function(resolve){'
-  + 'var t0=Date.now(),budget=' + SHARE_CARD_READY_BUDGET + ';'
+  + 'var t0=Date.now(),budget=' + SHARE_CARD_READY_BUDGET + ',done=false;'
+  + 'function fin(){if(done)return;done=true;resolve(true);}'
   + 'function tick(){'
+  + 'if(done)return;'
   + 'var imgs=document.images||[],pending=0,i;'
   + 'for(i=0;i<imgs.length;i++){if(!imgs[i].complete)pending++;}'
   + 'var ready=document.readyState==="complete"&&pending===0;'
   + 'if(ready||Date.now()-t0>budget){'
-  + 'requestAnimationFrame(function(){requestAnimationFrame(function(){resolve(true);});});return;}'
+  + 'requestAnimationFrame(function(){requestAnimationFrame(fin);});'
+  + 'setTimeout(fin,120);return;}'   // 隐藏窗口 rAF 可能被暂停: 用定时器兜底, 保证一定 resolve
   + 'setTimeout(tick,25);'
   + '}'
   + 'tick();'
+  + 'setTimeout(fin,' + (SHARE_CARD_READY_BUDGET + 500) + ');'   // 整体兜底, 绝不让主进程无限等
   + '});})()';
 
 async function waitShareCardReady(win) {
@@ -2981,14 +2993,17 @@ async function waitShareCardReady(win) {
 
 // 页面自己报内容高度: 海报取 .pp-wrap 的盒子 (渲染层量的是同一个), 其余卡片取滚动高度。
 // 返回 0 表示问不出来 (页面没排完 / 注入失败), 调用方退回渲染层给的估计值。
+// 1.7.34: 加超时竞速 —— 离屏渲染层若卡住, executeJavaScript 会永远不返回, 把整次导出卡死。
 async function shareCardHeightInPage(win) {
   try {
-    const v = await win.webContents.executeJavaScript(
+    const timeout = new Promise(resolve => setTimeout(() => resolve(0), 900));
+    const ask = win.webContents.executeJavaScript(
       '(function(){var wrap=document.querySelector(".pp-wrap");'
       + 'if(wrap){return Math.ceil(wrap.getBoundingClientRect().height);}'
       + 'var d=document.documentElement,b=document.body;'
-      + 'return Math.ceil(Math.max(d?d.scrollHeight:0,b?b.scrollHeight:0));})()', true);
-    const n = Math.ceil(Number(v) || 0);
+      + 'return Math.ceil(Math.max(d?d.scrollHeight:0,b?b.scrollHeight:0));})()', true)
+      .then(v => Math.ceil(Number(v) || 0)).catch(() => 0);
+    const n = await Promise.race([ask, timeout]);
     return n > 0 ? n : 0;
   } catch (e) { return 0; }
 }
@@ -3062,7 +3077,10 @@ async function renderShareCardPng(html, width, height, opts) {
     try { winH = win.getContentSize()[1] || targetH; } catch (e) {}
     const capH = Math.max(200, Math.min(targetH, winH));
     if (capH + 4 < targetH) logErr('[SHARE CARD] window too short ' + winH + ' < ' + targetH);
-    const image = await win.webContents.capturePage({ x: 0, y: 0, width: w, height: capH });
+    const image = await Promise.race([
+      win.webContents.capturePage({ x: 0, y: 0, width: w, height: capH }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('capturePage timeout')), 6000))
+    ]);
     return image.toPNG();
   } catch (err) {
     // 窗口已经不可用 (渲染进程崩过 / 被系统回收): 丢掉它, 下次重建。
@@ -3136,8 +3154,49 @@ ipcMain.handle('share-card:save', async (e, dataUrl, opts) => {
 // 图片复制改到渲染层用 Chromium 的 navigator.clipboard.write 完成, 见 battle-card.js copyImage()。
 
 // 主进程阶段联动: Electron 注册为第一通道，Win32 GetAsyncKeyState 为游戏吞键时的第二通道。
+// 1.7.35 (内存治理): 主渲染进程长时间挂机存在累积泄漏, 单靠重启应用才能释放。
+// 定时/对局前主动 reload 主窗口, 不退出应用、不影响托盘和 LCU 连接, 配置已落盘不会丢。
+let _lastMainRendererRecycle = Date.now();
+let _memGuardPhase = 'None';
+
+function recycleMainRenderer(reason) {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return false;
+  try {
+    logErr('[MEM GUARD] recycle main renderer reason=' + reason);
+    mainWindow.webContents.reload();
+    _lastMainRendererRecycle = Date.now();
+    return true;
+  } catch (e) {
+    logErr('[MEM GUARD] recycle failed: ' + e.message);
+    return false;
+  }
+}
+
+function startMemoryGuard() {
+  setInterval(() => {
+    try {
+      const idleMin = Math.round((Date.now() - _lastMainRendererRecycle) / 60000);
+      // 对局中不 reload, 避免打断实时浮窗/识别; 非对局超过 90 分钟回收一次
+      if (_memGuardPhase !== 'InProgress' && _memGuardPhase !== 'GameStart' && idleMin >= 90) {
+        recycleMainRenderer('idle=' + idleMin + 'min');
+      }
+      // 离屏分享卡窗口常驻复用, 超过 10 分钟没用就销毁, 下次导出按需重建
+      if (shareCardWin && Date.now() - _lastShareCardUse > 10 * 60 * 1000) {
+        logErr('[MEM GUARD] drop idle shareCardWin');
+        dropShareCardWin();
+      }
+    } catch (e) { logErr('[MEM GUARD] tick failed: ' + e.message); }
+  }, 10 * 60 * 1000);
+}
+
 function handlePhaseChange(phase) {
   try {
+    _memGuardPhase = phase;
+    // 对局开始前回收主渲染进程与离屏窗口, 让整局以干净内存起步
+    if (phase === 'InProgress') {
+      if (Date.now() - _lastMainRendererRecycle > 30 * 60 * 1000) recycleMainRenderer('before-game');
+      dropShareCardWin();
+    }
     if (phase !== 'ChampSelect' && overlayWindow && !overlayWindow.isDestroyed()) {
       overlayVisible = false;
       overlayWindow.hide();
@@ -3833,6 +3892,7 @@ if (hasSingleInstanceLock) {
       });
     }
     createWindow();
+    try { startMemoryGuard(); } catch (e) { logErr('[MEM GUARD] start failed: ' + e.message); }
     // 托盘不是主窗口启动的必要条件；个别系统若托盘图标初始化失败，不应拖垮整个程序。
     try { createTray(); } catch (error) { logErr('[TRAY INIT FAILED] ' + formatError(error)); }
     lcuWs.attach(mainWindow);

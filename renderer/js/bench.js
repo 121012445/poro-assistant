@@ -995,6 +995,8 @@ let _lcuFailCount = 0;
 // 兜底轮询 (4s): WS 事件为主, 轮询保证 WS 断开时功能仍可用
 async function pollLoop() {
   try {
+    // 1.7.35 (内存治理): 对局进行中不再每 12 秒整页重渲染 100 场战绩, 避免内存与 CPU 持续累积
+    const inGame = window._gameflowPhase === 'InProgress' || window._gameflowPhase === 'GameStart';
     const st = await lolAPI.lcuStatus();
     lcuConnected = !!st.connected;
     const dot = document.getElementById("lcuDot");
@@ -1019,11 +1021,11 @@ async function pollLoop() {
     // 有展开中的对局详情时跳过整页重渲染, 避免"详情自动关闭"
     // 查看他人由用户查询链独占驱动。轮询只负责本人首页，不能在跨区查询或错误页上
     // 每 4/12 秒再开一个整页加载，否则页面会持续闪烁并偶尔闪回本人。
-    if (lcuConnected && !profileOverride && !homeStatsLoaded && !homeStatsLoading && !document.querySelector('.ako-card.expanded')) loadHomeStats();
-    if (lcuConnected && profileOverride && homeStatsLoaded && !homeStatsLoading) refreshViewedProfile();
+    if (lcuConnected && !inGame && !profileOverride && !homeStatsLoaded && !homeStatsLoading && !document.querySelector('.ako-card.expanded')) loadHomeStats();
+    if (lcuConnected && !inGame && profileOverride && homeStatsLoaded && !homeStatsLoading) refreshViewedProfile();
     // 缓存补刷/账号校验: 页面显示的是本地缓存时, LCU 一旦就绪:
     // 1) 登录账号变了 → 切回新账号数据  2) 缓存过期 → 静默拉最新
-    if (lcuConnected && !profileOverride && !homeStatsLoading && st.summoner && window._homeCacheNeedRefresh
+    if (lcuConnected && !inGame && !profileOverride && !homeStatsLoading && st.summoner && window._homeCacheNeedRefresh
       && !document.querySelector('.ako-card.expanded')
       // 战绩服务连续 5xx 期间保持退避：_homeCacheNeedRefresh 会被重新置位，
       // 若在这里照旧每 12 秒补刷一次，整段故障窗口会打出上千次请求。

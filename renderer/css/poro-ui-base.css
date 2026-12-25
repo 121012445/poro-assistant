@@ -1,0 +1,166 @@
+/* ============================================================================
+   Poro UI Base — 全站视觉基线（最后一层，统一令牌与高频组件）
+   ----------------------------------------------------------------------------
+   历史成因：站内并存两套令牌体系
+     · premium.css / dark.css / theme-moods.css : --bg-* / --text-* / --accent
+     · v4.css                                  : --surface-* / --ink-* / --brand
+   浅色氛围（奶油 / 薄荷）下，v4 的冷灰内框与暖底混搭，各页观感割裂；同时
+   .btn-primary 在 6 份样式表里各写一套，关闭按钮被全局 padding 挤偏。
+
+   本文件只做两件事（最后加载，不删改任何历史文件，零 LCU 写入）：
+     1. 把 v4 令牌统一别名到当前主题令牌，让 4 套氛围与明暗全站同源；
+     2. 把按钮 / 关闭 / 搜索 / 卡片这些高频组件收编到同一盒模型规格。
+   不动热键、支付、下单、对局实时卡片的 5 列网格尺寸。
+   ========================================================================== */
+
+/* ---------- 1. 令牌同源：浅色与深色氛围 ---------- */
+body:not(.dark),
+body.dark[data-mood] {
+  --surface-canvas: var(--bg-primary);
+  --surface-1: var(--bg-card);
+  --surface-2: var(--bg-secondary);
+  --surface-3: var(--bg-hover);
+  --surface-inset: var(--bg-secondary);
+  --line-subtle: var(--border);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --ink-1: var(--text-primary);
+  --ink-2: var(--text-secondary);
+  --ink-3: var(--text-muted);
+  /* --brand / --pos / --neg / --warn 保持 v4 的语义色不随氛围漂移：
+     T1 徽章、胜率、海克斯图标等属于语义信息，不参与氛围换色。 */
+  --ctl-h-sm: 30px;
+  --ctl-h: 34px;
+}
+
+/* 默认深色继续用 v4 的中性深灰阶梯，仅统一控件两档高度 */
+body.dark:not([data-mood]) {
+  --ctl-h-sm: 30px;
+  --ctl-h: 34px;
+}
+
+/* ---------- 2. 统一按钮盒模型 ----------
+   premium.css 的「装饰性彩色一律禁止」：主/次按钮同款中性表面，
+   可交互性靠描边 + hover 反馈，不靠一颗突兀的实心蓝按钮。 */
+.btn-primary, button.btn-primary,
+.btn-secondary, button.btn-secondary,
+.back-to-me, .tool-btn, .tab-btn, .role-btn,
+.home-search button {
+  box-sizing: border-box !important;
+  min-height: 34px !important;
+  height: auto !important;
+  padding: 0 14px !important;
+  border: 1px solid var(--border-strong, var(--line-strong)) !important;
+  border-radius: var(--radius-sm, 8px) !important;
+  background: var(--bg-card, var(--surface-1)) !important;
+  color: var(--text-secondary, var(--ink-2)) !important;
+  font-family: inherit;
+  font-size: var(--fs-sm, 13px) !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+.btn-primary:hover, button.btn-primary:hover,
+.btn-secondary:hover, button.btn-secondary:hover,
+.back-to-me:hover, .tool-btn:hover, .tab-btn:hover,
+.home-search button:hover {
+  background: var(--bg-card, var(--surface-1)) !important;
+  border-color: var(--accent, var(--brand)) !important;
+  color: var(--accent-deep, var(--brand-deep)) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.btn-primary:focus-visible, button.btn-primary:focus-visible,
+.btn-secondary:focus-visible, button.btn-secondary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* ---------- 3. 统一关闭按钮：× 真正居中 ----------
+   全局 `button:not(...) { padding:0 16px; min-height:38px }` 会把小图标按钮
+   的内容盒挤成 0 宽，× 从中心向右溢出（与 1.7.27 .modal-close 修复同源）。 */
+.akari-modal-close, .modal-close, .pp-close, .pm-close,
+.scp-close, .lmp-close, .b3-title-close, .b3-lp-close,
+.poro-p3-close, .poro-res-close, .poro-slot-close,
+.poro-p2-alert-close, .ciAugClose, .live-player-drawer-close {
+  box-sizing: border-box !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  max-width: 30px !important;
+  max-height: 30px !important;
+  padding: 0 !important;
+  flex: 0 0 auto !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-sm, 8px) !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+  transition: background .15s ease, color .15s ease !important;
+}
+.akari-modal-close:hover, .modal-close:hover, .pp-close:hover, .pm-close:hover,
+.scp-close:hover, .lmp-close:hover, .b3-title-close:hover, .b3-lp-close:hover,
+.poro-p3-close:hover, .poro-res-close:hover, .poro-slot-close:hover,
+.poro-p2-alert-close:hover, .ciAugClose:hover, .live-player-drawer-close:hover {
+  background: var(--bg-hover) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+}
+.akari-modal-close svg { width: 16px; height: 16px; display: block; }
+
+/* ---------- 4. 统一搜索框 ---------- */
+.akari-modal-search, .tools-search, .home-search input,
+.bl-add-row .tool-input, .champ-search {
+  box-sizing: border-box;
+  min-height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-primary, var(--surface-2));
+  color: var(--text-primary);
+  font-size: var(--fs-sm, 13px);
+}
+.akari-modal-search { padding: 0 10px; }
+.akari-modal-search input { font-size: var(--fs-sm, 13px); }
+
+/* ---------- 5. 工具箱模态窗去冗余 ----------
+   模态头已有「工具箱」标题 +「筛选设置…」搜索，内容区重复一份标题与搜索框；
+   只在模态打开时收起内容区那一份，关闭搬回原页后原样恢复。 */
+.akari-modal-content #page-tools .page-header { display: none !important; }
+.akari-modal-content #page-tools { padding-top: 18px; }
+
+/* ---------- 6. 海克斯强化资料页：收成同规格卡片 ---------- */
+#page-hex .hex-page-desc {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: var(--fs-sm, 13px);
+}
+#page-hex .hex-champ-picker,
+#page-hex .hx-card {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 12px);
+  background: var(--bg-card);
+}
+#page-hex .hex-filter-bar {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 12px);
+  background: var(--bg-card);
+  gap: 16px;
+  justify-content: space-between;
+}
+#page-hex .hex-filter-bar select {
+  height: 34px;
+  padding: 0 8px;
+  font-size: var(--fs-sm, 13px);
+}

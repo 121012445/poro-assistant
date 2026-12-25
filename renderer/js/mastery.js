@@ -46,7 +46,29 @@
     return { total: all.length, byLevel, points, l5: byLevel[5] || 0, l6: byLevel[6] || 0, l7: byLevel[7] || 0 };
   }
 
-  // 挑战: 结构不稳定, 只做"总数 / 已完成 / 按分类前几"的宽松解析
+  // 挑战分类名中文化（LCU 常返回英文枚举，与首页称号墙口径一致）
+  const CAT_CN = {
+    COLLECTION: '收藏', TEAMWORK: '团队协作', EXPERTISE: '专精',
+    VETERANCY: '资历', IMAGINATION: '创意', MASTERY: '熟练',
+    CHAMPIONSHIP: '赛事', SOCIAL: '社交', LEGENDS: '传奇'
+  };
+  function catCn(c) {
+    const s = String(c == null ? '' : c).trim();
+    return CAT_CN[s.toUpperCase()] || s || '—';
+  }
+  function firstNum(c, keys) {
+    for (const k of keys) {
+      const v = c[k];
+      if (v == null) continue;
+      if (Array.isArray(v)) return v.length;
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0) return n;
+    }
+    return 0;
+  }
+
+  // 挑战: 结构不稳定, 只做"总数 / 已完成 / 按分类前几"的宽松解析。
+  // 全部为 0 时返回 null —— 客户端未同步挑战进度时不渲染无意义的 0/0。
   function challengeSummary(raw) {
     if (!raw || raw.__error) return null;
     const arr = Array.isArray(raw) ? raw : (Array.isArray(raw.challenges) ? raw.challenges : null);
@@ -59,19 +81,21 @@
       };
       const done = arr.filter(isDone);
       const total = arr.length;
-      return { total, done: done.length, categories: [] };
+      return (total || done.length) ? { total, done: done.length, categories: [] } : null;
     }
     // summary-player-data 的形态: { categoryProgress: [{category, completedIds:[], totalIds?}] }
+    // 不同客户端版本字段名可能变化，按优先级兼容常见命名。
     const cats = Array.isArray(raw.categoryProgress) ? raw.categoryProgress : [];
     if (!cats.length) return null;
     let total = 0, done = 0;
     const categories = cats.map(c => {
-      const d = Array.isArray(c.completedIds) ? c.completedIds.length : (Number(c.completed) || 0);
-      const t = Number(c.totalIds || c.total) || d;
+      c = c || {};
+      const d = firstNum(c, ['completedIds', 'completed', 'completedCount', 'completedChallenges', 'unlocked', 'done']);
+      const t = Math.max(d, firstNum(c, ['totalIds', 'total', 'totalCount', 'totalChallenges', 'challengeCount', 'count']));
       total += t; done += d;
-      return { name: c.category || c.name || '—', done: d, total: t };
+      return { name: catCn(c.category || c.categoryName || c.name || c.id), done: d, total: t };
     });
-    return { total, done, categories };
+    return (total || done) ? { total, done, categories } : null;
   }
 
   function html(masteryRaw, challengeRaw, opts) {
@@ -114,7 +138,7 @@
     </div>`;
     }).join('');
     const cs = challengeSummary(challengeRaw);
-    const chHtml = cs
+    const chHtml = (cs && (cs.done || cs.total))
       ? `<div class="ms-ch"><b>挑战</b><span>${cs.done}/${cs.total}</span>${cs.categories.slice(0, 3).map(c => `<em>${esc(c.name)} ${c.done}/${c.total}</em>`).join('')}</div>`
       : '';
     return `<div class="ms-head"><b>熟练度</b><span>${tb.total} 个英雄 · ${Math.round(tb.points / 1000)}k 点</span>

@@ -1,0 +1,694 @@
+/* ============================================================================
+   Poro — 首页三段式重构样式（配合 js/home-redesign.js）
+   ----------------------------------------------------------------------------
+   ① 身份 Hero（.home-header.hr-hero + 走势 .hr-spark + 数据来源 chips）
+   ② 紧凑数据条（.hr-strip 内收 .home-ranks + .home-stats，用分隔线分区）
+   ③ 可折叠摘要（.hr-acc）+ 对局主体（.hr-matches）
+   全部走语义令牌（明暗/分析台自动适配），只在 #page-home #playerPanel .hr-home 内生效。
+   ========================================================================== */
+
+#page-home #playerPanel .hr-home {
+  --hr-line: color-mix(in srgb, var(--border) 84%, var(--text-muted) 16%);
+  --hr-line-soft: color-mix(in srgb, var(--hr-line) 55%, transparent);
+}
+
+/* ---------- 搜索行：收紧节奏 ---------- */
+#page-home #playerPanel .hr-home .home-search { margin-bottom: 14px; gap: 10px; }
+#page-home #playerPanel .hr-home .home-search input { height: 34px; min-height: 34px; font-size: 12.5px; }
+#page-home #playerPanel .hr-home .home-search button,
+#page-home #playerPanel .hr-home .home-search select { height: 34px; min-height: 34px; font-size: 12px; }
+
+/* ============================================================================
+   ① 身份 Hero
+   ========================================================================== */
+#page-home #playerPanel .hr-home .home-header.hr-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 118px;
+  padding: 20px 24px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--hr-line)) !important;
+  background:
+    radial-gradient(420px 180px at 92% -30%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 66%),
+    radial-gradient(340px 150px at 60% 130%, color-mix(in srgb, var(--data-violet, var(--accent)) 15%, transparent), transparent 70%),
+    linear-gradient(102deg, color-mix(in srgb, var(--accent) 10%, var(--bg-card)) 0%, var(--bg-card) 46%, color-mix(in srgb, var(--accent) 8%, var(--bg-card)) 100%) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04) !important;
+}
+/* 背景原画（开启首页原画时）右侧虚化衬底 */
+#page-home #playerPanel .hr-home .home-header.hr-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 58%;
+  pointer-events: none;
+  background-image: var(--poro-splash, none);
+  background-size: cover;
+  background-position: center 26%;
+  opacity: .20;
+  filter: saturate(.9) blur(1px);
+  -webkit-mask-image: linear-gradient(to left, #000 18%, rgba(0, 0, 0, .45) 60%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 18%, rgba(0, 0, 0, .45) 60%, transparent 100%);
+}
+body.dark #page-home #playerPanel .hr-home .home-header.hr-hero::before { opacity: .26; }
+
+#page-home #playerPanel .hr-home .hr-hero > * { position: relative; z-index: 1; }
+
+#page-home #playerPanel .hr-home .hr-hero .home-avatar {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-card));
+  box-shadow:
+    0 0 0 3px var(--bg-card),
+    0 0 0 4.5px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 8px 20px rgba(15, 23, 42, .14);
+}
+#page-home #playerPanel .hr-home .hr-hero .home-avatar img {
+  display: block;
+  width: 64px !important;
+  height: 64px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  object-fit: cover;
+  box-shadow: none !important;
+}
+/* 加载失败兜底的首字占位块（homeAvatarError 替换后是 div）保持同样尺寸/居中 */
+#page-home #playerPanel .hr-home .hr-hero .home-avatar > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-card));
+}
+#page-home #playerPanel .hr-home .hr-hero .home-info { flex: 1 1 auto; min-width: 0; }
+#page-home #playerPanel .hr-home .hr-hero .home-name {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--text-primary);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#page-home #playerPanel .hr-home .hr-hero .home-server {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+#page-home #playerPanel .hr-home .hr-hero .home-mmr { margin-top: 7px; gap: 6px; }
+#page-home #playerPanel .hr-home .hr-hero .home-mmr .mmr-chip {
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--bg-card) 64%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--hr-line));
+  border-radius: 999px;
+}
+/* 数据来源 / 统计口径 chips */
+#page-home #playerPanel .hr-home .hr-hero .home-data-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 7px 0 0 !important;
+  font-size: 11px !important;
+  color: var(--text-muted) !important;
+}
+#page-home #playerPanel .hr-home .hr-hero .home-data-meta > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--hr-line));
+  color: var(--text-muted);
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+/* 近 10 场走势条 */
+#page-home #playerPanel .hr-home .hr-hero .hr-spark {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+}
+#page-home #playerPanel .hr-home .hr-spark-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 22px;
+}
+#page-home #playerPanel .hr-home .hr-spark-bars span {
+  width: 6px;
+  border-radius: 2px 2px 1px 1px;
+  background: var(--positive);
+  opacity: .88;
+}
+#page-home #playerPanel .hr-home .hr-spark-bars span.is-loss {
+  background: var(--negative);
+  opacity: .72;
+}
+#page-home #playerPanel .hr-home .hr-spark-cap {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+#page-home #playerPanel .hr-home .hr-hero .home-winrate {
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+}
+#page-home #playerPanel .hr-home .hr-hero .home-winrate-val {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+#page-home #playerPanel .hr-home .hr-hero .home-winrate-val.pos { color: var(--positive); }
+#page-home #playerPanel .hr-home .hr-hero .home-winrate-val.neg { color: var(--negative); }
+#page-home #playerPanel .hr-home .hr-hero .home-winrate-label {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+#page-home #playerPanel .hr-home .hr-hero .back-to-me { margin-bottom: 6px; }
+
+/* ============================================================================
+   ② 紧凑数据条：段位 + 六项统计收进一张卡
+   ========================================================================== */
+#page-home #playerPanel .hr-home .hr-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 14px 6px;
+  margin-bottom: 12px;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--hr-line) !important;
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, .045), 0 4px 14px rgba(24, 24, 27, .035);
+  overflow: hidden;
+}
+#page-home #playerPanel .hr-home .hr-strip .rank-card,
+#page-home #playerPanel .hr-home .hr-strip .stat-card {
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+#page-home #playerPanel .hr-home .hr-strip .rank-card:hover,
+#page-home #playerPanel .hr-home .hr-strip .stat-card:hover { border-color: transparent !important; }
+
+/* 段位区 */
+#page-home #playerPanel .hr-home .hr-strip .home-ranks.hr-ranks {
+  display: flex !important;
+  grid-template-columns: none !important;
+  align-items: stretch;
+  gap: 14px !important;
+  flex: 0 0 324px;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 2px 14px 2px 12px !important;
+  border-right: 1px solid var(--hr-line-soft);
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: flex-start;
+  text-align: left;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-card-label {
+  margin: 0 0 2px !important;
+  font-size: 10.5px !important;
+  font-weight: 500;
+  letter-spacing: .02em;
+  line-height: 13px;
+  color: var(--text-muted) !important;
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-card-tier {
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 680 !important;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-card-tier.is-unranked {
+  font-size: 13px !important;
+  color: var(--text-muted) !important;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-card-record {
+  margin-top: 3px !important;
+  font-size: 10px !important;
+  letter-spacing: -.01em;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-card-past {
+  margin: 2px 0 0 !important;
+  font-size: 10px !important;
+  line-height: 1.35;
+  color: var(--text-muted) !important;
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-promo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto !important;
+  padding-top: 6px !important;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-promo-bar {
+  height: 3px !important;
+  max-width: 280px;
+  border-radius: 3px !important;
+  background: color-mix(in srgb, var(--text-muted) 18%, transparent) !important;
+  overflow: hidden;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-promo-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, #fff), var(--accent)) !important;
+}
+#page-home #playerPanel .hr-home .hr-ranks .rank-promo span {
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* 统计区：标签在上、数值在下（原 DOM 是数值在前，用 column-reverse 倒过来） */
+#page-home #playerPanel .hr-home .hr-strip .home-stats.hr-stats {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 0 !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+}
+#page-home #playerPanel .hr-home .hr-stats .stat-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  text-align: left !important;
+  padding: 2px 10px !important;
+  min-width: 0;
+  border-left: 1px solid var(--hr-line-soft) !important;
+}
+#page-home #playerPanel .hr-home .hr-stats .stat-card-label { order: 1; }
+#page-home #playerPanel .hr-home .hr-stats .stat-card > :not(.stat-card-label) { order: 2; }
+#page-home #playerPanel .hr-home .hr-stats .stat-card:first-child { border-left: 0 !important; }
+#page-home #playerPanel .hr-home .hr-stats .stat-card-label {
+  margin: 0 0 2px !important;
+  font-size: 10px !important;
+  line-height: 13px;
+  color: var(--text-muted) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+#page-home #playerPanel .hr-home .hr-stats .stat-card-val {
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-stats .stat-split {
+  display: flex !important;
+  grid-template-columns: none !important;
+  align-items: baseline;
+  gap: 2px !important;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+#page-home #playerPanel .hr-home .hr-stats .stat-split > div {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 0;
+}
+#page-home #playerPanel .hr-home .hr-stats .stat-split b {
+  font-size: 12.5px !important;
+  font-weight: 680 !important;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+}
+#page-home #playerPanel .hr-home .hr-stats .stat-split i { display: none !important; }
+#page-home #playerPanel .hr-home .hr-stats .stat-split > div + div::before {
+  content: "/";
+  margin-right: 1px;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--text-muted) 55%, transparent);
+}
+
+/* ============================================================================
+   ③ 可折叠摘要条
+   ========================================================================== */
+#page-home #playerPanel .hr-home .hr-acc {
+  margin-bottom: 14px;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--hr-line) !important;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, .04);
+  overflow: hidden;
+}
+#page-home #playerPanel .hr-home .hr-acc-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 14px;
+  min-height: 42px;
+}
+#page-home #playerPanel .hr-home .hr-acc-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+#page-home #playerPanel .hr-home .hr-acc-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+#page-home #playerPanel .hr-home .hr-acc-ico {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+#page-home #playerPanel .hr-home .hr-acc-title {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-acc-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  flex: 0 1 auto;
+}
+#page-home #playerPanel .hr-home .hr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 9%, transparent);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex: none;
+}
+#page-home #playerPanel .hr-home .hr-chip img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 65%, transparent);
+}
+#page-home #playerPanel .hr-home .hr-chip b { font-size: 11px; font-weight: 600; color: var(--text-primary); }
+#page-home #playerPanel .hr-home .hr-chip em { font-style: normal; color: var(--text-muted); }
+#page-home #playerPanel .hr-home .hr-acc-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  padding-left: 2px;
+}
+#page-home #playerPanel .hr-home .hr-acc-dots {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  flex: none;
+}
+#page-home #playerPanel .hr-home .hr-acc-dots span {
+  width: 5px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--positive);
+  opacity: .58;
+}
+#page-home #playerPanel .hr-home .hr-acc-dots span.is-loss {
+  background: var(--negative);
+  opacity: .52;
+}
+#page-home #playerPanel .hr-home .hr-acc-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-acc-more svg {
+  width: 12px;
+  height: 12px;
+  transition: transform .16s ease;
+}
+#page-home #playerPanel .hr-home .hr-acc-toggle.is-open .hr-acc-more svg { transform: rotate(180deg); }
+#page-home #playerPanel .hr-home .hr-acc-toggle:hover .hr-acc-more { color: var(--accent-bright, var(--accent)); }
+
+/* 我的画像入口压成头部小胶囊 */
+#page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  margin: 0 !important;
+  padding: 4px 10px !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--hr-line)) !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--accent) 9%, transparent) !important;
+  text-decoration: none;
+  transform: none !important;
+}
+#page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry .hpe-icon { display: none; }
+#page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry .hpe-text {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+#page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry .hpe-text small { display: none; }
+#page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry .hpe-text b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+#page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry em {
+  font-size: 11px;
+  color: var(--accent);
+}
+
+#page-home #playerPanel .hr-home .hr-acc-body {
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--hr-line-soft);
+}
+#page-home #playerPanel .hr-home .hr-acc-body[hidden] { display: none !important; }
+#page-home #playerPanel .hr-home .hr-acc-body > * {
+  margin-top: 12px !important;
+  margin-bottom: 0 !important;
+}
+/* 展开后的子区块去掉重复卡框，保持同一张卡里的一体感 */
+#page-home #playerPanel .hr-home .hr-acc-body .home-bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px !important;
+}
+#page-home #playerPanel .hr-home .hr-acc-body .home-champs,
+#page-home #playerPanel .hr-home .hr-acc-body .home-friends,
+#page-home #playerPanel .hr-home .hr-acc-body .home-mode-stats,
+#page-home #playerPanel .hr-home .hr-acc-body .postgame-coach {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+#page-home #playerPanel .hr-home .hr-acc-body .home-champs h4,
+#page-home #playerPanel .hr-home .hr-acc-body .home-friends h4,
+#page-home #playerPanel .hr-home .hr-acc-body .home-mode-stats h4 {
+  margin-bottom: 8px !important;
+  font-size: 12.5px !important;
+}
+
+/* ============================================================================
+   ③ 对局主体
+   ========================================================================== */
+#page-home #playerPanel .hr-home .hr-matches { margin-top: 2px; }
+#page-home #playerPanel .hr-home .hr-games-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 10px;
+}
+#page-home #playerPanel .hr-home .hr-games-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+  color: var(--heading-ink, var(--text-primary));
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-games-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+#page-home #playerPanel .hr-home .hr-games-head #homeModeFilter { margin: 0 0 0 2px; }
+#page-home #playerPanel .hr-home .hr-games-head .mode-select {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1px solid var(--hr-line);
+  border-radius: 999px;
+}
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.5;
+  color: var(--text-muted) !important;
+}
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar > span {
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar > span[hidden] { display: none !important; }
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .rk-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .rk-toggle input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .pos { color: var(--positive); font-weight: 600; }
+#page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .neg { color: var(--negative); font-weight: 600; }
+
+/* 对局行：轻量商业版轮廓（沿用原 .ako-card 内部结构与数据，不隐藏任何字段） */
+#page-home #playerPanel .hr-home #homeGamesList .ako-card {
+  margin-bottom: 7px;
+  border-radius: 10px;
+  border-left-width: 3px;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, .03);
+  transition: border-color .14s ease, box-shadow .14s ease;
+}
+#page-home #playerPanel .hr-home #homeGamesList .ako-card:hover {
+  box-shadow: 0 2px 10px rgba(24, 24, 27, .06);
+}
+#page-home #playerPanel .hr-home #homeGamesList .ako-main { padding: 8px 12px; }
+#page-home #playerPanel .hr-home #homeGamesList .ako-champ { width: 42px; height: 42px; }
+#page-home #playerPanel .hr-home #homeGamesList .ako-champwrap { width: 42px; }
+#page-home #playerPanel .hr-home #homeGamesList > .btn-secondary { margin: 4px 0 8px !important; }
+
+/* 空状态 / 重试按钮 */
+#page-home #playerPanel .hr-home .hr-matches > .meta-loading {
+  padding: 22px 0;
+  text-align: center;
+}
+
+/* ============================================================================
+   响应式：窄窗口降级为「段位行 + 统计行」两行，仍是一张卡
+   ========================================================================== */
+@media (max-width: 1280px) {
+  #page-home #playerPanel .hr-home .hr-strip { flex-wrap: wrap; row-gap: 12px; }
+  #page-home #playerPanel .hr-home .hr-strip .home-ranks.hr-ranks {
+    flex: 1 1 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--hr-line-soft);
+    padding: 0 12px 12px !important;
+  }
+  #page-home #playerPanel .hr-home .hr-strip .home-stats.hr-stats {
+    flex: 1 1 100%;
+    padding: 0 2px !important;
+  }
+}
+@media (max-width: 980px) {
+  #page-home #playerPanel .hr-home .hr-hero .hr-spark { display: none; }
+  #page-home #playerPanel .hr-home .hr-acc-toggle { overflow: hidden; }
+  #page-home #playerPanel .hr-home .hr-acc-preview { flex: 1 1 auto; min-width: 0; }
+  #page-home #playerPanel .hr-home .hr-acc-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #page-home #playerPanel .hr-home .hr-strip .home-stats.hr-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    row-gap: 12px;
+  }
+  #page-home #playerPanel .hr-home .hr-stats .stat-card:nth-child(4) { border-left: 0 !important; }
+  #page-home #playerPanel .hr-home .hr-acc-dots { display: none; }
+  /* 980 宽下「展开」按钮与预览 chip 同处折叠条，只保留 1 个 chip，避免文字重叠 */
+  #page-home #playerPanel .hr-home .hr-acc-preview .hr-chip:nth-of-type(n+2) { display: none; }
+  #page-home #playerPanel .hr-home .hr-acc-body .home-bottom { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #page-home #playerPanel .hr-home .hr-acc-more svg { transition: none; }
+  #page-home #playerPanel .hr-home #homeGamesList .ako-card { transition: none; }
+}

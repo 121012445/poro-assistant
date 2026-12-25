@@ -809,14 +809,36 @@ function buildHomeTrendChart(games, summoner) {
 
 // 头像 CDN 加载失败(网络/403)时退回首字占位, 不留破图。
 // 用 DOM API 换节点, 不拼 HTML 字符串 —— 玩家名里的特殊字符不会变成注入点。
+// 1.7.34: ddragon 偶发抽风/启动瞬间网络未就绪, 一次 onerror 就把头像永久换成占位块太脆弱。
+// 带重试(最多 3 次, 递增间隔 + cache-buster), 全部失败才退回首字占位; 重试期间先隐藏破图图标。
 function homeAvatarError(img) {
   try {
     if (!img || img.dataset.avatarFallback) return;
+    const retried = Number(img.dataset.avatarRetry || 0);
+    const initial = img.dataset.initial || '';
+    const rawSrc = String(img.dataset.avatarSrc || img.getAttribute('src') || '');
+    const base = rawSrc.replace(/([?&])poro_retry=[^&#]*/g, '').replace(/[?&]+$/, '');
+    if (retried < 3 && initial && /^https?:/i.test(base)) {
+      img.dataset.avatarRetry = String(retried + 1);
+      img.dataset.avatarSrc = base;
+      if (!img.dataset.avatarHooked) {
+        img.dataset.avatarHooked = '1';
+        img.addEventListener('load', () => { img.style.opacity = ''; img.style.visibility = ''; });
+      }
+      img.style.opacity = '0';
+      setTimeout(() => {
+        try {
+          if (!img.isConnected) return;
+          img.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'poro_retry=' + (retried + 1) + '_' + Date.now();
+        } catch (e) {}
+      }, 500 + retried * 700);
+      return;
+    }
     img.dataset.avatarFallback = '1';
     const div = document.createElement('div');
     // 沿用被替换 <img> 的 class, 保证占位块和原头像尺寸/形状一致
-    div.className = img.className || 'home-hero-avatar';
-    div.textContent = img.dataset.initial || 'P';
+    div.className = (img.className ? img.className + ' ' : '') + 'home-avatar-fallback';
+    div.textContent = initial || 'P';
     img.replaceWith(div);
   } catch (e) { if (img) img.style.visibility = 'hidden'; }
 }

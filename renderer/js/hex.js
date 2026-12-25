@@ -1431,14 +1431,15 @@ function renderOpggGameDetail(norm, container, options) {
   const ownerPuuid = (profileOverride && profileOverride.puuid) || myPuuid || null;
 
   // ---- 1.6.91: 概览页按参考图重排 ----
-  // 全队总和: 数值右侧的百分比按「占全队」算, 条长按「全场最高」算。
-  const teamSum = key => norm.participants.reduce((s, p) => s + (Number(p[key]) || 0), 0);
+  // 占比按「占本队」算(只累加同队 5 人), 条长按「全场最高」算。
+  // 旧实现把 10 人全部累加当分母, 导致每人稳定 ~10% —— 那是全场占比, 不是全队占比。
+  const teamSumOf = (teamId, key) => norm.participants
+    .filter(p => p && p.teamId === teamId)
+    .reduce((s, p) => s + (Number(p[key]) || 0), 0);
   const teamMax = key => Math.max(...norm.participants.map(p => Number(p[key]) || 0), 1);
-  const sumDmg = teamSum('dmg'), sumTaken = teamSum('dmgTaken'), sumHeal = teamSum('healing');
   const maxHeal = Math.max(...norm.participants.map(p => p.healing || 0), 1);
   // 1.6.96: 六项数据条 (伤害/承伤/治疗/视野/补刀/经济) 统一走同一列, 后三项也各有自己的
-  //         「全场最高」与「全队总和」, 才能像参考图那样每条都有条长 + 占队比。
-  const sumVision = teamSum('visionScore'), sumCs = teamSum('cs'), sumGold = teamSum('gold');
+  //         「全场最高」与「本队总和」, 才能像参考图那样每条都有条长 + 占队比。
   const maxVision = teamMax('visionScore'), maxCs = teamMax('cs'), maxGold = teamMax('gold');
   // 强化词条: 只在该局真有强化时才出现整列 (大乱斗/海斗), 常规匹配不占位。
   const hasAugs = norm.participants.some(p => Array.isArray(p.augmentIds) && p.augmentIds.filter(Number).length);
@@ -1488,15 +1489,16 @@ function renderOpggGameDetail(norm, container, options) {
   const gMin = Math.max(1, (Number(norm.dur) || 0) / 60);
   const shareOf = (v, sum) => (sum ? (Number(v) || 0) / sum : 0);
   const radarVals = p => {
-    const gs = shareOf(p.gold, sumGold);
+    const myGold = teamSumOf(p.teamId, 'gold');
+    const gs = shareOf(p.gold, myGold);
     const tk = teamKills(p.teamId);
-    const conv = (v, sum) => (gs ? shareOf(v, sum) / gs * 100 : 0);
+    const conv = (v, key) => (gs ? shareOf(v, teamSumOf(p.teamId, key)) / gs * 100 : 0);
     return {
       kp: tk ? (p.k + p.a) / tk * 100 : 0,
       dmgMin: (Number(p.dmg) || 0) / gMin,
       takenMin: (Number(p.dmgTaken) || 0) / gMin,
-      dmgConv: conv(p.dmg, sumDmg),
-      takenConv: conv(p.dmgTaken, sumTaken)
+      dmgConv: conv(p.dmg, 'dmg'),
+      takenConv: conv(p.dmgTaken, 'dmgTaken')
     };
   };
   const RADAR_AXES = [
@@ -1714,12 +1716,12 @@ function renderOpggGameDetail(norm, container, options) {
         <div class="ak-items">${itemHtml}</div>
       </div>
       <div class="ak-bars">
-        ${statBar('输出', p.dmg, maxDmg, sumDmg, 'dmg', wFmt)}
-        ${statBar('承伤', p.dmgTaken || 0, maxTaken, sumTaken, 'taken', wFmt)}
-        ${statBar('治疗', p.healing || 0, maxHeal, sumHeal, 'heal', wFmt)}
-        ${statBar('视野', p.visionScore || 0, maxVision, sumVision, 'vision')}
-        ${statBar('补刀', p.cs || 0, maxCs, sumCs, 'cs', null, csMin + '/分')}
-        ${statBar('经济', p.gold || 0, maxGold, sumGold, 'gold', wFmt, goldMin + '/分')}
+        ${statBar('输出', p.dmg, maxDmg, teamSumOf(p.teamId, 'dmg'), 'dmg', wFmt)}
+        ${statBar('承伤', p.dmgTaken || 0, maxTaken, teamSumOf(p.teamId, 'dmgTaken'), 'taken', wFmt)}
+        ${statBar('治疗', p.healing || 0, maxHeal, teamSumOf(p.teamId, 'healing'), 'heal', wFmt)}
+        ${statBar('视野', p.visionScore || 0, maxVision, teamSumOf(p.teamId, 'visionScore'), 'vision')}
+        ${statBar('补刀', p.cs || 0, maxCs, teamSumOf(p.teamId, 'cs'), 'cs', null, csMin + '/分')}
+        ${statBar('经济', p.gold || 0, maxGold, teamSumOf(p.teamId, 'gold'), 'gold', wFmt, goldMin + '/分')}
       </div>
       ${hasCasts ? `<div class="ak-castslot">${castsHtml(p, idx)}</div>` : ''}
       ${hasPings ? `<div class="ak-pingslot">${pingsHtml(p)}</div>` : ''}

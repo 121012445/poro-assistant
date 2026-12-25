@@ -6,32 +6,42 @@
 <meta name="theme-color" content="#fafafa">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://d392eissrffsyf.cloudfront.net https://game.gtimg.cn https://ossweb-img.qq.com; connect-src 'self' https://ddragon.leagueoflegends.com https://raw.communitydragon.org; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <title>Poro - 英雄联盟</title>
-<link rel="stylesheet" href="css/style.css?v=202612200445">
-<link rel="stylesheet" href="css/extras.css?v=202612200445">
-<link rel="stylesheet" href="css/dark.css?v=202612200445">
-<link rel="stylesheet" href="css/premium.css?v=202612200445">
-<link rel="stylesheet" href="css/ui-polish.css?v=202612200445">
-<link rel="stylesheet" href="css/ui-system-v3.css?v=202612200445">
-<link rel="stylesheet" href="css/v4.css?v=202612200445">
-<link rel="stylesheet" href="css/v5.css?v=202612200445">
-<link rel="stylesheet" href="css/v6.css?v=202612200445">
-<link rel="stylesheet" href="css/v7.css?v=202612200445">
+<link rel="stylesheet" href="css/style.css?v=202612251800">
+<link rel="stylesheet" href="css/extras.css?v=202612251800">
+<link rel="stylesheet" href="css/dark.css?v=202612251800">
+<link rel="stylesheet" href="css/premium.css?v=202612251800">
+<link rel="stylesheet" href="css/ui-polish.css?v=202612251800">
+<link rel="stylesheet" href="css/ui-system-v3.css?v=202612251800">
+<link rel="stylesheet" href="css/v4.css?v=202612251800">
+<link rel="stylesheet" href="css/v5.css?v=202612251800">
+<link rel="stylesheet" href="css/v6.css?v=202612251800">
+<link rel="stylesheet" href="css/v7.css?v=202612251800">
   <script>try{document.documentElement.classList.add("akari-pending");if(!localStorage.getItem("poroUiStyleStandard"))document.documentElement.setAttribute("data-akari","1")}catch(e){}</script>
-<link rel="stylesheet" href="css/v8-akari.css?v=202612200445">
-  <link rel="stylesheet" href="css/v10-home-akari.css?v=202612200445">
-<link rel="stylesheet" href="css/poro-1630.css?v=202612200445">
-<link rel="stylesheet" href="css/poro-1632.css?v=202612200445">
-<link rel="stylesheet" href="css/poro-1720.css?v=202612200445">
-<link rel="stylesheet" href="css/akari-polish.css?v=202612200445">
-<link rel="stylesheet" href="css/commercial-ui.css?v=202612200445">
-<link rel="stylesheet" href="css/akari-interactions.css?v=202612200445">
-<link rel="stylesheet" href="css/akari-layout.css?v=202612200445">
-<link rel="stylesheet" href="css/akari-tools-modal.css?v=202612200445">
-<link rel="stylesheet" href="css/akari-home.css?v=202612200445">
-<link rel="stylesheet" href="css/regression-fix.css?v=202612200445">
-<link rel="stylesheet" href="css/hex-champ-picker.css?v=202612200445">
-<link rel="stylesheet" href="css/season-honor.css?v=202612210030">
-<link rel="stylesheet" href="css/theme-moods.css?v=202612210100">
+<link rel="stylesheet" href="css/v8-akari.css?v=202612251800">
+  <link rel="stylesheet" href="css/v10-home-akari.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-1630.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-1632.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-1720.css?v=202612251800">
+<link rel="stylesheet" href="css/akari-polish.css?v=202612251800">
+<link rel="stylesheet" href="css/commercial-ui.css?v=202612251800">
+<link rel="stylesheet" href="css/akari-interactions.css?v=202612251800">
+<link rel="stylesheet" href="css/akari-layout.css?v=202612251800">
+<link rel="stylesheet" href="css/akari-tools-modal.css?v=202612251800">
+<link rel="stylesheet" href="css/akari-home.css?v=202612251800">
+<link rel="stylesheet" href="css/regression-fix.css?v=202612251800">
+<link rel="stylesheet" href="css/hex-champ-picker.css?v=202612251800">
+<link rel="stylesheet" href="css/season-honor.css?v=202612251800">
+<link rel="stylesheet" href="css/theme-moods.css?v=202612251800">
+<link rel="stylesheet" href="css/home-redesign.css?v=202612251800">
+<link rel="stylesheet" href="css/home-polish.css?v=202612251800">
+<link rel="stylesheet" href="css/home-analytics.css?v=202612251800">
+<link rel="stylesheet" href="css/home-batch3.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-resilience.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-next.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-p2.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-p3.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-skin-avatars.css?v=202612251800">
+<link rel="stylesheet" href="css/poro-ui-base.css?v=202612251800">
 </head>
 <body>
 
@@ -738,6 +748,11 @@
           <button class="btn-secondary" onclick="refreshDiagnostics()">刷新诊断</button>
           <button class="btn-secondary" onclick="copyDiagnostics()">复制诊断信息</button>
           <button class="btn-secondary" onclick="exportDiagnostics()">导出诊断包</button>
+          <button class="btn-secondary" onclick="window.poroRunUiAudit && window.poroRunUiAudit()">界面体检</button>
+          <button class="btn-secondary" onclick="window.poroRunDomHeal && window.poroRunDomHeal()">DOM 自愈检查</button>
+          <button class="btn-secondary" onclick="window.poroOpenProvenance && window.poroOpenProvenance()">数据口径说明</button>
+          <button class="btn-secondary" id="poroP3DiagLoadout" onclick="window.poroOpenLoadoutView && window.poroOpenLoadoutView()">配装推荐（只读）</button>
+          <button class="btn-secondary" onclick="window.PoroSkinAvatars && window.PoroSkinAvatars.toggle()">英雄原画头像切换</button>
         </div>
         <pre id="diagnosticsOutput" class="diagnostics-output">点击“刷新诊断”检查当前状态</pre>
       </div>
@@ -948,102 +963,111 @@
   </div>
 </div>
 
-<script src="js/utils.js?v=202612200445"></script>
-<script src="js/player-index.js?v=202612200445"></script>
-<script src="js/local-cache.js?v=202612200445"></script>
-<script src="js/icons.js?v=202612200445"></script>
-<script src="js/data-model.js?v=202612200445"></script>
-<script src="js/session-state.js?v=202612200445"></script>
-<script src="js/performance.js?v=202612200445"></script>
-<script src="js/diagnostics.js?v=202612200445"></script>
-<script src="js/balance.js?v=202612200445"></script>
-<script src="js/behavior-tags.js?v=202612200445"></script>
-<script src="js/smurf-tags.js?v=202612200445"></script>
-<script src="js/bench.js?v=202612200445"></script>
-<script src="js/champions.js?v=202612200445"></script>
-<script src="js/progress-report.js?v=202612200445"></script>
-<script src="js/review-bp-bridge.js?v=202612200445"></script>
-<script src="js/session-form.js?v=202612200445"></script>
-<script src="js/home.js?v=202612200445"></script>
-<script src="js/profile-compare.js?v=202612200445"></script>
-<script src="js/automation-log.js?v=202612200445"></script>
-<script src="js/automation-matrix.js?v=202612200445"></script>
-<script src="js/home-status.js?v=202612200445"></script>
-<script src="js/ai-markdown.js?v=202612200445"></script>
-<script src="js/repeat-mistakes.js?v=202612200445"></script>
-<script src="js/review.js?v=202612200445"></script>
-<script src="js/theme.js?v=202612200445"></script>
-<script src="assets/augments-meta.js?v=2026111604"></script>
-<script src="js/match-poster.js?v=202612200445"></script>
-<script src="js/hex.js?v=202612200445"></script>
-<script src="js/history.js?v=202612200445"></script>
-<script src="js/enemy-intel.js?v=202612200445"></script>
-<script src="js/live-insights.js?v=202612200445"></script>
-<script src="js/draft-coach.js?v=202612200445"></script>
-<script src="js/bp-fusion.js?v=202612200445"></script>
-<script src="js/bp-advisor.js?v=202612200445"></script>
-<script src="js/growth-model.js?v=202612200445"></script>
-<script src="js/mmr-model.js?v=202612200445"></script>
-<script src="js/counter-matrix.js?v=202612200445"></script>
-<script src="js/season-report.js?v=202612200445"></script>
-<script src="js/growth.js?v=202612200445"></script>
-<script src="js/battle-card.js?v=202612200445"></script>
-<script src="js/build-engine.js?v=202612200445"></script>
-<script src="js/player-habits.js?v=202612200445"></script>
-<script src="js/gank-tags.js?v=202612200445"></script>
-<script src="js/thigh-tag.js?v=202612200445"></script>
-<script src="js/role-tags.js?v=202612200445"></script>
-<script src="js/live.js?v=202612200445"></script>
-<script src="js/weekly.js?v=202612200445"></script>
-<script src="js/profile-poster.js?v=202612200445"></script>
-<script src="js/friends.js?v=202612200445"></script>
-<script src="js/compliance.js?v=202612200445"></script>
-<script src="js/blacklist.js?v=202612200445"></script>
-<script src="js/social.js?v=202612200445"></script>
-<script src="js/chat.js?v=202612200445"></script>
-<script src="js/translate.js?v=202612200445"></script>
-<script src="js/spell-lock.js?v=202612200445"></script>
-<script src="js/autobp.js?v=202612200445"></script>
-<script src="js/pick-guard.js?v=202612200445"></script>
-<script src="js/lcu-events.js?v=202612200445"></script>
-<script src="js/opgg-loadout.js?v=202612200445"></script>
-<script src="js/update.js?v=202612200445"></script>
-<script src="js/autoflow.js?v=202612200445"></script>
-<script src="js/chat-status.js?v=202612200445"></script>
-<script src="js/settings.js?v=202612200445"></script>
-<script src="js/persist.js?v=202612200445"></script>
-<script src="js/hotkeys.js?v=202612200445"></script>
-<script src="js/live-metrics.js?v=202612200445"></script>
-<script src="js/live-tips.js?v=202612200445"></script>
-<script src="js/autoreturn.js?v=202612200445"></script>
-<script src="js/sona-extra.js?v=202612200445"></script>
-<script src="i18n/zh-CN.js?v=202612200445"></script>
-<script src="js/i18n.js?v=202612200445"></script>
-<script src="js/position-kpi.js?v=202612200445"></script>
-<script src="js/rank-bench.js?v=202612200445"></script>
-<script src="js/scout-report.js?v=202612200445"></script>
-<script src="js/duty-board.js?v=202612200445"></script>
-<script src="js/game-cd.js?v=202612200445"></script>
-<script src="js/growth-lp.js?v=202612200445"></script>
-<script src="js/mastery-tier.js?v=202612200445"></script>
-<script src="js/mastery.js?v=202612200445"></script>
-<script src="js/recent-players.js?v=202612200445"></script>
-<script src="js/replay-marks.js?v=202612200445"></script>
-<script src="js/account-drift.js?v=202612200445"></script>
-<script src="js/hex-cross.js?v=202612200445"></script>
-<script src="js/challenge-badge.js?v=202612200445"></script>
-<script src="js/friends-panel.js?v=202612200445"></script>
-<script src="js/home-splash.js?v=202612200445"></script>
-<script src="js/bp-team.js?v=202612200445"></script>
-<script src="js/tools-nav.js?v=202612200445"></script>
-<script src="js/tools-overview.js?v=202612200445"></script>
-<script src="js/tools-presets.js?v=202612200445"></script>
-<script src="js/be-chroma.js?v=202612200445"></script>
-<script src="js/app.js?v=202612200445"></script>
-<script src="js/akari-interactions.js?v=202612200445"></script>
-<script src="js/akari-layout.js?v=202612200445"></script>
-<script src="js/akari-tools-modal.js?v=202612200445"></script>
-<script src="js/akari-home.js?v=202612200445"></script>
-<script src="js/theme-moods.js?v=202612210100"></script>
+<script src="js/utils.js?v=202612251800"></script>
+<script src="js/player-index.js?v=202612251800"></script>
+<script src="js/local-cache.js?v=202612251800"></script>
+<script src="js/icons.js?v=202612251800"></script>
+<script src="js/data-model.js?v=202612251800"></script>
+<script src="js/session-state.js?v=202612251800"></script>
+<script src="js/performance.js?v=202612251800"></script>
+<script src="js/diagnostics.js?v=202612251800"></script>
+<script src="js/balance.js?v=202612251800"></script>
+<script src="js/behavior-tags.js?v=202612251800"></script>
+<script src="js/smurf-tags.js?v=202612251800"></script>
+<script src="js/bench.js?v=202612251800"></script>
+<script src="js/champions.js?v=202612251800"></script>
+<script src="js/progress-report.js?v=202612251800"></script>
+<script src="js/review-bp-bridge.js?v=202612251800"></script>
+<script src="js/session-form.js?v=202612251800"></script>
+<script src="js/home.js?v=202612251800"></script>
+<script src="js/profile-compare.js?v=202612251800"></script>
+<script src="js/automation-log.js?v=202612251800"></script>
+<script src="js/automation-matrix.js?v=202612251800"></script>
+<script src="js/home-status.js?v=202612251800"></script>
+<script src="js/ai-markdown.js?v=202612251800"></script>
+<script src="js/repeat-mistakes.js?v=202612251800"></script>
+<script src="js/review.js?v=202612251800"></script>
+<script src="js/theme.js?v=202612251800"></script>
+<script src="assets/augments-meta.js?v=202612251800"></script>
+<script src="js/match-poster.js?v=202612251800"></script>
+<script src="js/hex.js?v=202612251800"></script>
+<script src="js/history.js?v=202612251800"></script>
+<script src="js/enemy-intel.js?v=202612251800"></script>
+<script src="js/live-insights.js?v=202612251800"></script>
+<script src="js/draft-coach.js?v=202612251800"></script>
+<script src="js/bp-fusion.js?v=202612251800"></script>
+<script src="js/bp-advisor.js?v=202612251800"></script>
+<script src="js/growth-model.js?v=202612251800"></script>
+<script src="js/mmr-model.js?v=202612251800"></script>
+<script src="js/counter-matrix.js?v=202612251800"></script>
+<script src="js/season-report.js?v=202612251800"></script>
+<script src="js/growth.js?v=202612251800"></script>
+<script src="js/battle-card.js?v=202612251800"></script>
+<script src="js/build-engine.js?v=202612251800"></script>
+<script src="js/player-habits.js?v=202612251800"></script>
+<script src="js/gank-tags.js?v=202612251800"></script>
+<script src="js/thigh-tag.js?v=202612251800"></script>
+<script src="js/role-tags.js?v=202612251800"></script>
+<script src="js/live.js?v=202612251800"></script>
+<script src="js/weekly.js?v=202612251800"></script>
+<script src="js/profile-poster.js?v=202612251800"></script>
+<script src="js/friends.js?v=202612251800"></script>
+<script src="js/compliance.js?v=202612251800"></script>
+<script src="js/blacklist.js?v=202612251800"></script>
+<script src="js/social.js?v=202612251800"></script>
+<script src="js/chat.js?v=202612251800"></script>
+<script src="js/translate.js?v=202612251800"></script>
+<script src="js/spell-lock.js?v=202612251800"></script>
+<script src="js/autobp.js?v=202612251800"></script>
+<script src="js/pick-guard.js?v=202612251800"></script>
+<script src="js/lcu-events.js?v=202612251800"></script>
+<script src="js/opgg-loadout.js?v=202612251800"></script>
+<script src="js/update.js?v=202612251800"></script>
+<script src="js/autoflow.js?v=202612251800"></script>
+<script src="js/chat-status.js?v=202612251800"></script>
+<script src="js/settings.js?v=202612251800"></script>
+<script src="js/persist.js?v=202612251800"></script>
+<script src="js/hotkeys.js?v=202612251800"></script>
+<script src="js/live-metrics.js?v=202612251800"></script>
+<script src="js/live-tips.js?v=202612251800"></script>
+<script src="js/autoreturn.js?v=202612251800"></script>
+<script src="js/sona-extra.js?v=202612251800"></script>
+<script src="i18n/zh-CN.js?v=202612251800"></script>
+<script src="js/i18n.js?v=202612251800"></script>
+<script src="js/position-kpi.js?v=202612251800"></script>
+<script src="js/rank-bench.js?v=202612251800"></script>
+<script src="js/scout-report.js?v=202612251800"></script>
+<script src="js/duty-board.js?v=202612251800"></script>
+<script src="js/game-cd.js?v=202612251800"></script>
+<script src="js/growth-lp.js?v=202612251800"></script>
+<script src="js/mastery-tier.js?v=202612251800"></script>
+<script src="js/mastery.js?v=202612251800"></script>
+<script src="js/recent-players.js?v=202612251800"></script>
+<script src="js/replay-marks.js?v=202612251800"></script>
+<script src="js/account-drift.js?v=202612251800"></script>
+<script src="js/hex-cross.js?v=202612251800"></script>
+<script src="js/challenge-badge.js?v=202612251800"></script>
+<script src="js/friends-panel.js?v=202612251800"></script>
+<script src="js/home-splash.js?v=202612251800"></script>
+<script src="js/bp-team.js?v=202612251800"></script>
+<script src="js/tools-nav.js?v=202612251800"></script>
+<script src="js/tools-overview.js?v=202612251800"></script>
+<script src="js/tools-presets.js?v=202612251800"></script>
+<script src="js/be-chroma.js?v=202612251800"></script>
+<script src="js/app.js?v=202612251800"></script>
+<script src="js/akari-interactions.js?v=202612251800"></script>
+<script src="js/akari-layout.js?v=202612251800"></script>
+<script src="js/akari-tools-modal.js?v=202612251800"></script>
+<script src="js/akari-home.js?v=202612251800"></script>
+<script src="js/theme-moods.js?v=202612251800"></script>
+<script src="js/home-redesign.js?v=202612251800"></script>
+<script src="js/home-polish.js?v=202612251800"></script>
+<script src="js/home-analytics.js?v=202612251800"></script>
+<script src="js/poro-skin-avatars.js?v=202612251800"></script>
+<script src="js/home-batch3.js?v=202612251800"></script>
+<script src="js/poro-resilience.js?v=202612251800"></script>
+<script src="js/poro-next.js?v=202612251800"></script>
+<script src="js/poro-p2.js?v=202612251800"></script>
+<script src="js/poro-p3.js?v=202612251800"></script>
 </body>
 </html>

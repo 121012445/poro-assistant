@@ -40,12 +40,30 @@ assert.deepStrictEqual([cs1.total, cs1.done], [7, 3]);
 assert.strictEqual(cs1.categories.length, 2);
 const cs2 = mastery.challengeSummary([{ completedIds: [1] }, { completedIds: [] }]);
 assert.deepStrictEqual([cs2.total, cs2.done], [2, 1]);
+// 0/0 空分类（客户端未同步挑战进度）应视为无数据，不渲染
+assert.strictEqual(mastery.challengeSummary({ categoryProgress: [
+  { category: 'COLLECTION', completedIds: [] },
+  { category: 'TEAMWORK', completedIds: [] },
+  { category: 'EXPERTISE', completedIds: [] }
+] }), null);
+assert.strictEqual(mastery.challengeSummary([]), null);
+// 兼容字段名 + 分类中文化
+const cs3 = mastery.challengeSummary({ categoryProgress: [
+  { category: 'COLLECTION', completedCount: 2, totalCount: 5 },
+  { category: 'TEAMWORK', completedChallenges: 1, totalChallenges: 3 },
+  { category: 'EXPERTISE', completed: 1, total: 2 }
+] });
+assert.deepStrictEqual([cs3.total, cs3.done], [10, 4]);
+assert.deepStrictEqual(cs3.categories.map(x => x.name), ['收藏', '团队协作', '专精']);
 
 // 渲染: 没有数据时给的是"没有返回"而不是假进度
 assert.ok(mastery.html([], null).indexOf('没有返回') > 0);
 const rawChallenge = { categoryProgress: [{ category: '想象力', completedIds: [1, 2], totalIds: 5 }, { category: '专精', completedIds: [1], totalIds: 2 }] };
 const mHtml = mastery.html(rawMastery, rawChallenge, { champName: id => '英雄' + id, champImg: id => 'x.png' });
 assert.ok(mHtml.indexOf('熟练度') > 0 && mHtml.indexOf('挑战') > 0);
+const emptyChallenge = { categoryProgress: [{ category: 'COLLECTION', completedIds: [] }, { category: 'TEAMWORK', completedIds: [] }] };
+const mHtml2 = mastery.html(rawMastery, emptyChallenge, { champName: id => '英雄' + id, champImg: id => 'x.png' });
+assert.ok(mHtml2.indexOf('class="ms-ch"') < 0, '0/0 挑战条应整行隐藏');
 
 // ---------- 回放书签 ----------
 let list = marks.merge([], { gameId: 1001, minute: 12, note: '这波不该打' });

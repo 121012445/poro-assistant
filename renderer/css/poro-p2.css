@@ -1,0 +1,68 @@
+/* P2 增量层样式：仅作用于 .poro-p2-* / #poroP2AlertBar，不覆盖任何既有页面布局 */
+#page-live .poro-p2-bl {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 16px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border: 1px solid color-mix(in srgb, var(--negative, #e06c75) 45%, var(--border));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--negative, #e06c75) 14%, transparent);
+  color: var(--negative, #e06c75);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  vertical-align: middle;
+  pointer-events: none;
+}
+#page-live .poro-p2-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--warning, #d7a45c) 42%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warning, #d7a45c) 10%, var(--bg-card, var(--bg-secondary, var(--bg))));
+  color: var(--text-primary, var(--text));
+  font-size: 12px;
+  line-height: 1.4;
+}
+#page-live .poro-p2-alert[hidden] { display: none; }
+#page-live .poro-p2-alert-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--warning, #d7a45c);
+  color: var(--bg, #111);
+  font-size: 11px;
+  font-weight: 700;
+}
+#page-live .poro-p2-alert-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#page-live .poro-p2-alert-close {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+#page-live .poro-p2-alert-close:hover { color: var(--text-primary, var(--text)); }
+@media (prefers-reduced-motion: reduce) {
+  #page-live .poro-p2-bl, #page-live .poro-p2-alert { transition: none; }
+}

@@ -37,6 +37,12 @@
   // 直接引外链很可能还没下载完 —— 表现为"图上有名字没图标"。先在渲染层下载成
   // dataURL 再内联, 离屏窗口就不需要联网了 (CORS: communitydragon 允许 *)。
   const AUG_ICON_CACHE = new Map();
+  // 1.7.35 (内存治理): inline dataURL 缓存在长会话里无上限增长, 设 400 条上限后整体淘汰
+  const IMG_CACHE_MAX = 400;
+  function cacheSet(map, key, val) {
+    if (map.size >= IMG_CACHE_MAX) map.clear();
+    map.set(key, val);
+  }
   // 稀有度底色: 强化小图标是纯白剪影, 必须垫色块才看得见 (与 hex.js 的 HEX_RARITY_BG 同一份)
   const AUG_RARITY_BG = {
     '白银': '#6f7c8a',
@@ -147,7 +153,7 @@
         dataUrl = await shrinkAsDataUrl(blob, opt.maxW, opt.mime, opt.quality);
       }
       if (!dataUrl) dataUrl = await readAsDataUrl(blob);
-      if (dataUrl) { IMG_CACHE.set(url, dataUrl); return 1; }
+      if (dataUrl) { cacheSet(IMG_CACHE, url, dataUrl); return 1; }
     } catch (e) { /* 取不到 / 超时就用外链 */ }
     finally { if (timer) clearTimeout(timer); }
     return 0;
@@ -262,7 +268,7 @@
         const map = await lolAPI.augmentIconData([...ids]);
         for (const id of Object.keys(map || {})) {
           const m = meta[id];
-          if (m && m.icon && map[id]) { AUG_ICON_CACHE.set(m.icon, map[id]); done++; }
+          if (m && m.icon && map[id]) { cacheSet(AUG_ICON_CACHE, m.icon, map[id]); done++; }
         }
       } catch (e) { /* 回退外网 */ }
     }
@@ -278,7 +284,7 @@
           fr.onerror = () => resolve('');
           fr.readAsDataURL(blob);
         });
-        if (dataUrl) { AUG_ICON_CACHE.set(url, dataUrl); done++; }
+        if (dataUrl) { cacheSet(AUG_ICON_CACHE, url, dataUrl); done++; }
       } catch (e) { /* 取不到就用外链 */ }
     }));
     return done;
@@ -568,8 +574,16 @@
     const renderOpts = { title: '战报预览', saveTitle: '保存战报图片', prefix: 'Poro战报', theme,
       style: document.body.classList.contains('akari-mode') ? 'akari' : 'standard' };
     if (typeof showToast === 'function') showToast('正在生成图片…', 'info');
-    const r = await lolAPI.renderShareCard(html, size.width, size.height, renderOpts)
-      .catch(e => ({ __error: (e && e.message) || String(e) }));
+    // 主进程离屏渲染如因隐藏窗口卡死(ready/height 查询无响应), 这里最多等 20s,
+    // 不能让「正在生成图片…」永久挂着像点了没反应。
+    let timeoutId = null;
+    const timeoutP = new Promise(resolve => { timeoutId = setTimeout(() => resolve({ __error: '生成超时，请稍后重试' }), 20000); });
+    const r = await Promise.race([
+      lolAPI.renderShareCard(html, size.width, size.height, renderOpts)
+        .catch(e => ({ __error: (e && e.message) || String(e) })),
+      timeoutP
+    ]);
+    if (timeoutId) clearTimeout(timeoutId);
     if (r && r.ok && r.dataUrl) { preview(r.dataUrl, renderOpts); return; }
     if (typeof showToast === 'function') showToast('生成图片失败: ' + ((r && r.__error) || '未知错误'), 'negative');
   }

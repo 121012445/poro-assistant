@@ -216,6 +216,20 @@
 .spell-lock-row { flex-wrap: wrap; }
 .spell-lock-row label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); }
 .spell-lock-row .tool-select { max-width: 132px; }
+.spell-lock-warn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--warning, #d7a45c) 45%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warning, #d7a45c) 10%, transparent);
+  color: var(--text-primary, var(--ink-1));
+  font-size: 10.5px;
+  line-height: 1.5;
+}
 
 /* ---------- 强化反查 ---------- */
 .hx-card { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); }

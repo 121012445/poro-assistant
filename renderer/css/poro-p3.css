@@ -1,0 +1,318 @@
+/* P3 增量层样式：仅作用于 .poro-p3-* / #poroProvenance* / #poroLoadoutModal，不改任何既有页面布局 */
+#windowBar .poro-p3-chip {
+  -webkit-app-region: no-drag;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  margin-right: 10px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-card, var(--bg-secondary, transparent)));
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 180px;
+}
+#windowBar .poro-p3-chip:hover { border-color: var(--accent); color: var(--text-primary, var(--text)); }
+.poro-p3-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poro-p3-chip-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--positive, var(--accent));
+}
+
+.poro-p3-src {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  max-width: 60%;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card, var(--bg-secondary, var(--bg))) 88%, transparent);
+  color: var(--text-muted);
+  font-size: 9.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0.84;
+}
+.poro-p3-src[data-p3-tag="hrStrip"] {
+  top: 1px;
+  bottom: auto;
+  height: 13px;
+  line-height: 11px;
+  padding: 0 5px;
+  font-size: 9px;
+}
+
+.poro-p3-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, #000 42%, transparent);
+  padding: 16px;
+}
+.poro-p3-modal[hidden] { display: none; }
+.poro-p3-panel {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card, var(--bg-secondary, var(--bg)));
+  color: var(--text-primary, var(--text));
+  overflow: hidden;
+}
+.poro-p3-loadout-panel { width: min(780px, calc(100vw - 32px)); }
+.poro-p3-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+  font-size: 15px;
+}
+.poro-p3-head b { font-weight: 600; }
+.poro-p3-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.poro-p3-close:hover { color: var(--text-primary, var(--text)); }
+.poro-p3-sub {
+  margin: 0 16px 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+.poro-p3-sub b { color: var(--text-primary, var(--text)); font-weight: 600; }
+
+.poro-p3-prov-list {
+  overflow: auto;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.poro-p3-prov-row {
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 3%, var(--bg-secondary, transparent));
+}
+.poro-p3-prov-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.poro-p3-prov-head b { font-size: 12.5px; font-weight: 600; }
+.poro-p3-prov-head span {
+  font-size: 10.5px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.poro-p3-prov-row p { margin: 5px 0 0; font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+.poro-p3-prov-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+}
+.poro-p3-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.poro-p3-btn {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-hover, var(--bg-secondary, transparent));
+  color: var(--text-primary, var(--text));
+  font-size: 11px;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.poro-p3-btn:hover { border-color: var(--accent); }
+.poro-p3-btn-primary {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-secondary, transparent));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.poro-p3-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  gap: 8px;
+  padding: 0 16px 10px;
+}
+.poro-p3-form input, .poro-p3-form select {
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-secondary, var(--bg));
+  color: var(--text-primary, var(--text));
+  font-size: 12px;
+}
+.poro-p3-form select:disabled { opacity: 0.5; cursor: not-allowed; }
+.poro-p3-loadout-body {
+  overflow: auto;
+  padding: 0 16px 6px;
+}
+.poro-p3-empty {
+  padding: 16px 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+.poro-p3-build-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--bg-secondary, transparent));
+}
+.poro-p3-avatar {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-secondary, transparent);
+}
+.poro-p3-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poro-p3-avatar-txt { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.poro-p3-build-meta { min-width: 0; }
+.poro-p3-build-meta b { display: block; font-size: 13px; font-weight: 600; }
+.poro-p3-prov-line {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.poro-p3-build-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.poro-p3-build-main, .poro-p3-build-side {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.poro-p3-sec-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary, var(--text));
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.poro-p3-build-side .poro-p3-sec-title:not(:first-child) { margin-top: 10px; }
+.poro-p3-build-row { margin-bottom: 8px; }
+.poro-p3-build-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.poro-p3-build-label span { color: var(--accent); font-variant-numeric: tabular-nums; }
+.poro-p3-items { display: flex; flex-wrap: wrap; gap: 5px; }
+.poro-p3-item {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-secondary, transparent);
+}
+.poro-p3-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poro-p3-item-txt {
+  font-size: 9px;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--text-muted);
+  padding: 0 2px;
+  word-break: break-all;
+}
+.poro-p3-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+.poro-p3-kv span { color: var(--text-muted); flex: 0 0 auto; }
+.poro-p3-kv b {
+  font-weight: 500;
+  color: var(--text-primary, var(--text));
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poro-p3-mono { font-variant-numeric: tabular-nums; letter-spacing: 0.2px; }
+.poro-p3-loadout-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 13px;
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .poro-p3-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .poro-p3-build-grid { grid-template-columns: minmax(0, 1fr); }
+  .poro-p3-prov-foot, .poro-p3-loadout-foot { flex-wrap: wrap; }
+  #windowBar .poro-p3-chip { max-width: 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poro-p3-chip, .poro-p3-btn, .poro-p3-modal { transition: none; }
+}
