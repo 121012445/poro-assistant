@@ -159,9 +159,12 @@ function handleGameflowPhase(phase) {
     if (psEl && premadeNotifyOn && psEl.textContent !== '已开启') psEl.textContent = '已开启';
   }
   if (phase === "EndOfGame" || phase === "WaitingForStats") {
-    homeStatsLoaded = false;
-    window._homeCacheNeedRefresh = true;
-    // 只在首次进入结算阶段启动一条重试链；轮询反复读到同一 phase 不会并发刷新。
-    if (phase !== previousPhase) refreshAfterGameEnd('phase:' + phase);
+    // 只在首次进入结算阶段重置一次；否则 LCU 反复推送同一 phase 会让
+    // pollLoop 每 4 秒整页重渲染一次，称号按钮/首页卡片持续闪动。
+    if (phase !== previousPhase) {
+      homeStatsLoaded = false;
+      window._homeCacheNeedRefresh = true;
+      refreshAfterGameEnd('phase:' + phase);
+    }
   }
 }

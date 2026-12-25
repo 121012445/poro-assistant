@@ -260,29 +260,41 @@
     const entry = $('.b3-title-entry');
     const strip = $('.b3-title-strip');
     if (!data || !data.titles.length) {
-      if (entry) entry.hidden = true;
-      if (strip) strip.hidden = true;
+      if (entry && !entry.hidden) entry.hidden = true;
+      if (strip && !strip.hidden) strip.hidden = true;
       return;
     }
     const s = data.summary || {};
     const lv = s.level && s.level !== 'NONE' ? s.level : (data.titles[0] ? data.titles[0].level : 'NONE');
     if (entry) {
-      entry.hidden = false;
-      entry.innerHTML = '<span class="b3-gem b3-lv-' + esc(lv.toLowerCase()) + '">◆</span>'
+      // 内容不变时不重写 innerHTML：否则自身 MutationObserver 会每帧回收再重挂, 按钮持续闪烁
+      const html = '<span class="b3-gem b3-lv-' + esc(lv.toLowerCase()) + '">◆</span>'
         + '<b>' + esc(levelCn(lv)) + '</b><span>' + data.titles.length + ' 个称号</span>';
-      entry.title = s.score ? ('挑战等级 ' + levelCn(lv) + ' · ' + fmtNum(s.score) + ' 分 · 点击查看称号墙') : '点击查看挑战称号墙';
+      if (entry.dataset.rendered !== html) {
+        entry.innerHTML = html;
+        entry.dataset.rendered = html;
+      }
+      entry.hidden = false;
+      const title = s.score ? ('挑战等级 ' + levelCn(lv) + ' · ' + fmtNum(s.score) + ' 分 · 点击查看称号墙') : '点击查看挑战称号墙';
+      if (entry.title !== title) entry.title = title;
     }
     if (strip) {
       strip.hidden = false;
-      $('.b3-title-strip-meta', strip).textContent = (s.score ? (levelCn(lv) + ' · ' + fmtNum(s.score) + ' 分') : (data.titles.length + ' 个已解锁'));
+      const meta = $('.b3-title-strip-meta', strip);
+      const metaText = (s.score ? (levelCn(lv) + ' · ' + fmtNum(s.score) + ' 分') : (data.titles.length + ' 个已解锁'));
+      if (meta && meta.textContent !== metaText) meta.textContent = metaText;
       const row = $('.b3-title-strip-row', strip);
       const top = data.titles.slice(0, 6);
-      row.innerHTML = top.map(t =>
+      const rowHtml = top.map(t =>
         '<button type="button" class="b3-mini-title" data-id="' + esc(t.id) + '" title="' + esc(t.desc || t.challengeName || t.name) + '">'
         + '<span class="b3-gem b3-lv-' + esc(t.level.toLowerCase()) + '">◆</span>'
         + '<span class="b3-mini-title-name">' + esc(t.name) + '</span></button>'
       ).join('');
-      $$('.b3-mini-title', row).forEach(b => b.addEventListener('click', () => openTitleModal(b.dataset.id)));
+      if (row && row.dataset.rendered !== rowHtml) {
+        row.innerHTML = rowHtml;
+        row.dataset.rendered = rowHtml;
+        $$('.b3-mini-title', row).forEach(b => b.addEventListener('click', () => openTitleModal(b.dataset.id)));
+      }
     }
   }
 
@@ -519,7 +531,8 @@
     }
     chip.classList.toggle('is-gain', rec.delta > 0);
     chip.classList.toggle('is-loss', rec.delta < 0);
-    chip.textContent = (rec.delta > 0 ? '+' : '') + rec.delta + ' LP';
+    const lpText = (rec.delta > 0 ? '+' : '') + rec.delta + ' LP';
+    if (chip.textContent !== lpText) chip.textContent = lpText;
     chip.title = (QUEUE_CN[rec.queueType] || '排位') + ' · ' + (rec.before || '') + ' → ' + (rec.after || '')
       + ' · 点击查看赛后变动';
   }
@@ -666,7 +679,9 @@
         if (scheduled) return;
         scheduled = true;
         requestAnimationFrame(() => { scheduled = false; syncAll(); });
-      }).observe(panel, { childList: true, attributes: true, attributeFilter: ['src'] });
+      // 只监听 panel 直接子节点（首页整页重渲染会替换 .home-layout）：
+      // 若开 subtree 或监听属性, syncAll 自身写入 DOM 会反过来触发 syncAll, 形成每帧自激循环
+      }).observe(panel, { childList: true });
     }
     setInterval(syncAll, 2500);
   }
