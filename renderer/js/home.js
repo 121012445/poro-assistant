@@ -3685,6 +3685,16 @@ async function loadHomeStats(force, opts) {
     }).filter(Boolean);
     const mmrChips = buildHomeMmr(qm,modeStats,wr,s);
 
+    // 1.7.38: 结算页停留期间补刷会反复全量重拉同一批战绩, 每次重建 #playerPanel
+    // 都会让挑战称号按钮和首页卡片闪一下。数据签名完全未变时直接跳过 DOM 重建。
+    const renderSig = [s.puuid, dataSource, n, wins, games.map(g => g.gid).join(','),
+      JSON.stringify(rankRows), JSON.stringify(mmrChips)].join('|');
+    if (isSelf && !profileOverride && window._homeRenderedSignature === renderSig
+      && panel.querySelector('.home-layout') && !rankPending) {
+      try { lolAPI.debugLog('[HOME] skip unchanged render'); } catch (e) {}
+      return;
+    }
+    window._homeRenderedSignature = renderSig;
     // 模板见前面的 buildHomeTemplate() —— 这里只负责"挂载"
     // 整页重渲染会把搜索框换成新节点: 用户正在输名字时战绩刚好拉回来, 光标就掉了,
     // 候选弹层也跟着消失 —— 之后他会以为"搜索框坏了", 而自动查询 (要求输入框仍在
