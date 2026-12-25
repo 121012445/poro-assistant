@@ -15,6 +15,7 @@ let _autoLiveSwitched = false;   // 每次对局仅自动跳一次实时页, 避
 let _lastGameflowPhase = '';
 let _postGameRefreshRun = 0;
 let _postGameRefreshActive = false;
+let _postGameRefreshLastAt = 0;
 
 function newestHomeGameId() {
   return String(homeGamesData?.[0]?.gid || '');
@@ -31,10 +32,18 @@ async function refreshAfterGameEnd(reason) {
     window._homeCacheNeedRefresh = true;
     return;
   }
+  // 1.7.37: EOG 事件和 phase 轮询可能反复唤醒补刷链; 60 秒内不重复启动,
+  // 避免结算页停留期间不断 force skipCache 全量重绘首页。
+  const now = Date.now();
+  if (now - _postGameRefreshLastAt < 60000) {
+    window._homeCacheNeedRefresh = true;
+    return;
+  }
+  _postGameRefreshLastAt = now;
   _postGameRefreshActive = true;
   const run = ++_postGameRefreshRun;
   const baselineGameId = newestHomeGameId();
-  const delays = [400, 1600, 3000, 5000, 8000, 12000, 18000];
+  const delays = [800, 3000, 8000];
   try {
     for (const delay of delays) {
       await waitPostGameRefresh(delay);
@@ -56,8 +65,8 @@ async function refreshAfterGameEnd(reason) {
         return;
       }
     }
-    // 极端情况下服务器一分钟后仍未入库，保留补刷标记让常规轮询继续处理。
-    window._homeCacheNeedRefresh = true;
+    // 1.7.37: 服务器迟迟未入库时不再置 _homeCacheNeedRefresh (否则 pollLoop 每 4 秒全量重绘);
+    // 由常规缓存过期逻辑在下次进入/刷新时自然补拉。
     try { lolAPI.debugLog(`[HOME] post-game refresh pending reason=${reason}`); } catch (e) {}
   } finally {
     if (run === _postGameRefreshRun) _postGameRefreshActive = false;

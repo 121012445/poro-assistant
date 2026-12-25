@@ -1021,16 +1021,29 @@ async function pollLoop() {
     // 有展开中的对局详情时跳过整页重渲染, 避免"详情自动关闭"
     // 查看他人由用户查询链独占驱动。轮询只负责本人首页，不能在跨区查询或错误页上
     // 每 4/12 秒再开一个整页加载，否则页面会持续闪烁并偶尔闪回本人。
-    if (lcuConnected && !inGame && !profileOverride && !homeStatsLoaded && !homeStatsLoading && !document.querySelector('.ako-card.expanded')) loadHomeStats();
+    if (lcuConnected && !inGame && !profileOverride && !homeStatsLoaded && !homeStatsLoading && !document.querySelector('.ako-card.expanded')
+      && Date.now() >= (window._homeRefreshCooldownUntil || 0)) loadHomeStats();
     if (lcuConnected && !inGame && profileOverride && homeStatsLoaded && !homeStatsLoading) refreshViewedProfile();
+    // 1.7.37: 结算卡在 EndOfGame 且 SGP 迟迟不出新 gameId 时, _homeCacheNeedRefresh 会被
+    // refreshAfterGameEnd / 空历史保护反复置位, 导致每 4 秒 force skipCache 全量重绘首页
+    // (每次约 3 秒), 称号按钮与卡片持续闪动。同一阶段内最多补刷 2 次, 间隔至少 60 秒。
+    if (window._homeRefreshPhase !== window._gameflowPhase) {
+      window._homeRefreshPhase = window._gameflowPhase;
+      window._homeRefreshCount = 0;
+      window._homeRefreshCooldownUntil = 0;
+    }
     // 缓存补刷/账号校验: 页面显示的是本地缓存时, LCU 一旦就绪:
     // 1) 登录账号变了 → 切回新账号数据  2) 缓存过期 → 静默拉最新
     if (lcuConnected && !inGame && !profileOverride && !homeStatsLoading && st.summoner && window._homeCacheNeedRefresh
+      && Date.now() >= (window._homeRefreshCooldownUntil || 0)
+      && (window._homeRefreshCount || 0) < 2
       && !document.querySelector('.ako-card.expanded')
       // 战绩服务连续 5xx 期间保持退避：_homeCacheNeedRefresh 会被重新置位，
       // 若在这里照旧每 12 秒补刷一次，整段故障窗口会打出上千次请求。
       && !(typeof sgpBackoffActive === 'function' && sgpBackoffActive())) {
       window._homeCacheNeedRefresh = false;
+      window._homeRefreshCount = (window._homeRefreshCount || 0) + 1;
+      window._homeRefreshCooldownUntil = Date.now() + 60000;
       if (window._myPuuid && st.summoner.puuid !== window._myPuuid) {
         profileOverride = null;   // 换账号登录: 丢弃上个账号的查看状态, 切到新账号
       }
