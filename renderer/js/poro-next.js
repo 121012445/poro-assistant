@@ -2,7 +2,7 @@
 // 下一批增量层（参考 Sona / 悠米助手的可学习点）：
 //   ① 命名配置存档（多份「设置 + 热键 + 界面偏好」快照，一键恢复/导出/导入）
 //   ② 选人头像近期胜率分档角标（贴现有 #page-live .lp-champ，点头像照旧打开玩家抽屉）
-// 纯增量：不改 live.js / persist.js / 主进程，不碰热键注册、支付、下单与战绩账本。
+// 存档写入通过 persist.js 串行提交，撤销信息与手动存档分开保存。
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -29,48 +29,89 @@
     'commentaryEngine', 'commentaryVoice', 'commentaryStyle', 'liveTips', 'liveBoard',
     'gameTranslate', 'translateTarget', 'gtAutoMine', 'pickGuard', 'pickGuardLockSec'
   ];
-  const CONFIG_PREFIXES = ['hotkey_'];
   const PREF_KEYS = [
     'poroUiDensityV1', 'poroHomeRowDensity', 'poroHomeModulesV1', 'poroHomeFiltersV1',
     'poroUiStyleStandard', 'poro.sidebarWidth', 'poro.statusCenterOpen'
   ];
-  const HOTKEY_KEYS = CONFIG_PREFIXES;
+  const UNDO_KEY = 'poroConfigUndoV1';
+  const FULL = '已存满 10 份，请先备份并删除一份不再需要的存档。';
+  const INVALID = '存档格式或设置值无效，未更改设置。';
+  const BLOCKED = '上次恢复未完成，已保留恢复前快照并暂停覆盖。请检查存储空间后点“重试回退”。';
+  const record = obj => obj && typeof obj === 'object' && !Array.isArray(obj);
+  const isConfigKey = k => CONFIG_KEYS.includes(k) || /^hotkey_(?:f[6-9]|f10|f11|mark|duty)$/.test(k);
+  let busy = false, blocked = false, listError = false;
+  window.poroRestoreBusy = () => busy || blocked;
 
-  function isConfigKey(k) {
-    return CONFIG_KEYS.includes(k) || CONFIG_PREFIXES.some(p => k.indexOf(p) === 0);
+  function checkValue(k, v) {
+    if (typeof v !== 'string') return false;
+    if (k === 'poroUiDensityV1') return window.poroUiDensity?.isValid(v);
+    if (k === 'poroHomeRowDensity') return ['compact','detailed'].includes(v);
+    if (k === 'autoAcceptDelaySec') return /^(?:[0-9]|10)$/.test(v);
+    if (k === 'autoBPHeroes') {
+      const heroes = JSON.parse(v);
+      return record(heroes) && [heroes.ban, heroes.pick].every(a => Array.isArray(a) &&
+        a.every(id => (typeof id === 'string' || typeof id === 'number') && Number.isSafeInteger(+id) && +id > 0));
+    }
+    if (['autoBPRules','automationModeMatrix','liveTips','opggLoadout','poroHomeModulesV1','poroHomeFiltersV1'].includes(k)) {
+      return !!record(JSON.parse(v));
+    }
+    if (k === 'spellLockIds') {
+      // spell-lock.js 也接受从旧备份恢复的 {ids: [D, F]}。
+      const raw = JSON.parse(v);
+      const ids = record(raw) ? raw.ids : raw;
+      return Array.isArray(ids) && ids.length === 2 && ids.every(id =>
+        (typeof id === 'string' || typeof id === 'number') && Number.isSafeInteger(+id) && +id > 0
+      ) && +ids[0] !== +ids[1];
+    }
+    if (/^(?:autoAccept|autoBPEnabled|autoRune|gsLockOn|premadeNotify|autoHonor|autoReconnect|autoReturnLobby|autoReturnQueue|benchAlert|benchOverlay|bpOverlay|chatLock|spellLockOn|compliance|includePractice|sideAnnounce|liveBoard|gameTranslate|gtAutoMine|pickGuard|poroUiStyleStandard|poro\.statusCenterOpen)$/.test(k)) return ['', '0', '1'].includes(v);
+    return true;
+  }
+  // Existing v1 slots are patches. Omitted or unsupported keys are never reset.
+  // Only our own inverse patch can delete a key that did not previously exist.
+  function parseSlot(slot, inverse = false) {
+    if (!record(slot) || !record(slot.config) || (slot.prefs !== undefined && !record(slot.prefs))) throw Error(INVALID);
+    if (!inverse && (slot.kind !== 'poro-config-slot' || slot.version !== 1)) throw Error(INVALID);
+    if (slot.name !== undefined && typeof slot.name !== 'string') throw Error(INVALID);
+    const config = {}, prefs = {};
+    for (const [src, dest, allowed] of [[slot.config, config, isConfigKey], [slot.prefs || {}, prefs, k => PREF_KEYS.includes(k)]]) {
+      for (const [k, v] of Object.entries(src)) {
+        if (!allowed(k)) continue;
+        if (inverse ? v !== null && typeof v !== 'string' : !checkValue(k, v)) throw Error(INVALID);
+        dest[k] = v;
+      }
+    }
+    if (!Object.keys(config).length && !Object.keys(prefs).length) throw Error(INVALID);
+    return { name: slot.name?.trim().slice(0, 32) || '未命名存档', at: slot.at, config, prefs };
   }
   function captureCurrent() {
-    const config = {};
-    try {
-      const keys = typeof storeKeys === 'function' ? storeKeys() : [];
-      for (const k of keys) {
-        if (!isConfigKey(k)) continue;
-        const v = typeof storeGet === 'function' ? storeGet(k) : null;
-        if (v !== null && v !== undefined) config[k] = String(v);
-      }
-    } catch (e) { log('capture config failed: ' + e.message); }
-    const prefs = {};
+    const config = {}, prefs = {};
+    for (const k of storeKeys()) if (isConfigKey(k)) config[k] = storeGet(k);
     for (const k of PREF_KEYS) {
-      try { const v = localStorage.getItem(k); if (v !== null) prefs[k] = v; } catch (e) {}
+      const value = localStorage.getItem(k);
+      if (value !== null) prefs[k] = value;
     }
     return { config, prefs };
   }
   function loadSlots() {
     try {
-      const arr = JSON.parse(localStorage.getItem(SLOT_KEY) || '[]');
-      return Array.isArray(arr) ? arr.filter(s => s && typeof s === 'object' && s.id && s.config) : [];
-    } catch (e) { return []; }
+      const arr = JSON.parse(localStorage.getItem(SLOT_KEY) ?? '[]');
+      if (!Array.isArray(arr) || arr.some(s => !record(s) || typeof s.id !== 'string' || !s.id) ||
+          new Set(arr.map(s => s.id)).size !== arr.length) throw Error();
+      listError = false;
+      return arr;
+    } catch (_) { listError = true; return []; }
   }
   function saveSlots(list) {
-    try { localStorage.setItem(SLOT_KEY, JSON.stringify(list.slice(0, MAX_SLOTS))); return true; }
+    if (busy || blocked || listError || list.length > MAX_SLOTS) return false;
+    try { localStorage.setItem(SLOT_KEY, JSON.stringify(list)); return true; }
     catch (e) { log('save slots failed: ' + e.message); return false; }
   }
   function diffCount(slot, cur) {
-    const a = slot.config || {}, b = cur.config || {}, p = slot.prefs || {}, q = cur.prefs || {};
-    let n = 0;
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[k] !== b[k]) n++;
-    for (const k of new Set([...Object.keys(p), ...Object.keys(q)])) if (p[k] !== q[k]) n++;
-    return n;
+    let count = 0;
+    for (const section of ['config','prefs']) {
+      for (const [k,v] of Object.entries(slot[section] || {})) if (v !== cur[section][k]) count++;
+    }
+    return count;
   }
   function fmtTime(ts) {
     const d = new Date(ts || Date.now());
@@ -78,7 +119,8 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function createSlot(name, note, snapshot) {
-    const cur = snapshot || captureCurrent();
+    let cur;
+    try { cur = snapshot || captureCurrent(); } catch (_) { return null; }
     const slots = loadSlots();
     const clean = String(name || '').trim().slice(0, 32) || ('存档 ' + fmtTime(Date.now()));
     const item = {
@@ -89,31 +131,116 @@
       config: cur.config, prefs: cur.prefs
     };
     slots.unshift(item);
-    if (slots.length > MAX_SLOTS) slots.length = MAX_SLOTS;
     return saveSlots(slots) ? item : null;
   }
-  async function restoreSlot(id) {
-    const slots = loadSlots();
-    const idx = slots.findIndex(s => s.id === id);
-    if (idx < 0) return { ok: false, msg: '存档不存在' };
-    const slot = slots[idx];
-    // 恢复前自动留一份现场快照，避免误恢复无法回退
-    const backup = createSlot('恢复前快照 · ' + fmtTime(Date.now()), '自动创建于恢复「' + slot.name + '」之前');
-    let changed = 0;
-    for (const [k, v] of Object.entries(slot.config || {})) {
-      if (!isConfigKey(k)) continue;
-      if (typeof storeSet === 'function') { storeSet(k, v); changed++; }
-    }
-    for (const [k, v] of Object.entries(slot.prefs || {})) {
-      if (!PREF_KEYS.includes(k)) continue;
-      try { localStorage.setItem(k, v); changed++; } catch (e) {}
-    }
-    let flushed = false;
-    try { if (typeof flushStoreSave === 'function') flushed = await flushStoreSave(); } catch (e) {}
-    log('restored ' + slot.name + ' keys=' + changed + ' flushed=' + flushed);
-    if (!flushed) return {ok:false, msg:'暂未写入磁盘，请核对保存状态并重试。'};
-    return { ok: true, name: slot.name, changed, backup: !!backup, flushed };
+  // One localStorage write atomically exchanges the undo pointer. During a
+  // transaction the previous pointer and the inverse patch coexist. If Poro
+  // closes between writes the pending patch remains available after restart.
+  function journal() {
+    const entry = JSON.parse(localStorage.getItem(UNDO_KEY) ?? '{}');
+    if (!record(entry)) throw Error();
+    return {
+      undo: entry.undo ? parseSlot(entry.undo, true) : null,
+      pending: entry.pending ? parseSlot(entry.pending, true) : null
+    };
   }
+  function writeLocal(key, value) {
+    if (localStorage.getItem(key) === value) return;
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+    if (localStorage.getItem(key) !== value) throw Error();
+  }
+  function writeJournal(undo, pending = null) {
+    writeLocal(UNDO_KEY, undo || pending ? JSON.stringify({undo, pending}) : null);
+  }
+  function inverseOf(slot) {
+    const config = {}, prefs = {};
+    for (const k of Object.keys(slot.config)) config[k] = storeGet(k);
+    for (const k of Object.keys(slot.prefs)) prefs[k] = localStorage.getItem(k);
+    return { name:slot.name, at:Date.now(), config, prefs };
+  }
+  function syncPrefs() {
+    try { window.poroUiDensity?.restore(); } catch (e) { log('density refresh failed: ' + e.message); }
+  }
+  async function revert(before, undo, configWritten) {
+    let ok = true;
+    if (configWritten) {
+      try { ok = await writeStoreSlot(before.config); } catch (_) { ok = false; }
+    }
+    for (const [k,v] of Object.entries(before.prefs)) {
+      try { writeLocal(k, v); } catch (_) { ok = false; }
+    }
+    if (ok) {
+      try { writeJournal(undo); } catch (_) { ok = false; }
+    }
+    syncPrefs();
+    return ok;
+  }
+  async function restoreSlot(id, action) {
+    if (busy) return;
+    if (blocked && action !== 'recover') return BLOCKED;
+    if (window.poroDensityDirty?.()) return '界面密度尚未保存，请先重试保存密度。';
+    let saved, slot;
+    try { saved = journal(); }
+    catch (_) { return '无法读取撤销记录，已保留原数据。请检查本机存储后重试。'; }
+    if (saved.pending && action !== 'recover') return BLOCKED;
+    try {
+      if (action === 'recover') slot = saved.pending;
+      else if (action === 'undo') slot = saved.undo;
+      else slot = parseSlot(loadSlots().find(s => s.id === id));
+      if (!slot) return '没有可用的恢复前快照。';
+    } catch (_) { return INVALID; }
+    const prompt = action === 'recover' ? '重试回退到操作前的配置？' :
+      action === 'undo' ? '撤销上次恢复「' + slot.name + '」？将还原该次涉及的设置。' :
+      '恢复「' + slot.name + '」？恢复成功后将替换上一次撤销记录。';
+    if (!window.confirm(prompt + '\n热键等设置重启 Poro 后生效。')) return;
+    busy = true;
+    let locked = false;
+    try {
+      renderSlotList();
+      locked = await beginStoreSlot();
+      if (!locked) return '当前配置尚未保存，已停止恢复。请检查保存状态后重试。';
+      guardStoreSlot(Object.keys(slot.config));
+      if (action === 'recover') {
+        blocked = !await revert(slot, saved.undo, true);
+        return blocked ? BLOCKED : '回退成功，已还原操作前的配置，请重启 Poro。';
+      }
+      let before;
+      try {
+        before = inverseOf(slot);
+        writeJournal(saved.undo, before);
+      } catch (_) { return '无法保存恢复前快照，未更改设置。请检查本机存储后重试。'; }
+      let configWritten = false, reason;
+      try {
+        for (const [k,v] of Object.entries(slot.prefs)) {
+          const label = k === 'poroUiDensityV1' ? '界面密度' : k === 'poroHomeRowDensity' ? '战绩行' : '界面偏好（' + k + '）';
+          reason = label + '未能写入';
+          writeLocal(k, v);
+        }
+        reason = '配置文件未能写入';
+        if (!await writeStoreSlot(slot.config)) throw Error();
+        configWritten = true;
+        reason = '撤销记录未能更新';
+        writeJournal(action === 'undo' ? null : before);
+      } catch (_) {
+        blocked = !await revert(before, saved.undo, configWritten);
+        return reason + '。' + (blocked ? BLOCKED : '已取消本次操作，原设置已保留，请重试。');
+      }
+      syncPrefs();
+      return (action === 'undo' ? '已撤销上次恢复' : '已恢复「' + slot.name + '」，可撤销本次恢复') + '。热键等设置重启后生效。';
+    } finally {
+      if (locked) endStoreSlot(blocked);
+      busy = false;
+    }
+  }
+  try {
+    const { pending } = journal();
+    if (pending) {
+      blocked = true;
+      guardStoreSlot(Object.keys(pending.config));
+      setTimeout(() => storeNotice('配置存档回退未完成。请打开“配置存档”，点“重试回退”。', true), 800);
+    }
+  } catch (_) { /* 读取异常时仍可查看手动列表。恢复前必须能完整读取撤销记录。 */ }
   function exportSlotFile(id) {
     const slot = loadSlots().find(s => s.id === id);
     if (!slot) return;
@@ -130,25 +257,10 @@
     } catch (e) { log('export slot failed: ' + e.message); }
   }
   function importSlotJson(obj) {
-    if (!obj || obj.kind !== 'poro-config-slot' || !obj.config || typeof obj.config !== 'object') return null;
-    const slots = loadSlots();
-    const cleanCfg = {};
-    for (const [k, v] of Object.entries(obj.config)) if (isConfigKey(k)) cleanCfg[k] = String(v);
-    const cleanPrefs = {};
-    for (const [k, v] of Object.entries(obj.prefs || {})) if (PREF_KEYS.includes(k)) cleanPrefs[k] = String(v);
-    const item = {
-      id: 's' + Date.now() + Math.random().toString(36).slice(2, 7),
-      kind: 'poro-config-slot', version: 1,
-      name: (String(obj.name || '导入存档').trim().slice(0, 32) + ' (导入)').slice(0, 32),
-      note: String(obj.note || '').slice(0, 80),
-      at: Date.now(),
-      config: cleanCfg, prefs: cleanPrefs
-    };
-    slots.unshift(item);
-    if (slots.length > MAX_SLOTS) slots.length = MAX_SLOTS;
-    return saveSlots(slots) ? item : null;
+    let parsed;
+    try { parsed = parseSlot(obj); } catch (_) { return null; }
+    return createSlot((parsed.name.slice(0, 27) + ' (导入)'), obj.note, parsed);
   }
-
   let slotModal = null;
   function ensureSlotModal() {
     if (slotModal) return slotModal;
@@ -159,65 +271,72 @@
     m.innerHTML =
       '<div class="poro-slot-panel" role="dialog" aria-modal="true" aria-label="配置存档">' +
         '<div class="poro-slot-head"><b>配置存档</b><button type="button" class="poro-slot-close" aria-label="关闭">×</button></div>' +
-        '<p class="poro-slot-sub">保存多份命名「设置 + 热键 + 界面偏好」快照，一键恢复或导出。不含战绩账本、黑名单与支付数据。</p>' +
+        '<p class="poro-slot-sub">保存设置、热键与界面偏好。不含战绩账本、黑名单与支付数据。</p>' +
         '<div class="poro-slot-create">' +
           '<input type="text" id="poroSlotName" maxlength="32" placeholder="存档名称，如：排位上分配置">' +
           '<button type="button" class="poro-res-btn is-on" id="poroSlotSaveBtn">保存当前</button>' +
           '<button type="button" class="poro-res-btn" id="poroSlotImportBtn">导入存档</button>' +
           '<input type="file" id="poroSlotFile" accept=".json,application/json" hidden>' +
         '</div>' +
+        '<div id="poroSlotStatus" class="poro-slot-msg" role="status" hidden></div>' +
         '<div id="poroSlotList" class="poro-slot-list"></div>' +
-        '<div class="poro-slot-foot">最多 ' + MAX_SLOTS + ' 份 · 恢复前自动留现场快照 · 热键类改动需重启 Poro 生效</div>' +
+        '<div class="poro-slot-foot">最多 ' + MAX_SLOTS + ' 份 · 撤销记录独立保存 · 热键等设置重启后生效</div>' +
       '</div>';
     document.body.appendChild(m);
     slotModal = m;
-    m.querySelector('.poro-slot-close').addEventListener('click', () => { m.hidden = true; });
-    m.addEventListener('click', e => { if (e.target === m) m.hidden = true; });
+    m.querySelector('.poro-slot-close').addEventListener('click', () => { if (!busy) m.hidden = true; });
+    m.addEventListener('click', e => { if (e.target === m && !busy) m.hidden = true; });
     $('#poroSlotSaveBtn', m).addEventListener('click', () => {
+      if (busy || blocked) return;
+      if (window.poroDensityDirty?.()) return setSlotMsg('界面密度尚未保存，请先重试保存密度。');
+      if (loadSlots().length >= MAX_SLOTS) return setSlotMsg(FULL);
       const inp = $('#poroSlotName', m);
       const item = createSlot(inp.value);
-      if (!item) return setSlotMsg('保存失败：本机存储空间不足');
+      if (!item) return setSlotMsg('保存失败，请检查本机存储后重试。');
       inp.value = '';
-      renderSlotList();
       setSlotMsg('已保存「' + item.name + '」');
     });
     $('#poroSlotName', m).addEventListener('keydown', e => {
       if (e.key === 'Enter') $('#poroSlotSaveBtn', m).click();
     });
-    $('#poroSlotImportBtn', m).addEventListener('click', () => $('#poroSlotFile', m).click());
+    $('#poroSlotImportBtn', m).addEventListener('click', () => {
+      if (loadSlots().length >= MAX_SLOTS) return setSlotMsg(FULL);
+      $('#poroSlotFile', m).click();
+    });
     $('#poroSlotFile', m).addEventListener('change', async e => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
-      if (!f) return;
+      if (!f || busy || blocked) return;
       try {
+        if (f.size > 16 * 1024 * 1024) return setSlotMsg('文件过大，无法导入。');
         const obj = JSON.parse(await f.text());
+        if (busy || blocked) return;
+        if (loadSlots().length >= MAX_SLOTS) return setSlotMsg(FULL);
         const item = importSlotJson(obj);
-        if (!item) return setSlotMsg('不是有效的 Poro 配置存档');
-        renderSlotList();
-        setSlotMsg('已导入「' + item.name + '」');
+        if (!item) return setSlotMsg('导入失败，请检查存档格式和本机存储。');
+        setSlotMsg('已导入「' + item.name + '」，点击恢复后生效。');
       } catch (err) { setSlotMsg('导入失败：文件格式错误'); }
     });
     $('#poroSlotList', m).addEventListener('click', async e => {
       const btn = e.target.closest('button[data-act]');
-      if (!btn) return;
+      if (!btn || busy) return;
       const row = btn.closest('.poro-slot-row');
       const id = row && row.dataset.id;
       const act = btn.dataset.act;
-      if (!id) return;
-      const slot = loadSlots().find(s => s.id === id);
+      if (['restore','undo','recover'].includes(act)) {
+        const message = await restoreSlot(id, act);
+        if (message) {
+          setSlotMsg(message);
+          try { if (typeof toolMsg === 'function') toolMsg(esc(message)); } catch (_) {}
+        }
+        return;
+      }
+      const slots = loadSlots();
+      const slot = slots.find(s => s.id === id);
       if (!slot) return;
-      if (act === 'restore') {
-        if (!window.confirm('恢复「' + slot.name + '」？\n当前设置会先自动存一份「恢复前快照」，热键改动需重启生效。')) return;
-        const r = await restoreSlot(id);
-        renderSlotList();
-        setSlotMsg(r.ok ? ('已恢复「' + r.name + '」共 ' + r.changed + ' 项' + (r.backup ? '（已留恢复前快照）' : '')) : r.msg);
-        try { if (typeof toolMsg === 'function') toolMsg('已恢复配置存档「' + r.name + '」，热键改动请重启 Poro 生效'); } catch (e2) {}
-      } else if (act === 'export') {
-        exportSlotFile(id);
-      } else if (act === 'delete') {
-        const slots = loadSlots().filter(s => s.id !== id);
-        saveSlots(slots);
-        renderSlotList();
+      if (act === 'export') exportSlotFile(id);
+      else if (act === 'delete' && !blocked) {
+        if (!saveSlots(slots.filter(s => s.id !== id))) return setSlotMsg('删除失败，请检查本机存储。');
         setSlotMsg('已删除「' + slot.name + '」');
       }
     });
@@ -226,8 +345,7 @@
   let slotMsg = '';
   function setSlotMsg(txt) {
     slotMsg = txt;
-    const el = $('#poroSlotList');
-    if (el) renderSlotList();
+    renderSlotList();
   }
   function slotMetaHtml(s, cur) {
     const n = Object.keys(s.config || {}).length + Object.keys(s.prefs || {}).length;
@@ -239,8 +357,9 @@
     const box = $('#poroSlotList');
     if (!box || !slotModal || slotModal.hidden) return;
     const slots = loadSlots();
-    const cur = captureCurrent();
-    $$('.poro-slot-row', box).forEach(row => {
+    let cur;
+    try { cur = captureCurrent(); } catch (_) { return; }
+    $$('.poro-slot-row[data-id]', box).forEach(row => {
       const s = slots.find(x => x.id === row.dataset.id);
       const meta = $('.poro-slot-meta', row);
       if (s && meta) meta.innerHTML = slotMetaHtml(s, cur);
@@ -250,22 +369,38 @@
     const box = $('#poroSlotList');
     if (!box) return;
     const slots = loadSlots();
-    const cur = captureCurrent();
-    if (!slots.length) {
-      box.innerHTML = '<div class="poro-slot-empty">还没有存档。输入名称点「保存当前」，就能留一份可随时回退的配置快照。</div>' +
-        (slotMsg ? '<div class="poro-slot-msg">' + esc(slotMsg) + '</div>' : '');
-      return;
+    let cur = {config:{},prefs:{}}, undo, error;
+    try {
+      cur = captureCurrent();
+      undo = journal().undo;
+    } catch (_) { error = '无法读取偏好或撤销记录，请检查本机存储。'; }
+    const status = $('#poroSlotStatus');
+    status.textContent = busy ? '正在保存配置，请稍候…' : error || (listError ? '存档列表读取失败，已停止覆盖。' : '') ||
+      slotMsg || (blocked ? BLOCKED : '');
+    status.hidden = !status.textContent;
+    let html = '';
+    if (blocked || undo) {
+      html += '<div class="poro-slot-row"><div class="poro-slot-main"><b>' +
+        (blocked ? '恢复前快照 · 等待回退' : '上次恢复「' + esc(undo.name) + '」') + '</b>' +
+        (blocked ? '' : '<span class="poro-slot-meta">' + fmtTime(undo.at) + ' · 不占用手动名额</span>') + '</div>' +
+        '<button type="button" class="poro-res-btn" data-act="' + (blocked ? 'recover' : 'undo') + '">' +
+        (blocked ? '重试回退' : '撤销上次恢复') + '</button></div>';
     }
-    box.innerHTML = slots.map(s => {
+    if (!slots.length && !listError) html += '<div class="poro-slot-empty">还没有手动存档。输入名称，点「保存当前」留下一份快照。</div>';
+    box.innerHTML = html + slots.map(s => {
       return '<div class="poro-slot-row" data-id="' + esc(s.id) + '">' +
-        '<div class="poro-slot-main"><b>' + esc(s.name) + '</b>' +
+        '<div class="poro-slot-main"><b>' + esc(s.name || '未命名存档') + '</b>' +
           '<span class="poro-slot-meta">' + slotMetaHtml(s, cur) + '</span></div>' +
         '<div class="poro-slot-act">' +
           '<button type="button" class="poro-res-btn" data-act="restore" title="恢复这份存档">恢复</button>' +
           '<button type="button" class="poro-res-btn" data-act="export" title="导出为 JSON 文件">导出</button>' +
           '<button type="button" class="poro-res-btn" data-act="delete" title="删除">删除</button>' +
         '</div></div>';
-    }).join('') + (slotMsg ? '<div class="poro-slot-msg">' + esc(slotMsg) + '</div>' : '');
+    }).join('');
+    for (const b of $$('button,input', slotModal)) {
+      b.disabled = busy || (blocked && !['recover','export'].includes(b.dataset.act) && !b.classList.contains('poro-slot-close'));
+    }
+    box.scrollTop = 0;
   }
   function openSlotModal() {
     const m = ensureSlotModal();
@@ -374,7 +509,7 @@
     });
   }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && slotModal && !slotModal.hidden) { slotModal.hidden = true; e.stopPropagation(); }
+    if (e.key === 'Escape' && !busy && slotModal && !slotModal.hidden) { slotModal.hidden = true; e.stopPropagation(); }
   });
   window.poroOpenConfigSlots = openSlotModal;
   window.poroToggleWrBadge = toggleWrBadge;

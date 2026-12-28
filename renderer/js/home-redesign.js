@@ -1,13 +1,26 @@
 'use strict';
-// 首页三段式重构（运行时 DOM 重组，不改 home.js 渲染函数与任何数据逻辑）：
-//   ① 身份 Hero（原 .home-header + 数据来源 chips + 近 10 场走势条）
-//   ② 紧凑数据条（原 .home-ranks + .home-stats 收进同一张卡，用分隔线分区）
-//   ③ 可折叠摘要（常用英雄 / 常一起玩 / 模式统计 / 最近一局复盘）→ 对局主体（.home-games）
-// 所有改动只发生在 #playerPanel .home-layout 内，幂等；失败时原页面保持原样可用。
+// 首页横卡保留身份、段位与近期表现。原始统计与数据口径收进「详细统计」。
 (function () {
   const PANEL_ID = 'playerPanel';
   const ACC_KEY = 'poroHomeAccOpen';
-  const ACC_LABEL = '常用英雄 · 走势 · 模式统计';
+  const ACC_LABEL = '详细统计';
+
+  // 首页会随查询重建，事件只注册一次。
+  function dismissShare(event) {
+    const menu = document.querySelector('#playerPanel .hr-share[open]');
+    if (!menu) return;
+    if (event.type === 'keydown') {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      menu.querySelector('summary').focus({preventScroll:true});
+    } else if (menu.contains(event.target) && !event.target.closest('.hr-share-menu button')) return;
+    menu.open = false;
+  }
+  document.addEventListener('click', dismissShare, true);
+  document.addEventListener('keydown', dismissShare, true);
+  document.addEventListener('focusin', event => {
+    const menu = document.querySelector('#playerPanel .hr-share[open]');
+    if (menu && !menu.contains(event.target)) menu.open = false;
+  });
 
   function accOpen() {
     try { return localStorage.getItem(ACC_KEY) === '1'; } catch (e) { return false; }
@@ -102,7 +115,7 @@
     return header;
   }
 
-  function applyStrip(layout, hero) {
+  function applyStrip(layout) {
     const ranks = layout.querySelector(':scope > .home-ranks');
     const stats = layout.querySelector(':scope > .home-stats');
     if (!ranks && !stats) return null;
@@ -119,6 +132,56 @@
       strip.appendChild(stats);
     }
     return strip;
+  }
+
+  function compactHeader(hero, strip, acc) {
+    if (!hero || !strip || !acc) return;
+    const body = acc.querySelector('.hr-acc-body');
+    const details = document.createElement('div');
+    details.className = 'hr-context';
+    for (const el of hero.querySelectorAll('.home-mmr, .home-data-meta')) details.append(el);
+    body.prepend(strip, details);
+    hero.classList.add('hr-priority');
+    const name = hero.querySelector('.home-name');
+    if (name) name.title = name.textContent;
+    const server = hero.querySelector('.home-server');
+    if (server) {
+      server.title = server.textContent;
+      server.textContent = server.textContent.replace(/^大区:\s*/, '')
+        .replace(/拉取 \d+ 场 · 统计 (\d+) 场 \(训练\/自定义未计入\)/, '统计 $1 场');
+    }
+
+    // 排位接口可能迟于战绩返回。复用原卡片的排位状态，跨区和未定级均不推测胜点。
+    const ranks = strip.querySelector('.home-ranks');
+    if (!ranks) return;
+    const summary = document.createElement('div');
+    summary.className = 'hr-rank-summary';
+    summary.setAttribute('aria-label', '当前段位与胜点');
+    const update = () => {
+      const rows = [];
+      for (const card of ranks.querySelectorAll('.rank-card')) {
+        const tier = card.querySelector('.rank-card-tier');
+        if (!tier) continue;
+        const row = document.createElement('div');
+        const label = document.createElement('span');
+        label.textContent = (card.querySelector('.rank-card-label')?.textContent || '').replace(/^排位\s+/, '');
+        const value = document.createElement('strong');
+        value.textContent = tier.textContent.trim();
+        const lp = card.querySelector('.rank-card-record')?.textContent.match(/(\d+)\s*LP\b/i);
+        row.append(label, value);
+        if (lp && !tier.classList.contains('is-unranked')) {
+          const pts = document.createElement('em');
+          pts.textContent = lp[1] + ' LP';
+          row.append(pts);
+        }
+        row.title = card.textContent.replace(/\s+/g, ' ').trim();
+        rows.push(row);
+      }
+      summary.replaceChildren(...rows);
+    };
+    update();
+    hero.querySelector('.home-info').after(summary);
+    new MutationObserver(update).observe(ranks, { childList: true });
   }
 
   function buildPreviewChips(bottom) {
@@ -186,7 +249,8 @@
 
     const title = document.createElement('span');
     title.className = 'hr-acc-title';
-    title.textContent = ACC_LABEL + (coach ? ' · 最近复盘' : '');
+    title.textContent = ACC_LABEL;
+    toggle.title = '查看累计数据、常用英雄、常玩好友和模式统计';
     toggle.appendChild(title);
 
     const preview = document.createElement('span');
@@ -272,10 +336,11 @@
     try {
       layout.classList.add('hr-home');
       const hero = applyHero(layout);
-      applyStrip(layout, hero);
+      const strip = applyStrip(layout);
       const gamesEl = layout.querySelector(':scope > .home-games');
       if (gamesEl) {
-        applyAccordion(layout, gamesEl);
+        const acc = applyAccordion(layout, gamesEl);
+        compactHeader(hero, strip, acc);
         applyGamesHead(gamesEl);
       }
     } catch (e) {

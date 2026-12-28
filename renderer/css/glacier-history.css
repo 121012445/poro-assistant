@@ -1,0 +1,159 @@
+/* The list owns its breakpoints, including beside the non-modal report.
+   The existing detailed view keeps the full teams, spells and augments. */
+html[data-glacier="on"] body {
+  --gl-report:min(852px,max(526px,55vw));
+  --gl-row:67px; --gl-face:40px; --gl-item:clamp(21px,2cqi,27px);
+}
+html[data-glacier="on"][data-density="compact"] body {
+  --gl-row:55px; --gl-face:36px; --gl-item:22px;
+}
+@media(min-width:880px) {
+  html[data-glacier="on"] body {--gl-report:min(852px,max(526px,55vw),calc(100vw - var(--gl-width) - 282px))}
+}
+html[data-glacier="on"][data-density="relaxed"] body {
+  --gl-row:clamp(74px,9vh,80px); --gl-card-gap:10px;
+}
+html[data-glacier="on"] #homeGamesList { min-width:0; container:gl-history / inline-size }
+html[data-glacier="on"] #homeMatchDrawer {
+  --prx-card:var(--gl-panel);--prx-panel:var(--gl-soft);--prx-line:var(--gl-line);
+  --prx-text:var(--gl-ink);--prx-sub:var(--gl-muted);--prx-a:var(--gl-accent);
+  --prx-ok:var(--gl-win);--prx-bad:var(--gl-loss)
+}
+.gl-honors {display:flex; flex-wrap:wrap; gap:5px; padding:8px 14px 0}
+.gl-honors span {font-size:12px; line-height:21px; border-radius:5px; padding:0 7px;
+  color:var(--gl-accent);background:var(--gl-active)}
+html:not([data-glacier="on"]) .gl-honors {display:none}
+@layer glacierShell {
+  html[data-glacier="on"] #page-home {
+    & #pu3HeroStats[data-sample] .pu3-hero-stat:first-child i::before {
+      content:attr(data-sample);margin-right:4px
+    }
+    & .hr-games-head {min-width:0!important;flex-wrap:wrap!important}
+    & .hr-games-head h2 {font-size:16px!important;color:var(--gl-ink)!important}
+    & .hr-games-count {font-size:12px!important;white-space:nowrap}
+    & .hr-games-head .ha-filters {min-width:0!important;flex-wrap:wrap!important}
+    & .hr-priority .hr-spark-cap {font-size:11px!important;white-space:nowrap}
+  }
+  html[data-glacier="on"][data-density="relaxed"] #page-home #playerPanel .hr-home {
+    --hp-gap:clamp(8px,1.55vh,16px)!important;
+    --hp-row:clamp(36px,5vh,48px)!important;
+  }
+  html[data-glacier="on"] body #homeGamesList {
+    & .ako-card {border-radius:10px!important;background:var(--gl-panel)!important;
+      margin:0 0 var(--gl-card-gap,6px)!important;border:1px solid var(--gl-line)!important;
+      border-left:3px solid var(--pg-result)!important;transition:background .14s,border-color .14s!important}
+    & .ako-card:hover {background:var(--gl-soft)!important}
+    & .ako-card.expanded {background:var(--gl-active)!important;border-color:var(--gl-accent)!important;
+      border-left-color:var(--pg-result)!important;box-shadow:inset 0 0 0 1px var(--gl-accent)!important}
+    & .ako-side {background:transparent!important;border-color:var(--gl-line)!important}
+    & .ako-expand:focus-visible {outline-offset:-4px!important}
+  }
+  html[data-glacier="on"] body :is(.home-games[data-density="compact"],.home-games.gl-reading) #homeGamesList {
+    & .ako-card {min-height:var(--gl-row)!important;flex-wrap:nowrap!important;align-items:stretch!important}
+    & :is(.ako-top,.ako-mid) {display:contents!important}
+    & .ako-main {
+      display:grid!important;container:none!important;align-items:center!important;
+      grid-template-columns:48px minmax(115px,1.35fr) var(--gl-face) 19px 19px minmax(104px,1.2fr)
+        minmax(78px,1fr) minmax(78px,1fr) minmax(80px,1fr) minmax(186px,2.1fr) 76px!important;
+      gap:clamp(5px,.7cqi,13px)!important;padding:5px 12px!important;min-width:0!important;
+    }
+    & .ako-main :is(.ako-result,.ako-info,.ako-champwrap,.ako-spellcol,.ako-runecol,.ako-stat,.ako-itemrow,.ako-tag) {
+      grid-row:1!important;min-width:0!important;max-width:100%!important;margin:0!important;
+    }
+    & .ako-result {grid-column:1!important;font-size:14px!important;white-space:nowrap}
+    & .ako-result::before {display:none!important}
+    & .ako-info {grid-column:2!important;position:static!important;text-align:left!important;
+      display:grid!important;gap:3px!important;font-size:12px!important;line-height:1.35!important;white-space:nowrap}
+    & .ako-info span {overflow:hidden;text-overflow:ellipsis}
+    & .gl-mode {font-size:13px;font-weight:600;color:var(--gl-ink)}
+    & .ako-champwrap {grid-column:3!important}
+    & :is(.ako-champwrap,.ako-champ) {width:var(--gl-face)!important;height:var(--gl-face)!important}
+    & .ako-champ {border-width:1px!important;border-radius:9px!important}
+    & .ako-spellcol {grid-column:4!important}
+    & .ako-runecol {grid-column:5!important}
+    & :is(.ako-spell,.ako-rune) {width:18px!important;height:18px!important}
+    & .ako-stat:has(.v-d) {grid-column:6!important}
+    & .ako-big {font-size:15px!important;line-height:1.4!important;font-weight:650!important;white-space:nowrap}
+    & .ako-big:has(.v-d) {display:flex!important;gap:5px!important;justify-content:center!important;
+      font-size:16px!important;align-items:baseline!important}
+    & .ako-big :is(.v-k,.v-d,.v-n,i) {margin:0!important;padding:0!important;min-width:0!important;width:auto!important}
+    & .ako-big .v-d {color:var(--gl-muted)!important;font-weight:550!important}
+    & .ako-sub {font-size:12px!important;line-height:1.45!important;white-space:nowrap}
+    & .pf-damage {grid-column:7!important}
+    & .pf-taken {grid-column:8!important}
+    & .ako-csblk {grid-column:9!important}
+    & .ako-itemrow {grid-column:10!important;display:flex!important;gap:3px!important;justify-content:center!important}
+    & .ako-item {width:var(--gl-item)!important;height:var(--gl-item)!important;flex:none!important;
+      border-radius:5px!important;object-fit:cover!important}
+    & .ako-tag {grid-column:11!important;justify-self:center;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;padding-inline:6px!important;border-radius:6px!important;font-size:12px!important}
+    & .ako-mvptag {--pg-tag-ink:var(--gl-gold)!important}
+    & .ako-acetag {--pg-tag-ink:var(--gl-purple)!important}
+    & :is(.ako-rosters,.ako-augs,.gl-bullet,.ako-stat-sm,.dmg-comp-bar),
+    & .ako-mid:has(.ako-pendingtag) .ako-tag:not(.ako-pendingtag),
+    & .ako-mid:not(:has(.ako-pendingtag)):has(.ako-mvptag,.ako-acetag) .ako-tag:not(.ako-mvptag,.ako-acetag),
+    & .ako-mid:not(:has(.ako-pendingtag,.ako-mvptag,.ako-acetag)) .ako-tag ~ .ako-tag {display:none!important}
+    & .ako-side {display:grid!important;grid-template-columns:42px 30px!important;grid-template-rows:1fr 1fr!important;
+      flex:0 0 72px!important;width:72px!important;padding:0!important;align-items:stretch!important}
+    & .ako-side :is(.ako-share,.mt-entry,.ako-expand) {width:100%!important;height:auto!important;min-height:0!important;
+      min-width:0!important;padding:0!important;border:0!important;align-items:center!important;justify-content:center!important}
+    & .ako-side .mt-entry {font-size:12px!important}
+    & .ako-side .ako-expand {grid-column:2!important;grid-row:1 / 3!important;display:flex!important}
+    & .ako-side:not(:has(.mt-entry)) .ako-share {grid-row:1 / 3}
+    @container gl-history (max-width:1040px) {
+      & .ako-main {grid-template-columns:40px minmax(108px,1.25fr) var(--gl-face) 18px 18px minmax(96px,1.2fr)
+        minmax(75px,1fr) 0 minmax(72px,1fr) minmax(165px,2fr) 66px!important;gap:5px!important}
+      & .pf-taken {display:none!important}
+    }
+    @container gl-history (max-width:870px) {
+      & .ako-main {grid-template-columns:38px minmax(102px,1.15fr) var(--gl-face) 18px 18px minmax(94px,1fr)
+        0 0 0 minmax(165px,1.9fr) 68px!important;gap:4px!important}
+      & :is(.pf-damage,.ako-csblk) {display:none!important}
+    }
+    @container gl-history (max-width:740px) {
+      & .ako-main {grid-template-columns:40px minmax(108px,1.2fr) var(--gl-face) 18px 18px minmax(94px,1fr)
+        0 0 0 0 72px!important;gap:4px!important}
+      & .ako-itemrow {display:none!important}
+    }
+    @container gl-history (max-width:545px) {
+      & .ako-main {grid-template-columns:36px minmax(98px,1fr) var(--gl-face) 0 0 minmax(90px,1fr)!important;padding:6px 8px!important}
+      & :is(.ako-tag,.ako-spellcol,.ako-runecol) {display:none!important}
+    }
+    @container gl-history (max-width:405px) {
+      & .ako-side {display:flex!important;flex:0 0 28px!important;width:28px!important}
+      & .ako-side :is(.ako-share,.mt-entry) {display:none!important}
+      & .ako-expand {flex:1!important}
+      & .ako-main {grid-template-columns:36px minmax(0,1fr) minmax(78px,1fr)!important;
+        padding:7px!important;gap:2px 6px!important;grid-template-rows:auto auto!important}
+      & .ako-main .ako-champwrap {grid-column:1!important;grid-row:1 / 3!important}
+      & :is(.ako-champwrap,.ako-champ) {width:35px!important;height:35px!important}
+      & .ako-result {grid-column:2!important;grid-row:1!important;font-size:12px!important}
+      & .ako-stat:has(.v-d) {grid-column:3!important;grid-row:1!important}
+      & .ako-main .ako-info {grid-row:2!important;grid-column:2 / -1!important;display:flex!important;justify-content:space-between}
+      & .gl-time {flex:none}
+      & .gl-mode {font-size:12px}
+      & .ako-big:has(.v-d) {font-size:14px!important;gap:3px!important;justify-content:flex-end!important}
+      & .ako-sub {display:none!important}
+    }
+  }
+  html[data-glacier="on"] body #homeMatchDrawer:not(.hmd-wide) {width:min(100vw,var(--gl-report))!important}
+  @media(min-width:880px) {
+    html[data-glacier="on"] body:has(#homeMatchDrawer:not([hidden])) {
+      & .main-content {margin-right:var(--gl-report)!important;padding-inline:12px!important;
+        width:auto!important;overflow-anchor:none!important;scroll-behavior:auto!important}
+      & #page-home .hr-home > :not(.home-games), & #page-home > .home-search,
+      & #page-home .hr-games-head > :not(h2,.hr-games-count) {display:none!important}
+      & #page-home .hr-games-head {margin:0 0 10px!important;padding:3px 0!important}
+      & #page-home .hr-games-head h2 {display:block!important}
+    }
+  }
+  @container home-drawer (max-width:645px) {
+    html[data-glacier="on"] #homeMatchDrawer:not(.hmd-wide) {
+      & .hmd-head {flex-wrap:wrap!important;gap:4px!important;padding:8px!important}
+      & .hmd-head button {padding-inline:6px!important}
+      & :is(.ak-row,.ak-colhead) {min-width:0!important;padding-inline:4px!important}
+      & :is(.ak-c-bars,.ak-bars) {display:none!important}
+      & .ak-namecol {min-width:68px!important}
+    }
+  }
+}

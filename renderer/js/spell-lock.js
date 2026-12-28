@@ -144,7 +144,6 @@
   }
 
   function set(on, id1, id2) {
-    sset(KEY_ON, on ? '1' : '');
     if (on) {
       const a = Number(id1), b = Number(id2);
       if (!Number.isInteger(a) || !Number.isInteger(b) || a <= 0 || b <= 0 || a === b) {
@@ -152,6 +151,7 @@
       }
       sset(KEY_IDS, JSON.stringify([a, b]));
     }
+    sset(KEY_ON, on ? '1' : '');
     _lastKey = '';
     _lastAt = 0;
     return { ok: true, enabled: !!enabled(), ids: target() };

@@ -1,0 +1,275 @@
+/* Glacier tools page. Keep the original controls and automation handlers intact. */
+html[data-glacier="on"] #page-tools > .page-header {
+  display:flex!important;align-items:center!important;gap:16px!important;
+}
+html[data-glacier="on"] #page-tools > .page-header h2 { margin:0!important; }
+html[data-glacier="on"] #page-tools .tools-header-actions { display:flex;align-items:center;gap:10px;margin-left:auto!important; }
+html[data-glacier="on"] #page-tools .tools-search {
+  display:flex;align-items:center;gap:8px;width:min(320px,35vw);height:34px;
+  padding:0 10px;border:1px solid var(--gl-line);border-radius:8px;
+  background:var(--gl-panel);color:var(--gl-muted);
+}
+html[data-glacier="on"] #page-tools .tools-search svg { width:16px;height:16px;flex:none; }
+html[data-glacier="on"] #page-tools .tools-search input {
+  min-width:0;width:100%;border:0;outline:0;background:transparent;
+  color:var(--gl-ink);font-size:13px;font-weight:500;
+}
+html[data-glacier="on"] #page-tools .tools-presets,
+html[data-glacier="on"] #page-tools .tools-overview,
+html[data-glacier="on"] #page-tools .automation-mode-card,
+html[data-glacier="on"] #page-tools .tools-nav {
+  border-color:var(--gl-line)!important;background:var(--gl-panel)!important;color:var(--gl-ink)!important;
+}
+html[data-glacier="on"] #page-tools .tools-presets {
+  display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;
+  border:1px solid var(--gl-line);border-radius:var(--gl-radius);margin-bottom:var(--gl-gap);
+}
+html[data-glacier="on"] #page-tools .tools-presets-label {
+  color:var(--gl-muted);font-size:12px;font-weight:650;white-space:nowrap;
+}
+html[data-glacier="on"] #page-tools .tools-presets-list {
+  display:flex;align-items:center;gap:6px;min-width:0;overflow:auto;
+}
+html[data-glacier="on"] #page-tools .tools-preset-btn,
+html[data-glacier="on"] #page-tools .tools-nav-chip {
+  border:1px solid var(--gl-line);border-radius:7px;background:var(--gl-soft);color:var(--gl-muted);
+  padding:6px 10px;white-space:nowrap;font-size:12px;font-weight:550;cursor:pointer;
+}
+html[data-glacier="on"] #page-tools .tools-preset-btn:hover,
+html[data-glacier="on"] #page-tools .tools-nav-chip:hover,
+html[data-glacier="on"] #page-tools .tools-nav-chip.active {
+  color:var(--gl-accent);border-color:color-mix(in srgb,var(--gl-accent) 52%,var(--gl-line));
+  background:var(--gl-active);
+}
+html[data-glacier="on"] #page-tools .tools-preset-hint { margin-left:auto;color:var(--gl-muted);font-size:11px;white-space:nowrap; }
+html[data-glacier="on"] #page-tools .tools-overview {
+  min-height:48px;padding:9px 12px;border:1px solid var(--gl-line);
+  border-radius:var(--gl-radius);margin-bottom:var(--gl-gap);
+}
+html[data-glacier="on"] #page-tools .tools-overview-main { display:flex;align-items:center;gap:8px;min-width:0; }
+html[data-glacier="on"] #page-tools .tools-overview-main b { font-size:13px;white-space:nowrap; }
+html[data-glacier="on"] #page-tools #toolsOverviewSummary { color:var(--gl-muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+html[data-glacier="on"] #page-tools .tools-overview-dot { width:8px;height:8px;border-radius:50%;background:var(--gl-muted);flex:none; }
+html[data-glacier="on"] #page-tools .tools-overview-dot.is-active { background:var(--gl-win);box-shadow:0 0 0 3px color-mix(in srgb,var(--gl-win) 17%,transparent); }
+html[data-glacier="on"] #page-tools .tools-overview-dot.is-safe { background:var(--gl-gold); }
+html[data-glacier="on"] #page-tools .tools-overview-chips { display:flex;flex-wrap:wrap;gap:5px;margin-top:7px; }
+html[data-glacier="on"] #page-tools .tools-overview-chip { padding:3px 7px;border-radius:99px;background:var(--gl-active);color:var(--gl-accent);font-size:11px; }
+html[data-glacier="on"] #page-tools .tools-overview-empty { color:var(--gl-muted);font-size:11px; }
+html[data-glacier="on"] #page-tools .automation-mode-card { border:1px solid var(--gl-line)!important;border-radius:var(--gl-radius)!important;margin-bottom:var(--gl-gap)!important; }
+html[data-glacier="on"] #page-tools .automation-mode-card > summary { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;cursor:pointer; }
+html[data-glacier="on"] #page-tools .automation-mode-card > summary span { display:grid;gap:2px; }
+html[data-glacier="on"] #page-tools .automation-mode-card > summary small { color:var(--gl-muted);font-size:11px; }
+html[data-glacier="on"] #page-tools .automation-mode-card > summary i { color:var(--gl-accent);font-size:12px;font-style:normal; }
+html[data-glacier="on"] #page-tools .automation-mode-help { padding:0 13px 10px;color:var(--gl-muted);font-size:11px; }
+html[data-glacier="on"] #page-tools .automation-matrix { border-top:1px solid var(--gl-line);padding:10px 13px;overflow:auto; }
+html[data-glacier="on"] #page-tools .tools-nav {
+  display:flex;align-items:center;gap:6px;overflow:auto;min-height:44px;padding:6px 8px;
+  border:1px solid var(--gl-line);border-radius:var(--gl-radius);margin-bottom:var(--gl-gap);
+  scrollbar-width:thin;
+}
+html[data-glacier="on"] #page-tools .tools-nav.is-stuck { box-shadow:0 6px 16px #0a1b3020; }
+html[data-glacier="on"] #page-tools .tools-nav-chip .tnc-count { opacity:.7;margin-left:4px; }
+html[data-glacier="on"] #page-tools .tools-section {
+  grid-column:1/-1!important;padding:4px 2px 0!important;border:0!important;
+  color:var(--gl-muted)!important;font-size:13px!important;font-weight:700!important;
+}
+html[data-glacier="on"] #page-tools .tool-card {
+  min-width:0!important;border:1px solid var(--gl-line)!important;border-radius:var(--gl-radius)!important;
+  background:var(--gl-panel)!important;color:var(--gl-ink)!important;padding:14px!important;
+  box-shadow:0 1px 2px #09203b0a!important;
+}
+html[data-glacier="on"] #page-tools .tool-card:hover { border-color:color-mix(in srgb,var(--gl-accent) 45%,var(--gl-line))!important; }
+html[data-glacier="on"] #page-tools .tool-card h3 { margin:0 0 7px!important;font-size:14px!important;line-height:1.35!important; }
+html[data-glacier="on"] #page-tools .tool-card p { color:var(--gl-muted)!important;font-size:12px!important;line-height:1.55!important; }
+html[data-glacier="on"] #page-tools .tool-card .tool-row { gap:8px!important; }
+html[data-glacier="on"] #page-tools .tool-card .tool-state { color:var(--gl-muted)!important; }
+html[data-glacier="on"] #page-tools .tool-card .pu3-tool-badge { border-radius:99px!important;font-size:10px!important; }
+
+html:not([data-glacier="on"]) :is(#glToolDesk,#glToolResults,.gl-tool-pin) {display:none!important}
+@layer glacierTools {
+ html[data-glacier="on"] #page-tools {
+   & #pu3ToolGroup, & #poroUiToolsRail, & .tools-section[hidden], & .tool-card[hidden], & .pu3-tool-badge[hidden],
+   &.gl-tool-searching > :is(#glToolDesk,#toolsPresets,#toolsOverview,.automation-mode-card,#toolsNav) { display:none!important }
+   & .tools-grid {gap:var(--gl-gap)!important}
+   & .tool-card:has(> .gl-tool-pin) h3 {padding-right:32px!important}
+   & .tool-card p {display:block!important;overflow:visible!important;white-space:normal!important;max-height:none!important}
+   & .tool-row {flex-wrap:wrap!important;min-width:0!important}
+   & .tool-row :is(select,input:not([type=checkbox]),.tool-state){min-width:0!important;max-width:100%!important}
+   & .tool-row .switch {flex-shrink:0!important}
+   & .tools-overview-chips {margin-top:0!important}
+   & .automation-mode-card > summary span {display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+   & .tools-presets, & .tools-presets-list, & .tools-nav {flex-wrap:wrap!important;overflow:visible!important}
+   & .tools-preset-hint {white-space:normal!important}
+   & .gl-tool-match, & .gl-tool-target {outline:2px solid var(--gl-accent)!important;outline-offset:2px!important}
+   & .gl-tool-pin {position:absolute!important;right:10px;top:9px;width:29px;height:29px;font-size:19px!important;line-height:1!important;background:transparent!important;border:0!important;padding:0!important;cursor:pointer;color:var(--gl-muted)!important}
+   & .gl-tool-pin[aria-pressed=true] {color:var(--gl-gold)!important}
+   & #glToolDesk button {display:inline-flex!important;align-items:center!important;justify-content:center!important;color:var(--gl-ink)!important;border:0!important;font:inherit!important;background:transparent!important;cursor:pointer!important;padding:0 6px 0 9px!important;height:29px!important;min-width:0!important;min-height:0!important}
+   & #glToolDesk button:hover {color:var(--gl-accent)!important}
+   & #glToolDesk button[role=switch] {padding:0 8px 0 2px!important}
+   & #glToolDesk button:disabled {opacity:.5!important;cursor:default!important}
+   & #glToolDesk button[hidden], & #glToolDesk .gl-tool-notice:empty {display:none!important}
+   & #glToolDesk .gl-tool-notice.is-error {color:var(--gl-loss)!important}
+   & #glToolDesk > button:not([hidden]) {justify-self:start;color:var(--gl-accent)!important;background:var(--gl-active)!important;border-radius:7px!important}
+ }
+ html[data-glacier="on"][data-density="relaxed"] #page-tools {
+   & .tool-card {padding-block:18px!important}
+   & .tool-card p {line-height:1.75!important}
+   & .tool-more .tool-row {padding-block:8px!important}
+ }
+ @media(max-width:810px) {
+   html[data-glacier="on"] #page-tools #toolsPresetHint {display:none!important}
+ }
+}
+html[data-glacier="on"] #glToolDesk {
+  display:grid;gap:7px;padding:10px 13px;border:1px solid var(--gl-line);
+  background:var(--gl-panel);color:var(--gl-muted);font-size:12px;
+  border-radius:var(--gl-radius);margin-bottom:var(--gl-gap)
+}
+html[data-glacier="on"][data-density="compact"] #glToolDesk {padding-block:7px;row-gap:4px}
+html[data-glacier="on"][data-density="relaxed"] #glToolDesk {padding-block:14px;row-gap:10px}
+#glToolDesk > div {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#glToolDesk > div:first-child {border-bottom:1px solid var(--gl-line);padding-bottom:8px}
+#glToolDesk > div > b {width:48px;color:var(--gl-muted);font-weight:600}
+#glToolDesk > div:first-child > b {color:var(--gl-accent)}
+#glToolDesk .gl-tool-shortcut {display:inline-flex;align-items:center;background:var(--gl-soft);border-radius:8px}
+#glToolDesk .gl-tool-shortcut:has([aria-checked=true]) {background:var(--gl-active)}
+#glToolDesk [role=switch]::before {content:"";display:block;width:26px;height:15px;border-radius:10px;background:radial-gradient(circle at 7.5px center,#fff 5px,transparent 5.8px),#7589a0}
+#glToolDesk [aria-checked=true]::before {background:radial-gradient(circle at 18.5px center,var(--pg-on) 5px,transparent 5.8px),var(--gl-accent)}
+#glToolResults:not(:empty) {font-size:13px;color:var(--gl-accent);margin-bottom:10px}
+@media(max-width:600px) {
+  html[data-glacier="on"] #page-tools > .page-header {flex-wrap:wrap}
+  html[data-glacier="on"] #page-tools .tools-header-actions,html[data-glacier="on"] #page-tools .tools-search {width:100%;margin-left:0!important}
+}
+html:not([data-glacier="on"]) .gl-tool-audit {display:none!important} .gl-tool-audit {white-space:nowrap}
+
+/* Both the page and the classic dialog use the same cards. Size columns by
+   the available space after the sidebar, including when it is resized. */
+@layer glacierTools {
+  #page-tools .tools-grid {
+    --tool-pad: 16px;
+    --tool-action: 38px;
+    --tool-line: var(--gl-line, var(--border));
+    --tool-accent: var(--gl-accent, var(--accent));
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(364px, 45%)), 1fr)) !important;
+    align-items: stretch !important;
+  }
+  html[data-density="compact"] #page-tools .tools-grid { --tool-pad: 13px; --tool-action: 34px; }
+  html[data-density="relaxed"] #page-tools .tools-grid { --tool-pad: 18px; --tool-action: 42px; }
+  #page-tools .tools-grid > :is(.tools-section,.tool-card)[hidden],
+  #page-tools .tool-card :is(.pu3-tool-badge,button,p)[hidden],
+  #page-tools :is(#updateBody,#configSaveStatus):empty { display: none !important; }
+  #page-tools .tools-grid > .tool-card:not(.legal-card) {
+    position: relative !important;
+    display: grid !important;
+    grid-column: auto !important;
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-rows: auto auto minmax(var(--tool-action),auto);
+    align-content: start;
+    align-items: center;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: var(--tool-pad) !important;
+    overflow-wrap: anywhere;
+    & > * { grid-column: 1 / -1; min-width: 0; }
+    & > h3 {
+      grid-row: 1; margin: 0 !important; line-height: 21px !important;
+      font-size: 14px !important; font-weight: 650 !important;
+    }
+    & > :is(p:first-of-type:not(#elevationNotice),#gtSetupTip) {
+      grid-row: 2; align-self: start;
+      display: block !important; overflow: visible !important;
+      margin: 5px 0 10px !important; min-height: 2lh !important;
+      font-size: 12px !important; line-height: 1.55 !important;
+      -webkit-line-clamp: unset !important;
+    }
+    & > .tool-row {
+      grid-row: 3;
+      min-height: var(--tool-action) !important;
+      align-items: center !important;
+      margin: 0 !important; padding: 0 !important;
+      gap: 8px !important;
+    }
+    & > .tool-row > .tool-state { font-size: 12px !important; line-height: 1.4 !important; }
+    /* Several switches already describe the enabled state. Keep the
+       distinct mode-paused and in-game badges for those switches. */
+    & > .tool-row:has(> :is(#bpOverlayState,#benchAlertState,#autoBPStatus,#autoRuneStatus,
+        #liveTipsState,#premadeNotifyState,#pickGuardState,#gameTranslateState,#complianceState)) > .pu3-tool-badge.is-on {
+      display: none !important;
+    }
+    & .tool-row { flex-wrap: wrap !important; min-width: 0; }
+    & .tool-row :is(.switch-row, .switch) { margin-top: 0 !important; }
+    & .tool-row :is(input:not([type=checkbox]),select,.tool-state) {
+      min-width: 0 !important; max-width: 100% !important;
+    }
+    & > .tool-row :is(button,select,input[type=text]), & > #poroOverlayHubEntry {
+      min-height: 30px !important; height: 32px !important;
+      padding-block: 0 !important; padding-inline: 10px !important;
+      font-size: 12px !important; margin: 0 !important;
+    }
+    & > #poroOverlayHubEntry { grid-row: 3; justify-self: start; }
+    & > #gtSetupTip {
+      padding: 0 0 0 9px !important; border-width: 0 0 0 2px !important;
+      border-radius: 0 !important; background: none !important;
+    }
+    & .gt-setup-head, & .gt-setup-body {
+      font-size: 12px !important; line-height: 1.55 !important; font-weight: 500 !important;
+      color: var(--gl-muted,var(--text-secondary)) !important; margin: 0 !important;
+    }
+    & .gt-setup-body { margin-bottom: 10px !important; }
+    /* Short status messages fit on the action line. Release notes, failures
+       and other multi-line messages can always increase the card height. */
+    &:has(> #updateBody > .tool-state:only-child) > .tool-row { grid-column: 2; }
+    & > #updateBody:has(> .tool-state:only-child) {
+      grid-area: 3 / 1; margin: 0 8px 0 0 !important; padding: 0 !important;
+    }
+    & #elevationNotice:not([hidden]) {
+      grid-area: 3 / 1; min-height: 0 !important; margin: 0 8px 0 0 !important;
+      padding: 0 !important; border: 0 !important; background: none !important;
+      line-height: 1.4 !important; font-size: 12px !important;
+    }
+    & > #elevationNotice:not([hidden]) + .tool-more > summary { grid-column: 2; }
+    & .tool-more { margin: 0 !important; min-width: 0; }
+    & .tool-more > summary {
+      display: inline-flex; align-items: center; gap: 9px; cursor: pointer; list-style: none;
+      color: var(--tool-accent); font-size: 12px; line-height: 1.4; font-weight: 600;
+      width: fit-content; min-height: 32px; border-radius: 7px; padding: 0 9px !important;
+      background: color-mix(in srgb, var(--tool-accent) 9%, transparent);
+      user-select: none;
+    }
+    & .tool-more > summary:hover { background: color-mix(in srgb, var(--tool-accent) 16%, transparent); }
+    & .tool-more > summary:focus-visible { outline: 2px solid var(--tool-accent); outline-offset: 2px; }
+    & .tool-more > summary::after {
+      content: ""; width: 6px; height: 6px; margin: -3px 2px 0 0;
+      border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+    }
+    & .tool-more[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
+    & .tool-more .tool-row { margin-top: 0 !important; }
+    & .tool-more .tool-row + .tool-row { margin-top: 6px !important; }
+    & .tool-more .tool-state { overflow-wrap: anywhere; }
+    & .tool-more .tool-row > div { min-width: 0; flex-wrap: wrap; }
+    & .tool-more .tool-row > label { max-width: 100%; }
+    & .tool-more .tool-row > label > input[type=checkbox] { flex-shrink: 0; }
+    & .tool-more .tool-row > button { max-width: 100%; }
+    & .tool-more p { min-height: 0 !important; margin: 0 0 8px !important; }
+    & .tool-more .tool-help-body { overflow-wrap: anywhere; }
+    & .tool-more .tool-help-body p:last-child { margin: 0 !important; }
+    & .tool-more .diagnostics-output { min-width: 0; max-width: 100%; white-space: pre-wrap; }
+  }
+  /* A native disclosure shares the action line with the primary control.
+     Its contents always occupy the full width, even when text wraps. */
+  @supports selector(details::details-content) {
+    #page-tools .tools-grid > .tool-card:not(.legal-card) {
+      & > .tool-more { display: contents !important; }
+      & > .tool-more > summary { grid-area: 3 / 1 / 4 / -1; justify-self: start; }
+      &:has(> .tool-extra) > :is(.tool-row,#poroOverlayHubEntry) { grid-column: 1; }
+      & > .tool-extra > summary { grid-column: 2; margin-left: 8px !important; }
+      & > .tool-more::details-content { grid-column: 1 / -1; min-width: 0; }
+      & > .tool-more:not([open])::details-content { display: none; }
+      & > .tool-more[open]::details-content {
+        margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--tool-line);
+      }
+    }
+  }
+  #page-tools .tools-grid:has(> .tool-card > .tool-more[open]) { align-items: start !important; }
+}

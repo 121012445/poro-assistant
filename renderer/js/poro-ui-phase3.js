@@ -5,7 +5,6 @@
 // 不改变 LCU 请求、配置写入、玩家数据、快捷键和外部请求。
 (function () {
   const FLAG_KEY = 'poroUiPhase1V1';
-  const DENSITY_KEY = 'poroUiDensityV1';
   const HEX_MANUAL_KEY = 'poroUiHexManualChampV1';
   const MANUAL_PAGE_KEY = 'poroUiManualPageV1';
 
@@ -15,8 +14,6 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
   const readFlag = () => { try { const s = localStorage.getItem(FLAG_KEY); return s == null ? true : s === '1'; } catch (e) { return false; } };
-  const readDensity = () => { try { return localStorage.getItem(DENSITY_KEY) === '1'; } catch (e) { return false; } };
-  const writeDensity = v => { try { localStorage.setItem(DENSITY_KEY, v ? '1' : '0'); } catch (e) {} };
   const gen = () => (window.poroSession?.snapshot?.() || {}).generation || 0;
   const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
 
@@ -30,32 +27,35 @@
     };
   }
 
-  // ---------- 通用：密度开关 ----------
-  function makeDensityToggle() {
+  // ---------- 外观：密度直选 ----------
+  function makeDensityPicker() {
     const popover = $('#themePopover');
-    if (!popover || $('#pu3DensityToggle')) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'pu3DensityToggle';
-    btn.className = 'pu3-density-btn';
-    btn.innerHTML = '<span>紧凑密度<small>减小行间距，保留当前统计项</small></span><strong data-pu3="density-state">未启用</strong>';
-    popover.appendChild(btn);
-    btn.addEventListener('click', () => {
-      const next = !readDensity();
-      writeDensity(next);
-      applyDensity();
+    const trigger = $('#themePickerBtn');
+    if (!popover || !trigger || $('#pu3DensityToggle')) return;
+    const picker = document.createElement('div');
+    picker.id = 'pu3DensityToggle';
+    picker.innerHTML = '<div class="theme-group-label">界面密度</div>' +
+      '<div class="theme-row" role="group" aria-label="界面密度"></div>';
+    popover.appendChild(picker);
+    const close = () => {
+      popover.hidden = true;
+      trigger.focus({ preventScroll: true });
+    };
+    window.poroUiDensity.bindChoices($('.theme-row', picker), 'theme-opt pu3-density-btn', close);
+    trigger.setAttribute('aria-controls', popover.id);
+    trigger.setAttribute('aria-expanded', String(!popover.hidden));
+    new MutationObserver(() => {
+      trigger.setAttribute('aria-expanded', String(!popover.hidden));
+      if (popover.hidden) return;
+      const current = $('[aria-pressed=true]', picker);
+      (current?.getClientRects().length ? current : $('[data-mode]', popover))?.focus();
+    }).observe(popover, { attributes: true, attributeFilter: ['hidden'] });
+    popover.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
     });
-    applyDensity();
-  }
-  function applyDensity() {
-    const on = readFlag() && readDensity();
-    document.body.classList.toggle('poro-ui-compact', on);
-    const btn = $('#pu3DensityToggle');
-    if (btn) {
-      btn.setAttribute('aria-pressed', String(on));
-      const state = $('[data-pu3="density-state"]', btn);
-      if (state) state.textContent = on ? '已启用' : '未启用';
-    }
   }
 
   // ---------- 首页：首屏摘要（真实数据） ----------
@@ -72,7 +72,8 @@
       const ps = Array.isArray(g.participants) ? g.participants : [];
       const me = ps.find(p => p.puuid === owner);
       if (!me) continue;
-      const teamKills = ps.filter(p => p.teamId === me.teamId).reduce((s, p) => s + num(p.k), 0);
+      const team = ps.filter(p => p.teamId === me.teamId);
+      const teamKills = me.teamId != null && team.length > 1 ? team.reduce((s, p) => s + num(p.k), 0) : 0;
       rows.push({ gid: g.gid, win: !!me.win, k: num(me.k), d: num(me.d), a: num(me.a),
         kp: teamKills > 0 ? Math.min(100, Math.round((num(me.k) + num(me.a)) / teamKills * 100)) : null,
         queueId: num(g.queueId), time: num(g.time) });
@@ -190,6 +191,9 @@
     const sig = [owner, s.count, s.winRate, s.kda, s.kp, lp].join('|');
     if (el.dataset.signature !== sig) {
       el.dataset.signature = sig;
+      el.dataset.sample = s.count ? '近 ' + s.count + ' 场' : '暂无战绩';
+      const sampleLabel = el.querySelector('.pu3-hero-stat i');
+      if (sampleLabel) sampleLabel.dataset.sample = el.dataset.sample;
       const wr = $('[data-pu3="wr"]', el);
       if (wr) {
         wr.textContent = s.winRate == null ? '--' : s.winRate + '%';
@@ -288,22 +292,24 @@
   }
 
   // ---------- 实时对局：手动切页优先 + 断线 / 重连保留提示 ----------
-  let manualIntent = false;
+  let manualIntent = null;
   const manualPageByGen = new Map();
   function initManualPageGuard() {
     document.addEventListener('click', e => {
-      if (e.target.closest?.('.nav-item, [data-pu1-action], [data-pu2-action], [data-pu3-action]')) {
-        manualIntent = true;
+      if (e.target.closest?.('.nav-item, .akari-subtab, #homeStatusPrimary, [data-pu3="live-entry"], [data-pu3="entry"], [data-gl-action="history"], [data-pu1-action], [data-pu2-action], [data-pu3-action], .poro-search-item')) {
+        manualIntent = e;
+        // 纯外观操作不会切页，不能把手动选择留给下一次对局事件。
+        setTimeout(() => { if (manualIntent === e) manualIntent = null; }, 0);
       }
     }, true);
     const orig = typeof window.switchPage === 'function' ? window.switchPage : null;
     if (!orig || window.__pu3SwitchWrapped) return;
     window.__pu3SwitchWrapped = true;
-    window.switchPage = function (page) {
+    window.switchPage = function (page, source) {
       const g = gen();
       // 只把紧跟用户点击的那一次切页视为手动意图，后续自动跳转不再放行
-      if (manualIntent) {
-        manualIntent = false;
+      if (source === 'manual' || manualIntent?.eventPhase) {
+        manualIntent = null;
         manualPageByGen.clear();
         manualPageByGen.set(g, String(page));
       } else if (String(page) === 'live' && manualPageByGen.has(g) && manualPageByGen.get(g) !== 'live') {
@@ -633,10 +639,12 @@
     if (on && !allowed) { label = '按模式暂停'; cls = 'is-paused'; }
     else if (on && inMatch) { label = '当前生效'; cls = 'is-effective'; }
     else if (on) { label = '已开启'; cls = 'is-on'; }
-    badge.hidden = !on; // 关闭态由原有 .tool-state 表达，避免重复标签
-    badge.textContent = label;
-    badge.className = 'pu3-tool-badge ' + cls;
-    badge.dataset.state = label;
+    // 工具列表也会观察子节点变化，避免相同的文字写入触发下一帧刷新。
+    if (badge.hidden !== !on) badge.hidden = !on;
+    if (badge.textContent !== label) badge.textContent = label;
+    const className = cls ? 'pu3-tool-badge ' + cls : 'pu3-tool-badge';
+    if (badge.className !== className) badge.className = className;
+    if (badge.dataset.state !== label) badge.dataset.state = label;
   }
   function makeToolGroup() {
     const page = $('#page-tools');
@@ -661,7 +669,7 @@
         if (st === '按模式暂停') paused++;
       }
       const phase = String(window._gameflowPhase || 'None');
-      const set = (k, v) => { const e = $(`[data-pu3="${k}"]`, $('#pu3ToolGroup')); if (e) e.textContent = v; };
+      const set = (k, v) => { const e = $(`[data-pu3="${k}"]`, $('#pu3ToolGroup')); if (e && e.textContent !== v) e.textContent = v; };
       set('tool-count', `阶段：${phase} · 共 ${cards.length} 个开关`);
       set('tool-effective', `${effective} 项当前生效`);
       set('tool-paused', `${paused} 项按模式暂停`);
@@ -690,7 +698,11 @@
       };
     }
     const grid = $('.tools-grid');
-    if (grid) new MutationObserver(coalesce(updateTools)).observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ['checked'] });
+    if (grid) {
+      const sync = coalesce(updateTools);
+      grid.addEventListener('change', sync);
+      new MutationObserver(sync).observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ['checked'] });
+    }
     const status = $('#configSaveStatus');
     if (status) new MutationObserver(() => updateTools()).observe(status, { childList: true, characterData: true, subtree: true });
     window.addEventListener('poro:phase-change', coalesce(updateTools));
@@ -707,15 +719,11 @@
     updateLiveBar();
     updateHexBar();
     updateTools();
-    applyDensity();
   }
   // 通过已有的「升级布局」开关即时同步，关闭时不要留下浮层或紧凑密度。
   window.addEventListener('poro:layout-change', event => {
     if (event.detail.enabled) refreshAll();
-    else {
-      $('#pu3LiveIntel')?._pu3Close?.(false);
-      document.body.classList.remove('poro-ui-compact');
-    }
+    else $('#pu3LiveIntel')?._pu3Close?.(false);
   });
   window.poroUiPhase3 = {
     enable: () => { if (window.poroUiPhase1?.enable) return window.poroUiPhase1.enable(); try { localStorage.setItem(FLAG_KEY, '1'); } catch (e) {} document.body.classList.add('poro-ui-phase1'); refreshAll(); },
@@ -727,7 +735,7 @@
     getManualPageGuard: () => Array.from(manualPageByGen.entries())
   };
   function init() {
-    makeDensityToggle();
+    makeDensityPicker();
     initHome();
     initLive();
     initHex();

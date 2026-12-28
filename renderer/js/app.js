@@ -106,61 +106,56 @@ const LEGACY_UI_THEME = {
   b: { mode: 'dark', accent: 'blue' },
   dark: { mode: 'dark', accent: 'blue' }
 };
-// v8: 同类参考实现 风格开关 (独立于明暗/强调色) —— 只换视觉语言, 不动任何页面结构
+// 配置异步加载期间允许预览。读盘后按点击顺序重放，只覆盖用户改过的选项。
+let pendingThemePicks = [];
 function currentThemeState() {
   const b = document.body;
   return {
     mode: b.classList.contains('dark') ? 'dark' : 'light',
     accent: b.classList.contains('theme-a') ? 'violet' : 'blue',
+    mood: b.dataset.mood || 'default',
     style: b.classList.contains('akari-mode') ? 'akari' : 'standard'
   };
 }
-function pickUiStyle(style) {
+function applyUiStyle(style, persist) {
   const on = style === 'akari';
-  // 标记用户已经点过: 启动恢复不能覆盖这次显式选择（引导期被异步 loadStore 追上的竞态）
-  window.__uiStyleTouched = true;
   document.body.classList.toggle('akari-mode', on);
-  try {
-    storeSet('uiStyle', on ? 'akari' : 'standard');
-    if (on) localStorage.removeItem('poroUiStyleStandard');
-    else localStorage.setItem('poroUiStyleStandard', '1');
-  } catch (e) {}
   document.documentElement.setAttribute('data-akari', on ? '1' : '0');
+  if (persist) {
+    storeSet('uiStyle', on ? 'akari' : 'standard');
+    try {
+      if (on) localStorage.removeItem('poroUiStyleStandard');
+      else localStorage.setItem('poroUiStyleStandard', '1');
+    } catch (e) {}
+  }
   syncThemeUi();
 }
 function restoreUiStyle() {
-  if (window.__uiStyleTouched) return;
-  let v = null, standardMark = false;
-  try { v = storeGet("uiStyle") || (document.documentElement.getAttribute("data-akari") === '1' ? "akari" : null); } catch (e) {}
+  const v = storeGet('uiStyle');
+  let standardMark = false;
   try { standardMark = localStorage.getItem('poroUiStyleStandard') === '1'; } catch (e) {}
-  // 1.7.22: 双重判定。旧版本只选过「标准」但 store 写入失败时, localStorage 标记
-  // 是唯一证据 —— 只看 storeGet 会把它重新推回分析台, 这正是"偶尔切不回标准"。
-  const standard = v === 'standard' || (!v && standardMark);
-  document.body.classList.toggle('akari-mode', !standard);
-  syncThemeUi();
+  // 旧版可能只有 localStorage 中的「标准」标记。
+  const standard = v === 'standard' || (v !== 'akari' && standardMark);
+  applyUiStyle(standard ? 'standard' : 'akari', false);
 }
 function syncThemeUi() {
   const st = currentThemeState();
-  document.querySelectorAll('#themePopover [data-mode]').forEach(el => {
-    const on = el.dataset.mode === st.mode;
-    el.classList.toggle('on', on);
-    el.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-  document.querySelectorAll('#themePopover [data-accent]').forEach(el => {
-    const on = el.dataset.accent === st.accent;
-    el.classList.toggle('on', on);
-    el.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-  document.querySelectorAll('#themePopover [data-style]').forEach(el => {
-    const on = el.dataset.style === st.style;
-    el.classList.toggle('on', on);
-    el.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
+  // 氛围配色有自己的强调色。蓝/紫仍保留在偏好中，回到默认配色再标为选中。
+  if (st.mood !== 'default') st.accent = null;
+  for (const key of ['mode', 'accent', 'style', 'mood']) {
+    document.querySelectorAll('#themePopover [data-' + key + ']').forEach(el => {
+      const on = el.dataset[key] === st[key];
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', String(on));
+    });
+  }
 }
 function applyThemeState(state, persist = true) {
   const b = document.body;
-  const mode = state && state.mode === 'dark' ? 'dark' : 'light';
+  const { mood, mode } = resolveThemeMood(state?.mood, state?.mode);
   const accent = state && state.accent === 'violet' ? 'violet' : 'blue';
+  if (mood === 'default') b.removeAttribute('data-mood');
+  else b.dataset.mood = mood;
   b.classList.toggle('dark', mode === 'dark');
   // 原生控件色与外壳 theme-color 跟随明暗模式；不写死在 head，切主题时同步
   const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -168,28 +163,32 @@ function applyThemeState(state, persist = true) {
   b.classList.toggle('theme-a', accent === 'violet');
   b.classList.remove('theme-b', 'theme-c');   // 旧版本遗留类, 防止 localStorage 里带过来
   if (persist) {
-    try { storeSet('uiTheme', mode + ':' + accent); } catch (e) {}
+    storeSet('uiTheme', mode + ':' + accent);
+    storeSet('uiMood', mood);
   }
   syncThemeUi();
 }
 // 旧入口: 仍然接受 'c' / 'a' / 'b' / 'dark', 以及新的 'light:blue' 形式
-function applyUiTheme(v, persist = true) {
+function applyUiTheme(v, persist = true, mood = 'default') {
   let st = LEGACY_UI_THEME[v];
   if (!st && typeof v === 'string' && v.indexOf(':') > 0) {
     const p = v.split(':');
     st = { mode: p[0], accent: p[1] };
   }
-  // 1.7.19: 撤销强制迁移 —— v5 恢复了真正的浅色主题, 用户可在弹窗里自由切浅/深
-  // 1.7.20: 默认主题改浅色 (用户指定); 存过偏好就尊重存储值
-  applyThemeState(st || { mode: 'light', accent: 'blue' }, persist);
+  applyThemeState({ ...st, mood }, persist);
 }
 
-function pickThemeMode(mode) {
-  applyThemeState({ mode, accent: currentThemeState().accent });
+function pickThemeOption(change) {
+  if (window.poroRestoreBusy?.()) return;
+  if (pendingThemePicks) pendingThemePicks.push(change);
+  if ('style' in change) return applyUiStyle(change.style, !pendingThemePicks);
+  // 手动改明暗或强调色时不继承氛围。选「默认」只移除氛围，保留当前明暗。
+  const { mode, accent } = currentThemeState();
+  applyThemeState({ mode, accent, ...change }, !pendingThemePicks);
 }
-function pickThemeAccent(accent) {
-  applyThemeState({ mode: currentThemeState().mode, accent });
-}
+function pickUiStyle(style) { pickThemeOption({ style }); }
+function pickThemeMode(mode) { pickThemeOption({ mode }); }
+function pickThemeAccent(accent) { pickThemeOption({ accent }); }
 
 // 主题选择弹窗 (侧边栏底部调色板按钮)
 function toggleThemePicker(e) {
@@ -373,15 +372,10 @@ async function init() {
     window.__appVersion = appVer;
     setVersionText('');
     await loadStore();
+    applyTheme();
     window.reloadAutomationModeMatrix?.();
     // 把用户自定义热键下发给主进程 (主进程默认键位在收到前先用内置值)
     if (typeof syncHotkeysToMain === 'function') syncHotkeysToMain();
-    // 主题要在拿到持久化配置后立刻应用, 否则深色用户每次启动都先闪一下浅色
-    applyTheme();
-    // 正式主题选择 (C 浅蓝默认 / A 雾紫 / B 暗色玻璃 / dark 经典深色) 覆盖旧的深浅开关
-    applyUiTheme(storeGet('uiTheme') || 'light:blue');
-    // v8: 同类参考实现 分析台风格 (独立于明暗, 用户显式选择才生效)
-    restoreUiStyle();
     // 恢复导航栏收起/展开偏好
     applyNavCollapsedState();
     // 1.6.32: 挑战分（只在"我的画像"顶部与实时页自己那张卡上显示）。
@@ -482,7 +476,6 @@ async function init() {
   initUpdate();
   restoreSideAnnounceToggle();
   wireLcuEvents();
-  applyTheme();
   loadAiConfig();
   // 外服聊天翻译 + 好友助手 (需在 loadStore 之后的任意时点初始化)
   initGameTranslate();

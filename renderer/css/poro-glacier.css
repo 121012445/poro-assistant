@@ -27,7 +27,8 @@ body.poro-ui-phase1 {
   --pg-hover: 145ms ease;
   color-scheme: light;
 }
-body.poro-ui-phase1.dark {
+/* 保留旧版默认值，glacier-shell 的布局色板在深色和雾紫时也应优先。 */
+body.poro-ui-phase1:where(.dark) {
   --pg-canvas: #0c131f;
   --pg-rail: #0f1826;
   --pg-card: #141f2f;
@@ -49,8 +50,8 @@ body.poro-ui-phase1.dark {
   --pg-shadow: 0 12px 48px #02071270;
   color-scheme: dark;
 }
-body.poro-ui-phase1.theme-a { --pg-action: #6846ad; }
-body.poro-ui-phase1.theme-a.dark { --pg-action: #cabbff; --pg-on: #271846; }
+body.poro-ui-phase1:where(.theme-a) { --pg-action: #6846ad; }
+body.poro-ui-phase1:where(.theme-a.dark) { --pg-action: #cabbff; --pg-on: #271846; }
 
 @layer poroGlacier {
   /* 统一两种外观中并存的基础变量。数据图表和段位颜色独立保留。 */
@@ -166,7 +167,7 @@ body.poro-ui-phase1.theme-a.dark { --pg-action: #cabbff; --pg-on: #271846; }
     & #homeSearchInput { color: var(--pg-text) !important; font-size: 13px !important; }
     & #homeSearchInput::placeholder { color: var(--pg-muted) !important; }
     & #homeSearchInput:focus { border-color: var(--pg-action) !important; }
-    & :is(.theme-opt:not(.theme-swatch).active,.pu1-phase-toggle[aria-pressed=true],.pu3-density-btn[aria-pressed=true]) {
+    & :is(.theme-opt[aria-pressed=true],.pu1-phase-toggle[aria-pressed=true]) {
       background-color: var(--pg-selected) !important;
       border-color: var(--pg-action) !important;
       color: var(--pg-action) !important;

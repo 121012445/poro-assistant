@@ -89,6 +89,7 @@
   }
 
   function openModal() {
+    if (document.documentElement.dataset.glacier === 'on') return false;
     if (!ensureModal()) return false;
     buildCats();
     if (!isOpen) {

@@ -1,0 +1,136 @@
+/* The library and detail remain independently scrollable. Keep the rankings,
+   existing skill viewer and mastery panel available with their native styles. */
+@layer glacierShell {
+ html[data-glacier="on"] :is(#page-champions,#page-hex,.gh-report) {
+  --gh-space:clamp(12px,var(--gl-gap),16px)!important;
+  & :is(.gh-button,.gh-tile,.gh-match,.gh-aug,.role-btn) {
+   appearance:none!important;min-width:0!important;margin:0!important;box-shadow:none!important;
+   background:transparent!important;border:1px solid transparent!important;border-radius:8px!important;
+   color:var(--gl-ink)!important;cursor:pointer!important;font-family:inherit!important;
+   font-size:13px!important;line-height:1.4!important;font-weight:500!important;
+   transition:background-color .14s,border-color .14s,color .14s!important;
+  }
+  & :is(.gh-button,.role-btn) {padding:6px 10px!important;min-height:31px!important;white-space:nowrap!important;color:var(--gl-muted)!important}
+  & .gh-button {border-color:var(--gl-line)!important;background:var(--gl-panel)!important}
+  & :is(.gh-button,.gh-tile,.gh-match,.gh-aug,.role-btn):enabled:hover {background:var(--gl-soft)!important;border-color:var(--gl-accent)!important}
+  & :is(.gh-button,.gh-tile,.gh-aug,.role-btn)[aria-pressed=true] {color:var(--gl-accent)!important;background:var(--gl-active)!important;border-color:var(--gl-accent)!important}
+  & :is(.gh-actions,.gh-tools,.gh-caption,.gh-switch,.gh-items,.gh-identity,.gh-aug-head) {display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px!important}
+  & .gh-switch {padding:3px!important;border-radius:10px!important;background:var(--gl-soft)!important;gap:2px!important}
+  & .gh-switch .gh-button {background:transparent!important;border-color:transparent!important}
+  & .gh-switch .gh-button[aria-pressed=true] {background:var(--gl-panel)!important;border-color:var(--gl-line)!important;font-weight:650!important}
+  & .gh-caption {justify-content:space-between!important;gap:8px!important;font-size:14px!important}
+  & :is(.gh-caption,.gh-match,.gh-aug) small {display:block!important;color:var(--gl-muted)!important;font-size:12px!important;font-weight:400!important;line-height:1.55!important}
+  & .gh-empty {grid-column:1/-1!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:14px!important;color:var(--gl-muted)!important;min-height:150px!important;font-size:14px!important}
+  & :is(.gh-choice,.gh-mastery,.gh-fold,.gh-options) summary {font-size:13px!important;color:var(--gl-accent)!important;cursor:pointer!important;line-height:2.2!important}
+  & :is(.gh-choice,.gh-body) p {color:var(--gl-muted)!important;line-height:1.65!important;font-size:12px!important;margin:6px 0!important;overflow-wrap:anywhere!important}
+ }
+ html[data-glacier="on"] #page-champions {
+  container:heroPage / inline-size!important;
+  & > .pf-route-row {display:none!important}
+  & > .page-header {display:flex!important;align-items:center!important;gap:12px!important;flex-wrap:wrap!important;min-height:0!important;height:auto!important;padding:0!important;margin:0 0 10px!important}
+  & .search-box {min-width:178px!important;max-width:310px!important;flex:1!important}
+  & #championSearch {width:100%!important;min-width:0!important}
+  & #roleFilters {margin:0!important;display:flex!important;gap:3px!important;flex-wrap:wrap!important}
+  & .gh-tools {gap:10px!important;margin-bottom:var(--gl-gap)!important}
+  & .gh-mastery {margin-left:auto!important;min-width:0!important}
+  & .gh-mastery[open] {flex-basis:100%!important}
+  & #masteryPanel {margin:6px 0 0!important}
+  & #championGrid.gh-library {
+   display:grid!important;grid-template-columns:minmax(0,1fr) clamp(325px,34cqi,420px)!important;
+   gap:var(--gl-gap)!important;align-items:stretch!important;overflow:visible!important;
+   padding:0!important;margin:0!important;max-height:none!important;height:auto!important;
+   background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;
+   --gh-height:max(352px,calc(100dvh - var(--gl-bar) - 153px - 4 * var(--gl-gap)))!important;
+  }
+  & :is(.gh-picks,.gh-detail) {min-width:0!important;height:var(--gh-height)!important;box-sizing:border-box!important;background:var(--gl-panel)!important;border:1px solid var(--gl-line)!important;border-radius:var(--gl-radius)!important;padding:var(--gh-space)!important;color:var(--gl-ink)!important}
+  & .gh-picks {display:flex!important;flex-direction:column!important;gap:10px!important}
+  & .gh-list {display:grid!important;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))!important;gap:5px!important;overflow:auto!important;min-height:0!important;align-content:start!important;padding:4px!important;scrollbar-width:thin!important;scroll-padding:4px!important}
+  & .gh-tile {display:flex!important;flex-direction:column!important;align-items:center!important;gap:6px!important;position:relative!important;padding:8px 2px!important;width:100%!important;height:auto!important;max-height:none!important;min-height:96px!important}
+  & .gh-tile > span {display:block!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font-size:12px!important}
+  & .gh-portrait {display:block!important;width:54px!important;height:54px!important;border-radius:11px!important;object-fit:cover!important;background:var(--gl-soft)!important}
+  & .gh-tile small {position:absolute!important;right:5px!important;top:45px!important;color:#fff!important;background:#0a1527ed!important;border-radius:5px!important;padding:1px 5px!important;font-size:11px!important}
+  & .gh-detail {overflow:auto!important;scrollbar-width:thin!important;scroll-margin-block-start:10px!important}
+  & .gh-identity {flex-wrap:nowrap!important;gap:12px!important;margin-bottom:12px!important}
+  & .gh-identity .gh-portrait {width:60px!important;height:60px!important;flex:none!important}
+  & .gh-identity h3 {margin:0 0 3px!important;font-size:18px!important;line-height:1.4!important;color:var(--gl-ink)!important}
+  & :is(.gh-identity span,.gh-owner,.gh-numbers) {color:var(--gl-muted)!important;font-size:12px!important;line-height:1.55!important}
+  & .gh-actions .gh-button {padding:6px!important;flex:auto!important;font-size:12px!important}
+  & .gh-body {border-top:1px solid var(--gl-line)!important;margin-top:var(--gh-space)!important;padding-top:var(--gh-space)!important}
+  & .gh-owner {overflow-wrap:anywhere!important}
+  & .gh-numbers {display:grid!important;grid-template-columns:1fr 1.6fr 1fr!important;gap:4px!important;margin:10px 0 6px!important}
+  & .gh-numbers strong {display:block!important;font-size:16px!important;color:var(--gl-ink)!important}
+  & .gh-meter {height:4px!important;border-radius:4px!important;overflow:hidden!important;background:var(--gl-loss)!important}
+  & .gh-meter i {display:block!important;height:100%!important;background:var(--gl-win)!important}
+  & .gh-body h4 {font-size:14px!important;line-height:1.5!important;margin:var(--gh-space) 0 7px!important;color:var(--gl-ink)!important}
+  & .gh-item {position:relative!important;display:grid!important;place-items:center!important;width:32px!important;height:32px!important;border-radius:6px!important;overflow:hidden!important;font-size:12px!important;background:var(--gl-soft)!important}
+  & .gh-item img {position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+  & .gh-match {display:grid!important;grid-template-columns:auto minmax(0,1fr) auto auto!important;align-items:center!important;gap:9px!important;height:auto!important;max-height:none!important;width:100%!important;padding:7px 5px!important;text-align:left!important}
+  & .gh-match strong {white-space:nowrap!important;font-size:13px!important}
+  & .gh-match small {font-size:11px!important}
+  & .gh-win {color:var(--gl-win)!important}
+  & .gh-loss {color:var(--gl-loss)!important}
+ }
+ html[data-density="compact"][data-glacier="on"] #page-champions {
+  & .gh-list {grid-template-columns:repeat(auto-fill,minmax(75px,1fr))!important;gap:3px!important}
+  & .gh-tile {gap:4px!important;min-height:80px!important;padding-block:5px!important}
+  & .gh-tile .gh-portrait {width:46px!important;height:46px!important}
+  & .gh-tile small {top:34px!important}
+  & .gh-match {padding-block:4px!important}
+ }
+ html[data-density="relaxed"][data-glacier="on"] #page-champions {
+  & .gh-list {row-gap:9px!important}
+  & .gh-tile {gap:9px!important;min-height:106px!important;padding-block:11px!important}
+  & .gh-tile small {top:48px!important}
+  & .gh-match {padding-block:10px!important}
+  & .gh-body p {line-height:1.85!important}
+ }
+ @container heroPage (max-width:720px) {
+  html[data-glacier="on"] #page-champions {
+   & #championGrid.gh-library {grid-template-columns:minmax(0,1fr)!important}
+   & .gh-detail {grid-row:1!important;height:auto!important;max-height:65dvh!important}
+   & .gh-picks {height:auto!important;max-height:none!important}
+   & .gh-list {overflow:visible!important}
+   & #roleFilters {flex-basis:100%!important}
+  }
+ }
+ html[data-glacier="on"] dialog.gh-report {
+  position:fixed!important;inset:0!important;margin:auto!important;width:min(1150px,95vw)!important;height:min(900px,92vh)!important;overflow:hidden!important;
+  background:var(--gl-bg)!important;border:1px solid var(--gl-line)!important;border-radius:var(--gl-radius)!important;color:var(--gl-ink)!important;padding:0!important;
+  &[open] {display:flex!important;flex-direction:column!important}
+  &::backdrop {background:#040e1db3!important}
+  & > header {display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:10px 14px!important;background:var(--gl-panel)!important;border-bottom:1px solid var(--gl-line)!important;font-size:14px!important}
+  & > .og-game-detail {display:block!important;flex:1!important;min-height:0!important;max-height:none!important;overflow:auto!important;padding:10px!important}
+ }
+ html[data-glacier="on"][data-density="relaxed"] #page-hex {
+  & #hexList.gh-cards {row-gap:var(--gl-gap)!important}
+  & .gh-aug {padding-block:16px!important;gap:12px!important}
+  & .gh-effect {line-height:1.8!important}
+ }
+ html[data-glacier="on"] #page-hex {
+  & :is(#pu3HexBar,.page-header) {display:none!important}
+  & :is(.hex-champ-picker,.hex-filter-bar,.hex-search-row,.hex-context) {height:auto!important;min-height:0!important;padding:9px 12px!important;margin:0 0 8px!important;gap:10px!important}
+  & .hex-filter-bar:not(:has(.hex-filter-data)) {display:none!important}
+  &.is-idle .hex-filter-bar {display:none!important}
+  & .hex-search-row {display:flex!important;padding:0!important}
+  & .hex-champ-picker {display:flex!important;align-items:center!important;flex-wrap:wrap!important}
+  & .hex-champ-picker-box {flex:1 1 265px!important;min-width:0!important}
+  & #hexChampSearch {min-width:0!important}
+  & .hex-champ-hits {flex-basis:100%!important}
+  & :is(.gh-options,.gh-fold) {display:inline-block!important;vertical-align:top!important;margin:0 12px 6px 0!important}
+  & :is(.gh-options,.gh-fold)[open] {display:block!important;margin-right:0!important}
+  & .gh-fold[hidden],& .gh-choice[hidden],& #hexList.gh-cards > [hidden] {display:none!important}
+  & .gh-hex {margin:8px 0 12px!important}
+  & .gh-choice {background:var(--gl-panel)!important;border:1px solid var(--gl-line)!important;border-radius:var(--gl-radius)!important;padding:12px!important;margin-top:10px!important}
+  & .gh-choice details {margin-top:6px!important}
+  & #hexList.gh-cards {display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,234px),1fr))!important;align-items:stretch!important;gap:10px!important;margin:0!important}
+  & .gh-aug {display:flex!important;flex-direction:column!important;align-items:stretch!important;height:auto!important;max-height:none!important;gap:9px!important;padding:12px!important;border-radius:12px!important;border-color:var(--gl-line)!important;background:var(--gl-panel)!important;text-align:left!important;white-space:normal!important}
+  & .gh-aug:disabled {cursor:default!important;opacity:.7!important}
+  & .gh-aug-head {gap:10px!important;flex-wrap:nowrap!important}
+  & .gh-aug-head img:not([hidden]) {width:36px!important;height:36px!important;object-fit:contain!important;border-radius:8px!important}
+  & .gh-aug-head b {font-size:14px!important;overflow-wrap:anywhere!important}
+  & .gh-mark {margin-left:auto!important;flex:none!important;color:var(--gl-accent)!important;font-size:13px!important}
+  & .gh-effect {display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:3!important;overflow:hidden!important;overflow-wrap:anywhere!important;font-size:12px!important;line-height:1.6!important;color:var(--gl-muted)!important}
+  & .gh-aug > small {margin-top:auto!important;color:var(--gl-accent)!important}
+ }
+}
+

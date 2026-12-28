@@ -135,6 +135,16 @@ function renderChampionGrid(filter = "", role = "all") {
   const grid = document.getElementById("championGrid");
   if (!grid) return;
   ensureChampMap();
+  // Page changes and late data loads call us without parameters. Keep the
+  // visible search and lane on both the portrait view and its ranking table.
+  const library = globalThis.PoroGlacierHeroes;
+  if (library?.active()) {
+    if (!arguments.length) {
+      filter = document.getElementById('championSearch')?.value || '';
+      role = currentRole;
+    }
+    if (library.render(filter, role)) return;
+  }
   const POS_ICON = { '上单': 'top', '打野': 'jungle', '中单': 'mid', '下路': 'adc', '辅助': 'sup' };
   // 位置图标改用 icons.js 的单色线描（原先靠 CSS ::before 塞 emoji，塞不进 SVG 也不吃主题色）
   const POS_GLYPH = { top: 'sword', jungle: 'leaf', mid: 'orb', adc: 'target', sup: 'shield' };
@@ -143,7 +153,8 @@ function renderChampionGrid(filter = "", role = "all") {
     const c = champNumMap[String(entry.championId)];
     if (!c) return false;
     const nameMatch = c.name.toLowerCase().includes(filter.toLowerCase()) ||
-      c.id.toLowerCase().includes(filter.toLowerCase());
+      c.id.toLowerCase().includes(filter.toLowerCase()) ||
+      (c.title || '').toLowerCase().includes(filter.toLowerCase());
     const roleMatch = role === "all" || entry.position === role;
     return nameMatch && roleMatch;
   });

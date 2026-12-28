@@ -134,7 +134,7 @@ const hotkeyPollerFactory = require('./hotkey-poller');
 const { createOcrWorker } = require('./ocr-worker');
 const { createSgpCache } = require('./sgp-cache');
 const { createOpggClient } = require('./opgg');
-const { createUpdater } = require('./updater');
+const { createUpdater, assertInstallReady } = require('./updater');
 const { createChangeLog } = require('./log-change');
 const proxyUtil = require('./proxy');
 const { HttpsProxyTunnelAgent } = require('./proxy-tunnel');
@@ -233,6 +233,11 @@ function httpGet(hostname, urlPath, headers) {
       // 中文长回复里就会出现"◆◆◆"这种乱码
       const chunks = [];
       let bytes = 0;
+      // A disconnected response may never emit end or a request-level error.
+      const interrupted = () => reject(new Error('响应中断，请重试'));
+      res.once('aborted', interrupted);
+      res.once('error', reject);
+      res.once('close', () => { if (res.complete === false) interrupted(); });
       res.on('data', chunk => {
         bytes += chunk.length;
         if (bytes > MAX_JSON_RESPONSE_BYTES) return req.destroy(new Error('响应数据过大'));
@@ -2800,6 +2805,22 @@ function pushGameLiveBoard() {
 // 让用户点敌方技能开始倒计时; 12 秒无操作由浮窗自己退回穿透态。
 let gameLiveCd = { rows: [] };
 let gameLiveCdInteractive = false;
+let hudEscapePoller = null;
+
+// The HUD is intentionally non-focusable. Observe only Esc during interaction,
+// without registering a global accelerator that would swallow the game's key.
+function watchHudEscape(active) {
+  if (!active) {
+    hudEscapePoller?.stop();
+    hudEscapePoller = null;
+    return;
+  }
+  if (hudEscapePoller) return;
+  const poller = hotkeyPollerFactory.createNativePoller(() => {
+    if (hudEscapePoller === poller && gameLiveCdInteractive) setGameLiveCdInteractive(false);
+  }, logErr, { keys: { escape: 0x1b }, intervalMs: 8, detectShortPress: true });
+  if (poller.start()) hudEscapePoller = poller;
+}
 
 function pushGameLiveCd() {
   if (!gameLiveWindow || gameLiveWindow.isDestroyed()) return;
@@ -2807,13 +2828,15 @@ function pushGameLiveCd() {
 }
 
 function setGameLiveCdInteractive(on) {
-  const want = !!on;
+  const want = !!on && gameLiveVisible && hotkeyPhase === 'InProgress' &&
+    !!gameLiveWindow && !gameLiveWindow.isDestroyed();
   gameLiveCdInteractive = want;
+  watchHudEscape(want);
   if (!gameLiveWindow || gameLiveWindow.isDestroyed()) return;
   try {
-    if(gameLiveVisible&&hudLayout.compact)applyHudBounds(gameLiveWindow,gameLiveMetrics());
     gameLiveWindow.setIgnoreMouseEvents(!want, { forward: !want });
     gameLiveWindow.webContents.send('game-live:cd-interactive', want);
+    if(gameLiveVisible&&hudLayout.compact)applyHudBounds(gameLiveWindow,gameLiveMetrics());
     if (want) gameLiveWindow.moveTop();
   } catch (e) { logErr('[GAME CD] interactive failed: ' + e.message); }
 }
@@ -2854,7 +2877,10 @@ function createGameLiveWindow() {
   gameLiveWindow.loadFile(path.join(__dirname, '..', 'renderer', 'game-live.html'));
   gameLiveWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   gameLiveWindow.webContents.on('did-finish-load', () => {
-    if (gameLiveVisible) {
+    if (gameLiveVisible && hud === gameLiveWindow && !hud.isDestroyed()) {
+      // Navigation can reset the zoom applied before loadFile completed.
+      // Start with the same scale and hit targets as subsequent layout changes.
+      applyHudBounds(hud, gameLiveMetrics());
       pushGameLiveData(); pushGameLiveBoard(); pushGameLiveCd();
       setGameLiveCdInteractive(gameLiveCdInteractive);
     }
@@ -2863,7 +2889,12 @@ function createGameLiveWindow() {
   trackIdleWindow(gameLiveWindow);
   const hud=gameLiveWindow;
   hud.on('moved',()=>rememberHudPosition(hud));
-  gameLiveWindow.on('closed', () => { gameLiveWindow = null; });
+  gameLiveWindow.on('closed', () => {
+    if (gameLiveWindow !== hud) return;
+    gameLiveWindow = null;
+    gameLiveVisible = false;
+    setGameLiveCdInteractive(false);
+  });
   return gameLiveWindow;
 }
 
@@ -3618,10 +3649,13 @@ ipcMain.handle('config:load', async e => {
   try { return await configStore.load(); }
   catch (_) { logErr('[CONFIG] load failed'); return {status:'frozen',store:{}}; }
 });
+let pendingConfigWrites = 0;
 async function persistChanges(e, changes) {
   if (!fromMainPage(e)) return false;
+  pendingConfigWrites++;
   try { return await configStore.save(changes); }
   catch (err) { logErr('[CONFIG] write failed ' + (err.code || 'validation')); return false; }
+  finally { pendingConfigWrites--; }
 }
 ipcMain.handle('config:save', persistChanges);
 // Only the final dirty page unload waits for the serialized writer. Normal saves are asynchronous.
@@ -3735,6 +3769,20 @@ ipcMain.handle('app:userData', async () => USER_DATA);
 // 拿不到再退回 app.getVersion()。渲染层绝不要再硬编码版本号。
 // ---------- 软件更新 (见 main/updater.js) ----------
 // 检查 GitHub Releases → 用户点击下载 → 校验 sha256 → 用户点击安装。渲染层不能传入下载地址。
+function checkInstallReady() {
+  const win = mainWindow;
+  return assertInstallReady({
+    request: url => lcu.lcuRequest('GET', url),
+    readSettings: async () => {
+      if (!win || win.isDestroyed() || win.webContents.isLoadingMainFrame()) return null;
+      return win.webContents.executeJavaScript(
+        '({dirty:window.poroStoreBusy?.(),restoring:window.poroRestoreBusy?.(),density:window.poroDensityDirty?.()})'
+      );
+    },
+    reportedPhase: () => lastReportedPhase,
+    writing: () => pendingConfigWrites > 0 || win !== mainWindow || !win || win.isDestroyed() || win.webContents.isLoadingMainFrame()
+  });
+}
 const appUpdater = createUpdater({
   getJson: httpGet,
   httpsGet: (url, headers) => new Promise((resolve, reject) => {
@@ -3756,13 +3804,15 @@ const appUpdater = createUpdater({
     try { return require('./elevation').isElevated() ? 'full' : 'limited'; } catch (e) { return 'full'; }
   },
   tmpDir: () => path.join(app.getPath('temp'), 'poro-update'),
-  spawnInstaller: file => {
+  assertReady: checkInstallReady,
+  spawnInstaller: file => new Promise((resolve, reject) => {
     const child = spawn(file, [], { detached: true, stdio: 'ignore' });
-    // 杀软拦截/文件被占/策略禁止时 spawn 会异步发出 error, 不挂监听会变成
-    // uncaughtException 把整个应用炸掉 (可能正发生在对局中)。
-    child.on('error', err => logErr('[UPDATER] install spawn failed: ' + err.message));
-    child.unref();
-  },
+    child.once('spawn', () => { child.unref(); resolve(); });
+    child.once('error', err => {
+      logErr('[UPDATER] install spawn failed: ' + err.message);
+      reject(new Error('安装程序未能启动，Poro 将继续运行'));
+    });
+  }),
   quit: () => { app.isQuitting = true; setTimeout(() => app.quit(), 300); }
 });
 function fromMainWindow(e) { return mainWindow && !mainWindow.isDestroyed() && e.sender.id === mainWindow.webContents.id; }
@@ -3778,9 +3828,14 @@ ipcMain.handle('update:download', async e => {
     return { ok: true, info: appUpdater.status() };
   } catch (err) { return { __error: err.message }; }
 });
+ipcMain.handle('update:preflight', async e => {
+  if (!fromMainWindow(e)) return { __error: '调用来源无效' };
+  try { await checkInstallReady(); return { ok: true }; } catch (err) { return { __error: err.message }; }
+});
 ipcMain.handle('update:install', async e => {
   if (!fromMainWindow(e)) return { __error: '调用来源无效' };
-  try { appUpdater.install(); return { ok: true }; } catch (err) { return { __error: err.message }; }
+  try { await appUpdater.install(); return { ok: true }; }
+  catch (err) { return { __error: err.message, redownload: !appUpdater.status()?.downloaded }; }
 });
 ipcMain.handle('update:openPage', async e => {
   if (!fromMainWindow(e)) return { __error: '调用来源无效' };

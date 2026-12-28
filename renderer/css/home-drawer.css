@@ -1,0 +1,80 @@
+/* A sibling of the app shell, so card hover transforms and scroll anchoring
+   cannot change the panel's position or the history-list geometry. */
+body #homeMatchDrawer {
+  position:fixed;inset:36px 0 0 auto;z-index:calc(var(--z-overlay,40) - 1);
+  display:flex;flex-direction:column;width:min(100vw,clamp(654px,53vw,852px));
+  color:var(--prx-text);background:var(--prx-card);border-left:1px solid var(--prx-line);
+  box-shadow:-12px 0 38px #020d2126;font-variant-numeric:tabular-nums;
+  container:home-drawer / inline-size;
+}
+body #homeMatchDrawer.hmd-wide {width:min(calc(100vw - 10px),max(1190px,84vw))}
+body #homeMatchDrawer[hidden],#homeMatchDrawer [hidden] {display:none!important}
+#homeMatchDrawer,#homeMatchDrawer * {box-sizing:border-box;-webkit-app-region:no-drag;scrollbar-width:thin}
+@media(prefers-reduced-motion:no-preference) {
+  #homeMatchDrawer:not([hidden]) {animation:hmd-in .16s ease-out}
+  @keyframes hmd-in {from{transform:translateX(28px);opacity:.32}to{transform:none;opacity:1}}
+}
+#homeGamesList .ako-card.expanded:has(>.og-game-detail:empty) {flex-wrap:nowrap}
+body.poro-ui-phase1 #homeGamesList .ako-card .ako-expand::after {transform:rotate(-45deg)}
+body.poro-ui-phase1 #homeGamesList .ako-card.expanded .ako-expand::after {transform:rotate(135deg)}
+#homeGamesList .ako-expand:focus-visible,#homeMatchDrawer button:focus-visible {outline:2px solid var(--prx-a);outline-offset:-2px}
+#homeMatchDrawer .hmd-head {
+  flex:none;display:flex;align-items:center;gap:9px;padding:12px 14px;
+  background:var(--prx-panel);border-bottom:1px solid var(--prx-line)
+}
+#homeMatchDrawer .hmd-icon {width:39px;height:39px;border-radius:10px;object-fit:cover}
+#homeMatchDrawer .hmd-meta {flex:1;display:grid;gap:2px;min-width:0}
+#homeMatchDrawer .hmd-meta>* {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#homeMatchDrawer .hmd-meta strong {font:700 15px/1.3 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--prx-bad)}
+#homeMatchDrawer.hmd-win .hmd-meta strong {color:var(--prx-ok)}
+#homeMatchDrawer .hmd-meta small,#homeMatchDrawer .hmd-step span {font-size:12px;color:var(--prx-sub)}
+#homeMatchDrawer .hmd-step {display:flex;align-items:center;gap:3px}
+#homeMatchDrawer .hmd-step span {min-width:46px;text-align:center;white-space:nowrap}
+#homeMatchDrawer .hmd-head button {
+  border:1px solid var(--prx-line);background:var(--prx-card);color:var(--prx-text);
+  height:30px;min-width:30px;padding:0 10px;border-radius:7px;
+  cursor:pointer;font:550 12px/1 "Segoe UI","Microsoft YaHei UI",sans-serif;white-space:nowrap
+}
+#homeMatchDrawer .hmd-head :is([data-step],[data-dismiss]) {padding:0;font-size:21px;border-color:transparent;background:transparent}
+#homeMatchDrawer .hmd-head [data-studio] {color:var(--prx-a)}
+#homeMatchDrawer .hmd-head button:hover:not(:disabled) {background:color-mix(in srgb,var(--prx-a) 12%,var(--prx-card));color:var(--prx-a)}
+#homeMatchDrawer .hmd-head button:disabled {cursor:default;opacity:.36}
+#homeMatchDrawer .hmd-body {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#homeMatchDrawer .og-game-detail {padding:0 12px 12px;border:0}
+#homeMatchDrawer .ogd-top {position:sticky;top:0;z-index:5;background:var(--prx-card);padding:7px 0 4px}
+#homeMatchDrawer .ogd-top .ogd-tab {padding:0 11px;white-space:nowrap;font-size:13px}
+#homeMatchDrawer .ogd-top [data-battle-card] {white-space:nowrap;font-size:12px}
+#homeMatchDrawer .ak-mhead {margin:0;gap:12px;padding:9px 10px}
+#homeMatchDrawer .ak-mhead-title {flex-shrink:0}
+#homeMatchDrawer .ak-mhead-title b {font-size:14px}
+#homeMatchDrawer .ak-mhead-meta {gap:2px 10px;line-height:1.6}
+#homeMatchDrawer .ak-thead {flex-wrap:wrap;gap:4px 9px;padding:5px 8px}
+#homeMatchDrawer .ak-tobj {margin-left:auto}
+#homeMatchDrawer:not(.hmd-wide) .ak-ttotal {display:none}
+#homeMatchDrawer .ogd-rune-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,194px),1fr))}
+#homeMatchDrawer .ogd-pane,#homeMatchDrawer .ogd-pane>* {min-width:0}
+#homeMatchDrawer .ogd-mx-wrap,#homeMatchDrawer .ak-team,#homeMatchDrawer .mp-preview {max-width:100%;overflow-x:auto}
+#homeMatchDrawer .ogd-matrix {font-size:11px;min-width:710px}
+#homeMatchDrawer .ogd-matrix :is(th,td) {padding-inline:3px}
+#homeMatchDrawer .meta-loading,#homeMatchDrawer .msg-error {padding:48px 12px;text-align:center}
+/* The wide view uses the full original table. Compact mode only folds its
+   specialized columns; no data or tab content is rebuilt on resize. */
+#homeMatchDrawer:not(.hmd-wide) :is(.ak-c-panel,.ak-c-casts,.ak-c-pings,.ak-c-radar,.ak-panel,.ak-castslot,.ak-pingslot,.ak-radarwrap) {display:none}
+#homeMatchDrawer:not(.hmd-wide) :is(.ak-row,.ak-colhead) {min-width:590px;padding:5px 9px}
+#homeMatchDrawer:not(.hmd-wide) :is(.ak-colhead,.ak-rowmain) {gap:8px}
+#homeMatchDrawer:not(.hmd-wide) .ak-rowmain {min-height:96px}
+#homeMatchDrawer:not(.hmd-wide) .ak-c-player {flex:1 1 156px;min-width:136px}
+#homeMatchDrawer:not(.hmd-wide) .ak-namecol {flex:1 1 110px;min-width:90px}
+#homeMatchDrawer:not(.hmd-wide) :is(.ak-c-info,.ak-infolist) {flex:0 0 94px}
+#homeMatchDrawer:not(.hmd-wide) :is(.ak-c-augs,.ak-augs) {flex:1 1 102px;min-width:85px}
+#homeMatchDrawer:not(.hmd-wide) :is(.ak-c-bars,.ak-bars) {flex:0 0 133px}
+#homeMatchDrawer:not(.hmd-wide) .ak-c-mid {font-size:0}
+#homeMatchDrawer:not(.hmd-wide) .ak-c-mid::after {content:"装备";font-size:12px}
+#homeMatchDrawer:not(.hmd-wide) .ak-bars {gap:3px}
+@container home-drawer (max-width:605px) {
+  #homeMatchDrawer .hmd-head {flex-wrap:wrap;gap:5px;padding:8px}
+  #homeMatchDrawer .hmd-meta {min-width:132px}
+  #homeMatchDrawer .ogd-top {flex-wrap:wrap}
+  #homeMatchDrawer .ogd-top .ogd-tab {padding-inline:6px}
+  #homeMatchDrawer .ak-mhead {flex-wrap:wrap}
+}

@@ -1169,14 +1169,17 @@ function renderHexGuides(published) {
     const url = `https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${row.id}.png`;
     return `<div class="hex-item" title="${escapeHtml(item?.name || ('装备 ' + row.id))} · 胜率 ${hexPercent(row.winRate)} · ${hexCompactNumber(row.games)}场">${hexGuideIcon(url, item?.name || '')}<span>${hexPercent(row.winRate)}</span></div>`;
   }).join('') || '<span class="hex-guide-muted">暂无装备样本</span>';
-  const combos = (published.augmentCombinations || []).slice().sort((a, b) => {
+  const library = globalThis.PoroGlacierHeroes;
+  const combos = (published.augmentCombinations || []).filter(row =>
+    !library?.active() || library.reliableCombo(row, published)
+  ).sort((a, b) => {
     const aa = hexAdjustedWinRate(+a.winRate, +a.games, published.baseline, 'combo') || 0;
     const bb = hexAdjustedWinRate(+b.winRate, +b.games, published.baseline, 'combo') || 0;
     return bb - aa || b.games - a.games;
   }).slice(0, 3).map(row => {
     const names = row.augmentIds.map(id => hexAugMeta[id]?.name || ('#' + id)).join(' + ');
     return `<div class="hex-combo"><span>${escapeHtml(names)}</span><b>${hexPercent(row.winRate)}</b><small>${hexCompactNumber(row.games)}场</small></div>`;
-  }).join('') || '<span class="hex-guide-muted">暂无组合样本</span>';
+  }).join('') || '<span class="hex-guide-muted">暂无可用组合样本</span>';
   el.innerHTML = `<div class="hex-guide-card hex-guide-summary"><h4>${scopeLabel}英雄表现</h4><div class="hex-summary-value">${hexPercent(champion.winRate)} <small>胜率</small></div><p>${escapeHtml(champion.tier || '--')}级 · 排名 ${champion.rank || '--'} · KDA ${Number.isFinite(champion.kda) ? champion.kda.toFixed(2) : '--'} · ${hexCompactNumber(published.championGames)}场</p></div>
     <div class="hex-guide-card"><h4>推荐召唤师技能</h4>${spells}</div>
     <div class="hex-guide-card"><h4>技能加点顺序</h4>${skills}</div>
@@ -1238,6 +1241,10 @@ function renderHexList(filter) {
       ? `${scopeLabel} · ${stageLabel}真实胜率 ${publicCount} 个 · 版本 ${published.version || '--'} · 数据日期 ${published.dataDate || '--'}`
       : (hexWinStats.loading ? '正在加载真实对局胜率…' : `个人总使用 ${tg} 次`);
   }
+  // The reader only consumes the existing metadata and published sample.
+  // It never changes live recommendations, selections or overlay settings.
+  const library = globalThis.PoroGlacierHeroes;
+  if (library?.active() && library.renderAugments(el, all, championId, published, hexBrowseStage, filter)) return;
   if (!isHex && !championId) {
     el._poroMarkup = undefined;
     el.innerHTML = '<div class="poro-empty"><div class="poro-empty-icon" aria-hidden="true">' +

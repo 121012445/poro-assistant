@@ -21,6 +21,19 @@
     home: '对局战绩', profile: '我的画像', growth: '成长', blacklist: '玩家记忆',
     live: '实时对局', hex: '强化资料', champions: '英雄库', bechroma: '精粹炫彩', tools: '工具箱'
   };
+  const upgraded = () => document.documentElement.dataset.glacier === 'on';
+  const NEW_GROUPS = GROUPS.map(g => ({...g, pages: ({
+    player: ['profile', 'friends', 'growth', 'blacklist'], game: ['live'],
+    champion: ['champions', 'hex'], tools: ['tools', 'bechroma']
+  })[g.key] || g.pages}));
+  PAGE_LABELS.friends = '好友';
+  const route = p => upgraded() && p === 'blacklist' && window._pmTab === 'friends' ? 'friends' : p;
+  const groupOf = p => upgraded() ? NEW_GROUPS.find(g => g.pages.includes(p)) : PAGE_TO_GROUP[p];
+  const lastPages = new Map();
+  function go(p) {
+    if (upgraded() && (p === 'friends' || p === 'blacklist')) window._pmTab = p === 'friends' ? 'friends' : 'memory';
+    window.switchPage(p === 'friends' ? 'blacklist' : p);
+  }
   const PAGE_TO_GROUP = {};
   GROUPS.forEach(g => g.pages.forEach(p => { PAGE_TO_GROUP[p] = g; }));
   const LIVE_PAGES = new Set(['live', 'hex']);
@@ -40,7 +53,9 @@
       a.addEventListener('click', (e) => {
         e.preventDefault();
         const g = GROUPS.find(x => x.key === a.dataset.group);
-        if (g && typeof window.switchPage === 'function') window.switchPage(g.pages[0]);
+        if (!g || typeof window.switchPage !== 'function') return;
+        const last = upgraded() && lastPages.get(g.key);
+        go(last && !a.classList.contains('active') ? last : g.pages[0]);
       });
     });
     return true;
@@ -63,15 +78,24 @@
       bar.classList.remove('is-visible');
       return;
     }
+    if (bar.dataset.pages === group.pages.join(',') && bar.childElementCount) {
+      bar.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', b.dataset.page === activePage);
+        if (b.dataset.page === activePage) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+      bar.classList.add('is-visible');
+      return;
+    }
+    bar.dataset.pages = group.pages.join(',');
     bar.innerHTML = group.pages.map(p =>
       '<button type="button" class="akari-subtab' + (p === activePage ? ' active' : '') + '" data-page="' + p + '">' +
         PAGE_LABELS[p] + '</button>'
     ).join('');
     bar.classList.add('is-visible');
     bar.querySelectorAll('.akari-subtab').forEach(b => {
-      b.addEventListener('click', () => {
-        if (typeof window.switchPage === 'function') window.switchPage(b.dataset.page);
-      });
+      if (b.dataset.page === activePage) b.setAttribute('aria-current', 'page');
+      b.addEventListener('click', () => go(b.dataset.page));
     });
   }
 
@@ -95,21 +119,28 @@
   function patchSwitchPage() {
     const orig = window.switchPage;
     if (typeof orig !== 'function') return;
+    function sync() {
+      const p = route($('.page.active')?.id.slice(5) || 'home');
+      const g = groupOf(p) || GROUPS[0];
+      if (upgraded()) lastPages.set(g.key, p);
+      document.querySelectorAll('.akari-nav').forEach(a => {
+        const active = a.dataset.group === g.key;
+        a.classList.toggle('active', active);
+        if (active) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+      buildSubTabs(g, p);
+      window.dispatchEvent(new CustomEvent('glacier-route', {detail: {page:p, title:PAGE_LABELS[p]}}));
+    }
     window.switchPage = function (page) {
-      const g = PAGE_TO_GROUP[page];
-      if (g) {
-        document.querySelectorAll('.akari-nav').forEach(a =>
-          a.classList.toggle('active', a.dataset.group === g.key));
-        buildSubTabs(g, page);
-      }
-      return orig.apply(this, arguments);
+      const result = orig.apply(this, arguments);
+      sync();
+      return result;
     };
-    // 初始化当前 active 组 (默认首页)
-    const activePage = $('.page.active')?.id?.replace('page-', '') || 'home';
-    const activeGroup = PAGE_TO_GROUP[activePage] || GROUPS[0];
-    document.querySelectorAll('.akari-nav').forEach(a =>
-      a.classList.toggle('active', a.dataset.group === activeGroup.key));
-    buildSubTabs(activeGroup, activePage);
+    window.addEventListener('glacier-memory-tab', sync);
+    window.addEventListener('glacier-layout', sync);
+    window.addEventListener('poro:scope-changed', () => lastPages.clear());
+    sync();
   }
 
   // ---------- 5. 启动 ----------

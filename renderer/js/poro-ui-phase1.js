@@ -209,7 +209,7 @@
     if (!popover || $('#poroUiPhase1Toggle')) return;
     const wrap = document.createElement('div');
     wrap.className = 'theme-phase1-row';
-    wrap.innerHTML = '<button type="button" class="pu1-phase-toggle" id="poroUiPhase1Toggle" aria-pressed="false"><span><b>升级布局</b><small>冰川蓝与雪雾白主题、战绩卡和实时对局</small></span><strong data-pu1-toggle-state>未启用</strong></button>';
+    wrap.innerHTML = '<button type="button" class="pu1-phase-toggle" id="poroUiPhase1Toggle" aria-pressed="false"><span><b>升级布局</b><small>新版导航、战绩卡和实时对局</small></span><strong data-pu1-toggle-state>未启用</strong></button>';
     popover.appendChild(wrap);
     const button = $('#poroUiPhase1Toggle', wrap);
     button.addEventListener('click', () => {

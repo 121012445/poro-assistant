@@ -355,22 +355,15 @@ body.poro-ui-phase1 #page-home #playerPanel .hr-home .hr-matches[data-ha-filter=
   font-weight: 650;
   cursor: pointer;
 }
-.pu3-density-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  margin-top: 8px;
-  padding: 8px 9px;
-  border: 1px solid var(--line, var(--border));
-  border-radius: var(--radius-sm, 8px);
-  background: var(--surface-2, var(--bg-secondary));
-  color: var(--text-secondary, var(--ink-2));
-  font-size: var(--pu3-fs-aux);
-  cursor: pointer;
+#pu3DensityToggle .theme-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#pu3DensityToggle .pu3-density-btn {
+  min-width: 0;
+  min-height: 32px;
+  gap: 2px;
+  padding: 4px 2px;
+  white-space: nowrap;
 }
-.pu3-density-btn[aria-pressed="true"] strong { color: var(--pu3-win); }
+#pu3DensityToggle .pu3-density-btn[aria-pressed="true"]::before { content: "✓"; }
 
 /* ---- 9b. 实时对局：三块合一为 34 高单行栏 + 靠右本局情报浮层 ---- */
 body.poro-ui-phase1 #page-live > .poro-ui-phase1-rail,
@@ -538,7 +531,7 @@ body.poro-ui-phase1 .main-content { padding-top: 14px; padding-bottom: 14px; }
 .pu3-intel,
 .pu3-hex-bar,
 .pu3-tool-group,
-.pu3-density-btn,
+#pu3DensityToggle,
 .pu3-tool-badge { display: none !important; }
 body.poro-ui-phase1 .pu3-summary:not([hidden]) { display: flex !important; }
 body.poro-ui-phase1 .pu3-live-bar:not([hidden]) { display: flex !important; }
@@ -551,5 +544,5 @@ body.poro-ui-phase1.pu3-intel-open #pu3LiveIntel:not([hidden]) { display: flex !
 body.poro-ui-phase1.pu3-intel-open #pu3LiveIntelBackdrop:not([hidden]) { display: block !important; }
 body.poro-ui-phase1 .pu3-hex-bar:not([hidden]) { display: flex !important; }
 body.poro-ui-phase1 .pu3-tool-group:not([hidden]) { display: flex !important; }
-body.poro-ui-phase1 .pu3-density-btn { display: inline-flex !important; }
+body.poro-ui-phase1 #pu3DensityToggle { display: block !important; }
 body.poro-ui-phase1 .pu3-tool-badge:not([hidden]) { display: inline-flex !important; }

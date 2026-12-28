@@ -38,14 +38,16 @@ function renderUpdateCard() {
     } else if (s.phase === 'downloading') {
       html += `<div class="update-progress"><div style="width:${Math.min(100, s.progress)}%"></div></div><span class="tool-state">下载中 ${s.progress}%</span>`;
     } else {
-      html += '<span class="tool-state" style="color:var(--positive)">已下载并通过校验 (sha256)。</span> <button class="btn-primary" onclick="installUpdate()">安装并重启</button>';
+      html += '<span class="tool-state" style="color:var(--positive)">已下载并通过校验 (sha256)。</span> ';
+      html += s.installing ? '<button class="btn-primary" disabled>正在核对安装条件…</button>' : '<button class="btn-primary" onclick="installUpdate()">安装并重启</button>';
+      if (s.error) html += '<div class="tool-state" role="status" style="color:var(--warning)">' + escapeHtml(s.error) + '</div>';
     }
   }
   box.innerHTML = html;
   const badge = document.getElementById('updateBadge');
   if (badge) badge.hidden = !(info && info.available && s.phase !== 'latest');
   const btn = document.getElementById('updateCheckBtn');
-  if (btn) btn.disabled = s.phase === 'checking' || s.phase === 'downloading';
+  if (btn) btn.disabled = s.phase === 'checking' || s.phase === 'downloading' || s.phase === 'ready';
 }
 
 async function checkForUpdate(silent) {
@@ -89,13 +91,26 @@ async function downloadUpdate() {
 }
 
 async function installUpdate() {
-  if (updateState.phase !== 'ready') return;
-  if (!confirm('将启动安装程序并关闭 Poro。继续吗？')) return;
+  const s = updateState;
+  if (s.phase !== 'ready' || s.installing) return;
+  s.installing = true;
+  s.error = '';
+  renderUpdateCard();
   try {
+    const ready = await lolAPI.checkInstallReady();
+    if (!ready?.ok) throw new Error(ready?.__error || '暂时无法确认安装条件');
+    if (!confirm('将启动安装程序并关闭 Poro。继续吗？')) return;
     const r = await lolAPI.installUpdate();
-    if (r && r.__error) { updateState = { phase: 'error', info: null, error: '启动安装失败: ' + r.__error, progress: 0 }; renderUpdateCard(); }
+    if (r?.redownload) {
+      updateState = { phase: 'error', info: null, error: r.__error || '请重新检查并下载更新', progress: 0 };
+      return;
+    }
+    if (!r?.ok) throw new Error(r?.__error || '安装程序未能启动');
+    s.launched = true;
   } catch (e) {
-    updateState = { phase: 'error', info: null, error: '启动安装失败: ' + (e?.message || e), progress: 0 };
+    s.error = '已暂缓安装。' + (e?.message || e) + '。请稍后重新点击安装。';
+  } finally {
+    if (!s.launched) s.installing = false;
     renderUpdateCard();
   }
 }
@@ -105,6 +120,8 @@ function openUpdatePageSafe() {
 }
 
 function initUpdate() {
+  const versionLabel = document.getElementById('updateCurrentVersion');
+  if (versionLabel && window.__appVersion && window.__appVersion !== 'unknown') versionLabel.textContent = '当前版本 v' + window.__appVersion;
   if (window.lolAPI?.onUpdateProgress) {
     lolAPI.onUpdateProgress(p => {
       if (updateState.phase !== 'downloading' || !p?.total) return;

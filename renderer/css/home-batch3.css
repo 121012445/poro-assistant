@@ -151,6 +151,17 @@ body[data-poro-density] .tool-row > span:first-child {
   transition: opacity .16s ease, transform .16s ease;
 }
 .b3-den-tip.is-show { opacity: 1; transform: translate(-50%, 0); }
+#b3DensityTip button:not([hidden]) {
+  margin-left: 10px;
+  padding: 4px 10px;
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1px solid currentColor;
+  border-radius: 14px;
+  color: var(--gl-accent, var(--accent));
+  font-weight: 600;
+}
+#b3DensityTip button[hidden] { display: none !important; }
 
 /* ---------- ① 挑战称号墙 ---------- */
 .b3-gem {

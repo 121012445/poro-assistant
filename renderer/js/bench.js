@@ -705,25 +705,32 @@ async function _benchSwapAttempt() {
 // 心愿输入支持英雄名或数字 ID, 逗号/空格分隔; 运行时用 champNumMap 反查名字。
 function _benchParseWishInput(text) {
   const raw = String(text || '').split(/[,，\s、]+/).map(s => s.trim()).filter(Boolean);
-  const byName = {};
-  if (champNumMap && typeof champNumMap === 'object') {
-    Object.keys(champNumMap).forEach(id => {
-      const n = champNumMap[id]?.name;
-      if (n) byName[String(n).toLowerCase()] = Number(id);
-    });
+  if (typeof ensureChampMap === 'function') ensureChampMap();
+  const byName = new Map();
+  for (const [id, champ] of Object.entries(champNumMap || {})) {
+    // 国服数据把英雄姓名放在 title，name 则是称号。兼容启动时回填的 #编号。
+    for (const alias of [champ.title, champ.name, champ.id]) {
+      if (alias) byName.set(String(alias).trim().toLowerCase(), Number(id));
+    }
   }
   const ids = [];
-  raw.forEach(tok => {
-    let id = null;
-    if (/^\d+$/.test(tok)) id = Number(tok);
-    else if (byName[tok.toLowerCase()]) id = byName[tok.toLowerCase()];
-    if (id > 0 && !ids.includes(id)) ids.push(id);
-  });
+  if (!raw.length && String(text || '').trim()) return null;
+  for (const tok of raw) {
+    const id = /^#?\d+$/.test(tok) ? Number(tok.replace(/^#/, '')) : byName.get(tok.toLowerCase());
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    if (!ids.includes(id)) ids.push(id);
+  }
   return ids;
 }
 function saveBenchWishInput() {
   const input = document.getElementById('benchWishInput');
-  const ids = _benchParseWishInput(input?.value);
+  if (!input) return;
+  const ids = _benchParseWishInput(input.value);
+  if (ids === null) {
+    toolMsg('有未识别的心愿英雄，原名单已保留。请检查英雄名或使用数字编号。');
+    input.focus();
+    return;
+  }
   _benchWishIds = ids;
   storeSet('benchWishIds', ids.join(','));
   const state = document.getElementById('benchWishState');

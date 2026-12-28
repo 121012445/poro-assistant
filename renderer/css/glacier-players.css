@@ -1,0 +1,197 @@
+/* The previous layout stays available with the existing appearance switch. */
+html:not([data-glacier="on"]) .gp-summary { display:none }
+html[data-glacier="on"] :is(#page-profile,#page-growth,#page-blacklist) {
+  --gp-pad:16px;
+  --gp-height:60px;
+  --gp-pic:38px;
+  container:players / inline-size;
+  min-width:0;
+}
+html[data-glacier="on"][data-density="compact"] :is(#page-profile,#page-growth,#page-blacklist) {
+  --gp-pad:12px;
+  --gp-height:50px;
+  --gp-pic:33px;
+}
+html[data-glacier="on"][data-density="relaxed"] :is(#page-profile,#page-growth,#page-blacklist) {
+  --gp-pad:clamp(16px,1.55vw,20px);
+  --gp-height:clamp(66px,8vh,72px);
+}
+html[data-glacier="on"] :is(.gp-summary,#friendsPanel) {
+  font-size:13px;
+  line-height:1.45;
+  color:var(--gl-ink);
+  font-variant-numeric:tabular-nums;
+  min-width:0;
+  & :is(h2,h3,p) { margin:0 }
+  & h2 { font-size:19px; font-weight:700; line-height:1.4 }
+  & h3 { font-size:15px; font-weight:650; line-height:1.45 }
+  & small { color:var(--gl-muted); font-weight:400; font-size:12px; line-height:1.5 }
+  & .gp-win { color:var(--gl-win) }
+  & .gp-loss { color:var(--gl-loss) }
+  & .gp-card {
+    min-width:0;
+    border:1px solid var(--gl-line);
+    border-radius:var(--gl-radius);
+    background:var(--gl-panel);
+    overflow:clip;
+    align-self:stretch;
+  }
+  & :is(.gp-pair,.gp-roster) {
+    display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    gap:var(--gl-gap);
+    align-items:start;
+  }
+  & :is(.gp-head,.gp-actions,.gp-line,.gp-id,.gp-stats) {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:8px;
+    min-width:0;
+  }
+  & :is(.gp-head,.gp-line) { justify-content:space-between }
+  & .gp-head {
+    padding:calc(var(--gp-pad) - 5px) var(--gp-pad);
+    min-height:calc(var(--gp-height) - 6px);
+    border-bottom:1px solid var(--gl-line);
+  }
+  & .gp-id {
+    gap:var(--gp-pad);
+    padding:calc(var(--gp-pad) + 4px);
+    min-height:calc(var(--gp-height) + 34px);
+    background:linear-gradient(105deg,var(--gl-panel) 48%,color-mix(in srgb,var(--gl-active) 65%,var(--gl-panel)));
+  }
+  & .gp-face {
+    position:relative;
+    display:inline-grid;
+    flex:none;
+    place-items:center;
+    width:var(--gp-pic);
+    height:var(--gp-pic);
+    font-size:15px;
+    font-weight:650;
+    color:var(--gl-accent);
+    background:var(--gl-active);
+    border-radius:9px;
+    overflow:hidden;
+    box-shadow:0 0 0 1px var(--gl-line);
+  }
+  & .gp-id > .gp-face { width:calc(var(--gp-pic) + 14px);height:calc(var(--gp-pic) + 14px);border-radius:50%;font-size:22px }
+  & .gp-image { position:absolute;inset:0;width:100%;height:100%;object-fit:cover }
+  & .gp-who { flex:1; display:grid; min-width:0; gap:3px; text-align:left }
+  & .gp-who :is(h2,b,small) { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0 }
+  & .gp-who b { font-weight:600; font-size:14px }
+  & .gp-who b small { margin-left:4px }
+  & :is(.gp-id,.gp-person) .gp-who { flex-basis:155px }
+  & .gp-person .gp-who :is(h2,small) { white-space:normal;overflow-wrap:anywhere }
+  & .gp-stats { gap:clamp(14px,3cqw,38px);margin-inline:auto }
+  & .gp-stat { display:grid;gap:3px;min-width:60px }
+  & .gp-stat strong { font-weight:700; font-size:20px; line-height:1.25 }
+  & .gp-next { font-size:20px;color:var(--gl-muted) }
+  & .gp-value { font-size:13px;font-weight:550;white-space:nowrap }
+  & .gp-modes { display:grid; gap:var(--gp-pad); padding:var(--gp-pad) }
+  & .gp-mode { display:grid;grid-template-columns:1fr auto 50px;align-items:center;gap:6px 12px }
+  & .gp-mode span { overflow-wrap:anywhere;font-size:13px;font-weight:550 }
+  & .gp-mode b { text-align:right }
+  & .gp-meter { grid-column:1/-1;height:6px;overflow:hidden;border-radius:8px;background:var(--gl-soft) }
+  & .gp-meter i { display:block;height:100%;background:var(--gl-win);border-radius:inherit }
+  & .gp-local { padding:8px 0 }
+  & .gp-plot { padding:var(--gp-pad);display:grid;gap:10px }
+  & .gp-bars { height:132px;display:flex;gap:3px;align-items:end;justify-content:space-around;border-bottom:1px solid var(--gl-line) }
+  & .gp-bar { display:grid;justify-items:center;gap:5px;min-width:0;flex:1;max-width:52px }
+  & .gp-bar small { font-size:11px }
+  & .gp-bar i { width:78%;max-width:34px;border-radius:5px 5px 0 0;background:currentColor }
+  & .gp-roster { grid-template-columns:minmax(280px, .85fr) minmax(0,1.6fr) }
+  & .gp-directory { align-self:start;display:flex;flex-direction:column }
+  & .gp-search { display:grid;gap:10px;padding:var(--gp-pad);border-bottom:1px solid var(--gl-line) }
+  & .gp-search .gp-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px }
+  & #gpList {
+    position:relative;
+    max-height:clamp(225px,calc(100vh - 344px),620px);
+    min-height:170px;
+    overflow:auto;
+    scrollbar-width:thin;
+    scroll-padding:5px;
+  }
+  & .gp-person { gap:12px; padding:var(--gp-pad) }
+  & .gp-person .fr-portrait { --face-size:48px; font-size:19px }
+  & .gp-body,.gp-together { display:grid;gap:var(--gp-pad);padding:var(--gp-pad) }
+  & .gp-together { border-radius:9px;background:var(--gl-soft);gap:12px }
+  & .gp-together .gp-meter { background:var(--gl-line) }
+  & .gp-together .gp-stat:last-child { text-align:right }
+  & .gp-body + .gp-head { border-top:1px solid var(--gl-line) }
+  & .gp-note { padding:var(--gp-pad);color:var(--gl-muted);overflow-wrap:anywhere }
+  & .gp-body .gp-note { padding:0 }
+  & .gp-note p { margin-top:6px;color:var(--gl-ink);white-space:pre-wrap }
+  & .gp-empty { min-height:160px;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;color:var(--gl-muted);padding:12px }
+  & :is(.gp-star,.gp-btn[aria-pressed="true"]) svg { color:var(--gl-gold);fill:currentColor }
+}
+html[data-glacier="on"] .gp-summary { display:grid;gap:var(--gl-gap);margin-bottom:var(--gl-gap) }
+html[data-glacier="on"] #gpGrowth .gp-pair { grid-template-columns:minmax(0,1.65fr) minmax(252px,1fr) }
+
+@layer glacierPlayers {
+  html[data-glacier="on"] body {
+    & #page-profile:has(#gpProfile) :is(.page-header,.home-hero),
+    & #page-growth:has(#gpGrowth) > .page-header,
+    & #page-blacklist.gp-friends-open > :is(.page-header,.pm-page-desc,.pm-tabs),
+    & #page-blacklist #pmTabFriends { display:none!important }
+    & :is(#page-profile,#page-growth) :is(.gw-card,.home-fun,.home-coach,.chg-card),
+    & #friendHub :is(.fh-main,details) {
+      border-radius:var(--gl-radius)!important;border:1px solid var(--gl-line)!important;
+      background:var(--gl-panel)!important;color:var(--gl-ink)!important;box-shadow:none!important
+    }
+    & #page-blacklist #friendHub { gap:var(--gl-gap)!important;margin:0 0 18px!important }
+    & #friendHub .fh-main { padding:10px var(--gp-pad)!important }
+    & #friendHub :is(.fh-main,.fh-options) { min-width:0!important }
+    & #friendHub .fh-intro span { color:var(--gl-muted)!important }
+    & #friendHub .fh-options { order:3;gap:var(--gl-gap)!important }
+    & #page-blacklist .pm-tabs { margin:var(--gl-gap) 0!important;gap:6px!important }
+    & #page-blacklist .pm-tab { padding:7px 16px!important;border-radius:8px!important;background:var(--gl-panel)!important;border:1px solid var(--gl-line)!important;color:var(--gl-muted)!important }
+    & #page-blacklist .pm-tab.active { background:var(--gl-active)!important;color:var(--gl-accent)!important }
+    & :is(.gp-summary,#friendsPanel) button {
+      cursor:pointer;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+      white-space:nowrap!important;padding:6px 11px!important;gap:6px!important;
+      border-radius:8px!important;box-shadow:none!important;
+      background:var(--gl-panel)!important;border:1px solid var(--gl-line)!important;
+      color:var(--gl-ink)!important;font-family:inherit!important;font-size:13px!important;font-weight:550!important;
+      line-height:1.4!important;min-height:31px!important;transform:none!important;
+      transition:background-color .14s,color .14s,border-color .14s!important
+    }
+    & :is(.gp-summary,#friendsPanel) :is(.gp-friend,.gp-champ) {
+      width:100%!important;border:0!important;border-top:1px solid var(--gl-line)!important;
+      padding:6px var(--gp-pad)!important;gap:11px!important;
+      min-height:var(--gp-height)!important;border-radius:0!important;
+      display:flex!important;text-align:left!important;justify-content:flex-start!important
+    }
+    & :is(.gp-summary,#friendsPanel) :is(.gp-friend:first-child,.gp-head + .gp-champ) { border-top:0!important }
+    & :is(.gp-summary,#friendsPanel) :is(.gp-friend,.gp-champ):focus-visible { outline-offset:-3px!important }
+    & :is(.gp-summary,#friendsPanel) .gp-btn .gp-face { width:20px;height:20px;border-radius:5px }
+    & :is(.gp-summary,#friendsPanel) :is([data-gp="growth"],[data-gp="record"],[data-gp="friends"]) { color:var(--gl-accent)!important }
+    & :is(.gp-summary,#friendsPanel) button:hover { color:var(--gl-accent)!important;background:var(--gl-soft)!important }
+    & :is(.gp-summary,#friendsPanel) button[aria-pressed="true"] { color:var(--gl-accent)!important;background:var(--gl-active)!important }
+    & #friendsPanel .gp-friend[aria-pressed="true"] { box-shadow:inset 3px 0 var(--gl-accent)!important }
+    & #gpQuery {
+      min-width:0!important;width:100%!important;color:var(--gl-ink)!important;background:var(--gl-soft)!important;
+      border:1px solid var(--gl-line)!important;border-radius:8px!important;
+      padding:8px 10px!important;font-size:13px!important
+    }
+    & #gpQuery::placeholder { color:var(--gl-muted)!important }
+  }
+}
+@container players (width < 980px) {
+  html[data-glacier="on"] #gpGrowth .gp-pair { grid-template-columns:minmax(0,1fr) }
+  html[data-glacier="on"] #gpGrowth .gp-modes { grid-template-columns:repeat(auto-fit,minmax(205px,1fr)) }
+  html[data-glacier="on"] .gp-id .gp-stats { margin-left:0 }
+}
+@container players (width < 670px) {
+  html[data-glacier="on"] :is(.gp-summary,#friendsPanel) :is(.gp-roster,.gp-pair) { grid-template-columns:minmax(0,1fr) }
+  html[data-glacier="on"] #friendsPanel #gpList { min-height:96px;max-height:188px }
+  html[data-glacier="on"] .gp-summary .gp-id .gp-stats { order:3;flex-basis:100%;justify-content:space-between }
+  html[data-glacier="on"] #friendHub .fh-options { grid-template-columns:minmax(0,1fr) }
+  html[data-glacier="on"] #friendHub .fh-intro span { display:none }
+}
+@container players (width < 485px) {
+  html[data-glacier="on"] #gpGrowth .gp-bar:nth-child(even) small { visibility:hidden }
+  html[data-glacier="on"] :is(.gp-summary,#friendsPanel) .gp-value { display:none }
+  html[data-glacier="on"] #friendsPanel .gp-person { align-items:start }
+}

@@ -125,8 +125,40 @@ let _storeSaving = null;
 let _storeRetries = 0;
 let _storeImporting = false;
 let _backupDialogOpen = false;
+let _slotGuard = null;
+// Installation must check the current state again after the user confirms.
+window.poroStoreBusy = () => !!(_storeWriteFrozen || _storeImporting || _backupDialogOpen ||
+  _storeSaving || _storeNeedsMigration || _storePending.size || _slotGuard || window.poroRestoreBusy?.());
+
+// Slot changes never enter the automatic retry queue. A failed write can
+// therefore never reappear later on a timer or during beforeunload.
+function guardStoreSlot(keys) {
+  _slotGuard = keys ? new Set(keys) : null;
+}
+async function beginStoreSlot() {
+  if (_backupDialogOpen || _storeImporting || !await flushStoreSave()) return false;
+  if (_backupDialogOpen || _storeImporting || _storeSaving || _storePending.size || _storeNeedsMigration || _storeWriteFrozen) return false;
+  _storeImporting = true;
+  return true;
+}
+async function writeStoreSlot(patch) {
+  if (!_storeImporting || !_slotGuard || Object.keys(patch).some(k => !_slotGuard.has(k))) return false;
+  if (!Object.keys(patch).length) return true;
+  if (await lolAPI.saveConfigPatch(patch) !== true) return false;
+  for (const [key,value] of Object.entries(patch)) {
+    if (value === null) delete _store[key];
+    else _store[key] = value;
+  }
+  return true;
+}
+function endStoreSlot(blocked) {
+  if (!blocked) guardStoreSlot(null);
+  _storeImporting = false;
+  // Preserve unrelated edits that arrived while the IPC write was in flight.
+  if (_storePending.size) scheduleStoreSave();
+}
 function storeSet(k, v) {
-  if (!k || ['__proto__','prototype','constructor','__poroEncountersV1'].includes(k)) return;
+  if (!k || _slotGuard?.has(k) || ['__proto__','prototype','constructor','__poroEncountersV1'].includes(k)) return;
   const value = String(v);
   if (_store[k] === value) return;
   _store[k] = value;
@@ -226,7 +258,7 @@ function backupSummary(result) {
   return result.count + ' 项（含 ' + (result.encounters || 0) + ' 条遭遇记录）' + skipped;
 }
 async function exportPoroBackup() {
-  if (_backupDialogOpen) return;
+  if (_backupDialogOpen || _storeImporting || window.poroRestoreBusy?.()) return;
   _backupDialogOpen = true;
   try {
     const result = await lolAPI.exportBackup({kind:'poro-backup', version:2, store:{..._store}});
@@ -236,7 +268,7 @@ async function exportPoroBackup() {
   finally { _backupDialogOpen = false; }
 }
 async function importPoroBackup() {
-  if (_backupDialogOpen) return;
+  if (_backupDialogOpen || _storeImporting || window.poroRestoreBusy?.()) return;
   if (_storeWriteFrozen) return storeNotice('配置读取异常，已停止写入。请先核对原文件与自动备份。',true);
   _backupDialogOpen = true;
   try {
@@ -267,11 +299,14 @@ async function importPoroBackup() {
 }
 
 // ========== 配置同步 - 扩展持久化 ==========
-function saveConfig() {
+function saveConfig(key) {
   try {
-    storeSet('autoAccept', autoAcceptOn ? '1' : '');
-    storeSet('autoAcceptDelaySec', String(autoAcceptDelaySec));
-    storeSet('autoBPEnabled', autoBPEnabled ? '1' : '');
+    // 恢复或撤销后，部分运行中设置仍是重启前的值。单项操作只提交对应字段，
+    // 防止调一次延迟就把刚恢复的 BP 名单、符文和其他开关写回旧值。
+    if (key == null || key === 'autoAccept') storeSet('autoAccept', autoAcceptOn ? '1' : '');
+    if (key == null || key === 'autoAcceptDelaySec') storeSet('autoAcceptDelaySec', String(autoAcceptDelaySec));
+    if (key == null || key === 'autoBPEnabled') storeSet('autoBPEnabled', autoBPEnabled ? '1' : '');
+    if (key != null) return;
     storeSet('autoBPHeroes', JSON.stringify(autoBPHeroes));
     storeSet('autoBPRules', JSON.stringify(autoBPRules));
     storeSet('autoRune', autoRuneEnabled ? '1' : '');

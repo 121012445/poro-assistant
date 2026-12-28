@@ -1,0 +1,199 @@
+/* Use the existing upgrade switch for all pages. The earlier layer is reserved
+   for rules which must supersede older !important declarations. */
+html:not([data-glacier="on"]) #glActions {display:none}
+html[data-glacier="on"] body {
+  --gl-bg:#f2f6fb;--gl-panel:#fff;--gl-soft:#f0f5fb;--gl-ink:#1a3048;--gl-muted:#536c85;
+  --gl-line:#d9e4f0;--gl-accent:#115db6;--gl-win:#04745d;--gl-loss:#b53850;
+  --gl-gold:#8f590c;--gl-purple:#7651b8;--gl-active:color-mix(in srgb,var(--gl-accent) 11%,var(--gl-panel));
+  --gl-gap:14px;--gl-radius:13px;--gl-pad:20px;--gl-bar:56px;
+  --gl-width:clamp(120px,var(--poro-sidebar-width,120px),240px);
+  /* 导航与各页使用 --gl-*，首页卡片和弹窗使用 --pg-*，旧控件使用 --brand / --accent。 */
+  --pg-canvas:var(--gl-bg);--pg-rail:var(--gl-panel);--pg-card:var(--gl-panel);--pg-raised:var(--gl-soft);
+  --pg-sub:color-mix(in srgb,var(--gl-muted) 72%,var(--gl-ink));
+  --pg-inset:color-mix(in srgb,var(--gl-bg) 65%,var(--gl-soft));
+  --pg-strong:color-mix(in srgb,var(--gl-line) 60%,var(--gl-muted));
+  --pg-on:#fff;
+  --pg-text:var(--gl-ink);--pg-muted:var(--gl-muted);--pg-action:var(--gl-accent);--pg-line:var(--gl-line);
+  --pg-win:var(--gl-win);--pg-loss:var(--gl-loss);--pg-gold:var(--gl-gold);--pg-hover:140ms;
+  --bg-primary:var(--gl-bg);--bg-secondary:var(--gl-panel);--bg-card:var(--gl-panel);
+  --text-primary:var(--gl-ink);--text-secondary:var(--gl-muted);--text-muted:var(--gl-muted);--border:var(--gl-line);
+  font-variant-numeric:tabular-nums;
+}
+html[data-glacier="on"] body.dark {
+  --gl-bg:#0c1421;--gl-panel:#141f30;--gl-soft:#1b293c;--gl-ink:#eaf2fe;--gl-muted:#9cb1ca;
+  --gl-line:#2a3b51;--gl-accent:#8fcbff;--gl-win:#49d9ad;--gl-loss:#ff8697;
+  --gl-gold:#ffcc75;--gl-purple:#c5a5ff;
+  --pg-on:var(--gl-bg);
+}
+html[data-glacier="on"] body.theme-a:not([data-mood]) {--gl-accent:#6a4ab4}
+html[data-glacier="on"] body.theme-a.dark:not([data-mood]) {--gl-accent:#c3adff}
+/* 分析台保留暖色表面、金色细线与较小圆角，不接管用户选择的强调色或密度。 */
+html[data-glacier="on"] body.akari-mode {
+  --gl-radius:8px;
+  --gl-bg:#f6f3ec;--gl-panel:#fffefb;--gl-soft:#f0ece2;--gl-line:#ddd6c6;
+  --gl-ink:#1f2228;--gl-muted:#5b606a;--gl-gold:#856123;
+}
+html[data-glacier="on"] body.akari-mode:where(.dark) {
+  --gl-bg:#15181f;--gl-panel:#1d212a;--gl-soft:#292e39;--gl-line:#40414a;
+  --gl-ink:#e8e9ed;--gl-muted:#a8adb9;--gl-gold:#dfc58d;
+}
+html[data-glacier="on"] body[data-mood] {
+  --gl-bg:var(--mood-bg);--gl-panel:var(--mood-panel);--gl-soft:var(--mood-soft);
+  --gl-ink:var(--mood-ink);--gl-line:var(--mood-line);
+  --gl-muted:color-mix(in srgb,var(--mood-muted) 45%,var(--mood-sub));
+  --gl-accent:color-mix(in srgb,var(--mood-accent) 54%,var(--mood-ink));
+  --pg-sub:var(--mood-sub);
+}
+html[data-glacier="on"] body.dark[data-mood] {--gl-accent:var(--mood-accent)}
+html[data-glacier="on"] body.akari-mode[data-mood] {
+  --gl-bg:color-mix(in srgb,var(--mood-bg) 88%,var(--mood-accent));
+  --gl-panel:color-mix(in srgb,var(--mood-panel) 95%,var(--mood-accent));
+  --gl-line:color-mix(in srgb,var(--mood-line) 76%,var(--gl-gold));
+}
+html[data-glacier="on"] body.akari-mode.dark[data-mood] {
+  --gl-bg:color-mix(in srgb,var(--mood-bg) 76%,#080910);
+}
+html[data-glacier="on"][data-density="compact"] body {--gl-gap:10px;--gl-bar:48px}
+/* Widen vertical spacing first, retaining usable column widths on small windows. */
+html[data-glacier="on"][data-density="relaxed"] body {
+  --gl-gap:clamp(16px,2.1vh,19px);--gl-bar:clamp(60px,8vh,68px);
+  --pu3-gap:var(--gl-gap);--pu3-row:88px;
+}
+html[data-glacier="on"] body.nav-collapsed {--gl-width:72px}
+@media(max-width:1050px){html[data-glacier="on"] body {--gl-width:72px;--gl-pad:16px}}
+@media(min-height:850px){html[data-glacier="on"][data-density="normal"] body {--gl-bar:62px}}
+@layer glacierShell {
+ html[data-glacier="on"] body {
+   --brand:var(--gl-accent)!important;--accent:var(--gl-accent)!important;
+   --brand-deep:var(--gl-accent)!important;--accent-deep:var(--gl-accent)!important;
+   --brand-soft:var(--gl-active)!important;--accent-soft:var(--gl-active)!important;
+   --brand-line:color-mix(in srgb,var(--gl-accent) 45%,var(--gl-panel))!important;
+   --on-accent:var(--pg-on)!important;
+   /* 强调色作底色时，深色模式下用深色字。保留成功、错误等状态提示的独立配色。 */
+   & .fd-btn:not(.ghost) {background:var(--gl-accent)!important}
+   & :is(.fd-btn:not(.ghost),.bp-tp-pos i,.global-toast.info,.bench-alert:not(.ready),
+         .update-badge,.lp-tier-top,.bc-card-checkmark) {color:var(--on-accent)!important}
+   grid-template-columns:var(--gl-width) minmax(0,1fr)!important;
+   grid-template-rows:var(--gl-bar) minmax(0,1fr)!important;
+   background-color:var(--gl-bg)!important;color:var(--gl-ink)!important;
+   & #windowBar {
+     display:flex!important;align-items:center!important;justify-content:flex-start!important;
+     height:var(--gl-bar)!important;min-height:0!important;padding:0 12px!important;gap:8px!important;
+     background:var(--gl-panel)!important;border-bottom:1px solid var(--gl-line)!important;
+   }
+   & #windowBar .window-title {letter-spacing:.25px!important;color:var(--gl-ink)!important;font-size:16px!important;font-weight:750!important}
+   & #windowBar .window-controls {margin:0 0 0 8px!important}
+   & #windowBar :is(button,.window-controls) {-webkit-app-region:no-drag!important;flex-shrink:0!important}
+   & #windowBar #poroProvenanceChip {position:static!important;transform:none!important;margin:0!important;
+     min-height:30px!important;height:30px!important;max-width:145px!important;font-size:12px!important;
+     border:0!important;background:transparent!important;padding:0 5px!important;color:var(--gl-muted)!important}
+   & :is(.sidebar,.main-content) {height:100%!important;min-height:0!important;max-height:none!important;
+     min-width:0!important;box-sizing:border-box!important}
+   & .main-content {background-color:var(--gl-bg)!important;padding:var(--gl-gap) var(--gl-pad) 26px!important;
+     scroll-padding-block:12px;scrollbar-width:thin;overflow-x:hidden!important}
+   & .page.active {animation:none!important}
+   & .page-header {margin-bottom:var(--gl-gap)!important}
+   & .page-header h2 {font-size:20px!important;color:var(--gl-ink)!important;line-height:1.4!important}
+   & .page-header .page-sub {font-size:12px!important;color:var(--gl-muted)!important}
+   & .sidebar {position:relative!important;width:100%!important;max-width:none!important;overflow:visible!important;
+     background:var(--gl-panel)!important;padding:12px 9px!important;border-right:1px solid var(--gl-line)!important}
+   & .sidebar-nav {display:flex!important;flex-direction:column!important;gap:6px!important;
+     padding:0!important;overflow:visible!important;min-height:0!important;flex:1!important}
+   & .sidebar-nav .akari-nav {height:44px!important;min-height:0!important;gap:10px!important;display:flex!important;
+     color:var(--gl-muted)!important;opacity:1!important;align-items:center!important;padding:0 14px!important;
+     margin:0!important;border:0!important;box-shadow:none!important;justify-content:flex-start!important;transform:none!important;
+     font-size:14px!important;font-weight:550!important;transition:color .14s,background-color .14s!important}
+   & .sidebar-nav .akari-nav::before,& .sidebar-nav .akari-nav::after {display:none!important}
+   & .sidebar-nav .akari-nav svg {width:19px!important;height:19px!important;stroke-width:1.85!important}
+   & .sidebar-nav .akari-nav span:first-of-type {display:inline!important;position:static!important;font-size:inherit!important;
+     width:auto!important;opacity:1!important;visibility:visible!important;white-space:nowrap!important}
+   & .sidebar-nav .akari-nav.active {color:var(--gl-accent)!important;font-weight:680!important;background:var(--gl-active)!important}
+   &.akari-mode .sidebar-nav .akari-nav.active {box-shadow:inset 3px 0 var(--gl-gold)!important;border-radius:6px!important}
+   &.akari-mode #windowBar {border-bottom-color:color-mix(in srgb,var(--gl-gold) 50%,var(--gl-line))!important}
+   & .sidebar-nav .akari-nav:not(.active):hover {color:var(--gl-ink)!important;background:var(--gl-soft)!important}
+   & .akari-nav .poro-nav-badge {display:none!important}
+   & .akari-nav.akari-nav-live .akari-nav-dot {display:block!important;background:var(--gl-win)!important;
+     position:absolute!important;right:6px!important;top:9px!important;transform:none!important}
+   & .sidebar-footer {width:100%!important;padding:9px 0 0!important;min-width:0!important;margin:0!important}
+   & .sidebar-extras {display:flex!important;gap:6px!important;justify-content:center!important;flex-wrap:wrap!important;align-items:center!important}
+   & #versionText {flex-basis:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;
+     min-width:0!important;font-size:11px!important;color:var(--gl-muted)!important;text-align:center!important}
+   & #statusCenterToggle {display:flex!important;gap:3px!important;padding:0 1px!important;align-items:center!important;
+     justify-content:center!important;min-height:32px!important;width:100%!important;color:var(--gl-muted)!important}
+   & #lcuStatusText {font-size:12px!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+   & #lcuDot {flex:none!important}
+   /* home-status.js 将浮层挂到 body。沿用 fixed 定位，左边距跟随侧栏网格列宽。 */
+   & #sidebarStatusPanel:not([hidden]) {
+     left:calc(var(--gl-width) + 6px)!important;bottom:10px!important;
+     z-index:calc(var(--z-popover) - 1)!important;max-height:calc(100vh - var(--gl-bar) - 28px)!important;
+     padding:16px!important;overflow:auto!important;background:var(--gl-panel)!important;border:1px solid var(--gl-line)!important;
+     box-shadow:0 12px 38px #03162c29!important;border-radius:var(--gl-radius)!important}
+   & #poroResizeHandle {position:absolute!important;right:-3px!important;top:0!important;height:100%!important}
+   & #akariSubTabs.is-visible {display:flex!important;gap:4px!important;margin:0 0 var(--gl-gap)!important;
+     padding:0!important;border-bottom:1px solid var(--gl-line)!important}
+   & #akariSubTabs .akari-subtab {background:transparent!important;color:var(--gl-muted)!important;padding:7px 14px 11px!important;
+     font-size:14px!important;font-weight:550!important;line-height:20px!important;box-shadow:none!important}
+   & #akariSubTabs .akari-subtab:is(:hover,.active) {color:var(--gl-accent)!important}
+   & #akariSubTabs .akari-subtab.active {font-weight:700!important}
+   & #akariSubTabs .akari-subtab.active::after {background:var(--gl-accent)!important}
+   & :is(a,button,input,select,[tabindex]):focus-visible {outline:2px solid var(--gl-accent)!important;outline-offset:2px}
+   & #themePopover {max-height:calc(100vh - 16px)!important;overflow-y:auto!important}
+   & #themePopover .theme-opt {
+     color:var(--pg-sub)!important;background:var(--gl-panel)!important;border:1px solid var(--gl-line)!important;
+     border-radius:8px!important;box-shadow:none!important
+   }
+   & #themePopover .theme-opt:hover {border-color:var(--gl-accent)!important;background:var(--gl-soft)!important}
+   & #themePopover .theme-opt[aria-pressed=true],
+   & #b3DensityPop .b3-den-opt.is-active {
+     color:var(--gl-accent)!important;border-color:var(--gl-accent)!important;background:var(--gl-active)!important
+   }
+   & #themePopover .theme-opt[aria-pressed=true] {font-weight:700!important;box-shadow:inset 0 0 0 .5px currentColor!important}
+ }
+ html[data-glacier="on"] #glActions {
+   flex:1;display:flex;align-items:center;gap:8px;min-width:0;
+   & button {height:32px!important;min-height:0!important;display:inline-flex!important;gap:7px!important;
+     align-items:center!important;justify-content:center!important;background:transparent!important;
+     border:1px solid transparent!important;box-shadow:none!important;border-radius:8px!important;
+     padding:0 8px!important;color:var(--gl-muted)!important;font:550 13px/1.2 inherit;cursor:pointer;
+     font-size:13px!important;transition:background-color .14s,color .14s!important}
+   & button[hidden] {display:none!important}
+   & button:is(:hover,[aria-pressed=true]) {background:var(--gl-active)!important;color:var(--gl-accent)!important}
+   & #glDensity {white-space:nowrap!important;line-height:1.4!important;font-weight:550!important}
+   & #glDensity:is([data-density="compact"],[data-density="relaxed"]) {
+     color:var(--gl-accent)!important;background:var(--gl-active)!important
+   }
+   & #glDensity:hover {border-color:var(--gl-accent)!important}
+   & #glDensity:focus-visible {outline:2px solid var(--gl-accent)!important;outline-offset:2px!important}
+   & #glPageName {min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:17px;font-weight:650;color:var(--gl-ink);white-space:nowrap;margin-right:auto!important;padding-left:4px}
+   & #glFind {background:var(--gl-soft)!important;border-color:var(--gl-line)!important;width:clamp(212px,22vw,330px)!important;
+     padding:0 9px!important;justify-content:flex-start!important;font-size:12px!important;font-weight:400!important}
+   & #glFind kbd {margin-left:auto;border:1px solid var(--gl-line);padding:2px 5px;border-radius:4px;
+     font:500 11px/1.1 "Segoe UI",sans-serif;color:var(--gl-muted);background:var(--gl-panel)}
+   & #glFind:hover {border-color:var(--gl-accent)!important}
+ }
+ html[data-glacier="on"] body.nav-collapsed,html[data-glacier="on"] body.gl-narrow {
+   & .sidebar {padding-inline:7px!important}
+   & .sidebar-nav .akari-nav {flex-direction:column!important;justify-content:center!important;gap:3px!important;
+     padding:0!important;width:100%!important;height:56px!important;line-height:16px!important;font-size:12px!important}
+   & :is(#poroResizeHandle,#lcuStatusText,.sidebar-status-chevron,#versionText) {display:none!important}
+   & .sidebar-extras {flex-direction:column!important}
+   & #statusCenterToggle {display:flex!important}
+ }
+ @media(max-width:1050px){html[data-glacier="on"] body #windowBar #navToggle {display:none!important}}
+ @media(max-width:960px){
+   html[data-glacier="on"] body #windowBar {gap:4px!important}
+   html[data-glacier="on"] #glActions #glDensity {padding-inline:5px!important;gap:4px!important}
+ }
+ @media(max-width:840px){
+   html[data-glacier="on"] body #windowBar #poroProvenanceChip {max-width:26px!important;padding:0 8px!important}
+   html[data-glacier="on"] #poroProvenanceChip .poro-p3-chip-text {display:none!important}
+   html[data-glacier="on"] #glActions {gap:3px!important}
+ }
+ @media(max-width:720px){
+   html[data-glacier="on"] #glActions #glFind {width:36px!important}
+   html[data-glacier="on"] #glFind :is(span,kbd) {display:none!important}
+ }
+ @media(prefers-reduced-motion:reduce){
+   html[data-glacier="on"] body :is(.page,.sidebar,#glActions,.window-bar) * {transition:none!important;animation-duration:0s!important;scroll-behavior:auto!important}
+ }
+}

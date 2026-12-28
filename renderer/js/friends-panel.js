@@ -224,8 +224,10 @@
   const OFFLINE_HTML = '<div class="fr-panel"><div class="fr-empty">好友列表是空的，或者客户端还没连上。</div></div>';
   let _last = [];
   let _loading = null;
+  let _lastScope = '', _loadingScope = '', _request = 0;
+  const scope = () => GLOB.PoroGlacierPlayers?.scope?.() || '';
   function knownIcon(puuid) {
-    return puuid ? _last.find(r => r.puuid === puuid)?.profileIconId ?? null : null;
+    return puuid && _lastScope === scope() ? _last.find(r => r.puuid === puuid)?.profileIconId ?? null : null;
   }
 
   async function fetchList() {
@@ -241,12 +243,24 @@
   async function refresh(force) {
     const host = document.getElementById('friendsPanel');
     if (!host) return _last;
-    if (_loading && !force) return _loading;
-    host.innerHTML = '<div class="fr-panel"><div class="fr-empty">正在读取好友列表…</div></div>';
+    const owner = scope();
+    if (_loading && !force && owner === _loadingScope) return _loading;
+    const request = ++_request;
+    _loadingScope = owner;
+    if (owner !== _lastScope) _last = [];
+    if (!GLOB.PoroGlacierPlayers?.loading?.(host, owner)) {
+      host.innerHTML = '<div class="fr-panel"><div class="fr-empty">正在读取好友列表…</div></div>';
+    }
     _loading = (async () => {
       const rows = await fetchList();
+      // Ignore a late result after a forced refresh or an account / region switch.
+      if (request !== _request || owner !== scope()) return [];
+      _lastScope = owner;
       _last = rows || [];
-      host.innerHTML = rows === null
+      let handled = false;
+      try { handled = GLOB.PoroGlacierPlayers?.friends?.(host, rows, owner); }
+      catch (error) { console.warn('好友面板已切回简版', error); }
+      if (!handled) host.innerHTML = rows === null
         ? '<div class="fr-panel"><div class="fr-empty">读不到好友列表：客户端未连接，或该大区不提供这个接口。</div>'
           + '<div class="fr-note">这个面板只读，不会改任何状态。</div></div>'
         : html(_last, {
@@ -255,9 +269,10 @@
           profile: (puuid, label) => 'PoroFriends.openProfile(this, ' + inlineArg(puuid) + ', ' + inlineArg(label) + ')'
         });
       if (typeof refreshDuoChips === 'function') refreshDuoChips();
-      _loading = null;
       return _last;
-    })();
+    })().finally(() => {
+      if (request === _request) _loading = null;
+    });
     return _loading;
   }
 

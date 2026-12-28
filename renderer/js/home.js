@@ -983,14 +983,19 @@ function homeSearchMarkup(placeholderText) {
   return `<div class="home-search">
     ${homeRegionSelectHtml()}
     <div class="home-search-input-wrap">
-      <input id="homeSearchInput" value="${escapeHtml(homeSearchInputValue())}" placeholder="${escapeHtml(placeholderText)}" autocomplete="off"
+      <input id="homeSearchInput" value="${escapeHtml(homeSearchInputValue())}" placeholder="玩家名或 ID#Tag、英雄、功能" aria-label="搜索玩家、英雄或功能" title="${escapeHtml(placeholderText)} · Ctrl+K 打开全局搜索" autocomplete="off"
         onfocus="showHomeSearchCards()" onclick="showHomeSearchCards()" oninput="onHomeSearchInput(this.value, event)"
         onblur="setTimeout(hideHomeSearchCards,120)" onkeydown="homeSearchKeydown(event)">
       <div class="home-search-card-popover" id="homeSearchCardPopover"></div>
     </div>
-    <button data-visual-role="query" onclick="homeSearch()">查询</button>
-    <button class="btn-secondary" data-visual-role="week" onclick="openWeeklyReport()" title="统计最近 7 天的对局数据" style="font-size:12px;">生成周报</button>
-    <button class="btn-secondary" data-visual-role="poster" onclick="PoroProfilePoster.open()" title="按模式生成一张可分享的生涯长图" style="font-size:12px;min-width:0;padding:8px 14px;">生涯海报</button>
+    <button data-visual-role="query" onclick="homeSearch()" title="按玩家名或 ID#Tag 查询战绩">查玩家</button>
+    <details class="hr-share">
+      <summary aria-label="分享战绩"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/></svg>分享</summary>
+      <div class="hr-share-menu">
+        <button type="button" data-visual-role="week" onclick="openWeeklyReport()" title="统计最近 7 天的对局数据">生成周报</button>
+        <button type="button" data-visual-role="poster" onclick="PoroProfilePoster.open()" title="按模式生成一张可分享的生涯长图">生涯海报</button>
+      </div>
+    </details>
     <span class="home-search-msg" id="homeSearchMsg"></span>
   </div>`;
 }
@@ -1298,7 +1303,9 @@ async function homeSearchFetchAlias(raw, opts) {
 }
 
 function homeSearchScheduleAlias(value) {
-  if (homeSearchAliasTimer) clearTimeout(homeSearchAliasTimer);
+  if (homeSearchAliasTimer) { clearTimeout(homeSearchAliasTimer); homeSearchAliasTimer = null; }
+  // 本地命令不自动发给别名服务。同名玩家仍能通过「查玩家」或补 #Tag 查询。
+  if (homeCommandQuery && homeCommandQuery === String(value || '').trim()) return;
   if (!homeAliasQueryName(value)) return;
   homeSearchAliasTimer = setTimeout(() => {
     homeSearchAliasTimer = null;
@@ -1340,7 +1347,7 @@ function homeRegionName(platformId) {
   return typeof SERVER_NAMES !== 'undefined' ? (SERVER_NAMES[platformId] || platformId) : platformId;
 }
 
-function homeSearchCardHtml() {
+function homeSearchCardHtml(commands = []) {
   loadHomeSearchHistory();
   // 以输入框里真正显示的内容为准: draft 可能还停在输入法的拼音上
   const raw = String(homeSearchLiveValue() || '').trim();
@@ -1375,6 +1382,15 @@ function homeSearchCardHtml() {
   const histHtml = hist.length ? histTitleHtml + histListHtml : '';
   let html = '';
   if (!q) html += histHtml;
+  if (commands.length) {
+    html += '<div class="hs-title">英雄与功能<span class="hs-count">↑↓ 选择 · 回车打开 · 同名玩家请点「查玩家」</span></div>'
+      + '<div class="hs-row hs-list">' + commands.map((hit,i) =>
+        '<div class="home-search-record-card" data-hs-kind="command" role="option">'
+        + '<span class="hs-meta">' + escapeHtml(hit.group) + '</span>'
+        + '<span class="hs-pick-name">' + escapeHtml(hit.label) + '</span>'
+        + (i === 0 && hit.direct ? '<span class="hs-meta">回车打开</span>' : '') + '</div>'
+      ).join('') + '</div>';
+  }
   if (cands.length) {
     const srcText = c => c.src === 'friend' ? '好友' : c.src === 'match' ? '对局' : c.src === 'alias' ? '同名' : c.src === 'search' ? '查过' : '';
     // 标题写明"正在哪个区找": 选定大区时只查这一个区, 不标清楚会让人以为
@@ -1491,10 +1507,30 @@ function homeSearchCardHtml() {
   return html;
 }
 let homeSearchActive = -1;
+let homeCommandQuery = '';
+let homeCommands = [];
+function openHomeCommand(index) {
+  const hit = homeCommands[index];
+  if (!hit || !homeCommandQuery || homeCommandQuery !== homeSearchLiveValue().trim()) return;
+  homeSearchCancelAutoGo();
+  hideHomeSearchCards();
+  const input = document.getElementById('homeSearchInput');
+  if (input) { input.value = ''; input.blur(); }
+  homeSearchDraft = '';
+  hit.run();
+}
 function renderHomeSearchCards(noNet) {
   const el = document.getElementById('homeSearchCardPopover');
   if (!el) return;
-  el.innerHTML = homeSearchCardHtml();
+  const q = String(homeSearchLiveValue() || '').trim();
+  homeCommands = window.poroFindHomeCommands?.(q) || [];
+  homeCommandQuery = homeCommands.length ? q : '';
+  el.innerHTML = homeSearchCardHtml(homeCommands);
+  el.querySelectorAll('[data-hs-kind="command"]').forEach((row, i) => {
+    row.addEventListener('mousedown', event => event.preventDefault());
+    row.addEventListener('click', () => openHomeCommand(i));
+  });
+  el.scrollTop = 0;
   // 候选多 = 单列 + 名字/区名/等级/来源四个元素挤在一行, 弹层太窄会把名字
   // 压成省略号, 所以这时给弹层一个更宽的基准宽度
   el.classList.toggle('hs-pop-wide', !!el.querySelector('.hs-row.hs-list'));
@@ -1618,6 +1654,7 @@ function homeSearchKeydown(ev) {
   // 它会永远挂着, 之后回车全部失效 (2026-11-06 收口)。
   if (ev.isComposing || ev.keyCode === 229) return;
   const el = document.getElementById('homeSearchCardPopover');
+  if (el && !el.classList.contains('show') && ['ArrowDown','ArrowUp','Enter'].includes(ev.key)) showHomeSearchCards();
   const rows = el ? Array.from(el.querySelectorAll('.home-search-record-card')) : [];
   if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
     if (!rows.length) return;
@@ -1635,6 +1672,18 @@ function homeSearchKeydown(ev) {
   if (ev.key === 'Escape') { hideHomeSearchCards(); return; }
   if (ev.key !== 'Enter') return;
   const active = rows[homeSearchActive];
+  if (active?.dataset.hsKind === 'command' || (!active && homeCommands[0]?.direct)) {
+    ev.preventDefault();
+    openHomeCommand(active ? homeSearchActive : 0);
+    return;
+  }
+  // 非精确匹配先高亮，第二次确认。输入恰好是已知玩家名时沿用原来的玩家决策。
+  if (!active && homeCommands.length && !rows.some(r => r.dataset.hsPick)) {
+    ev.preventDefault();
+    rows[0].classList.add('hs-active');
+    homeSearchActive = 0;
+    return;
+  }
   if (active) {
     const pick = active.dataset.hsPick;
     if (pick) {
@@ -2669,7 +2718,7 @@ function buildHomeGameCard(g, s) {
             ${pendingBadge}
              ${performanceTags}
           </div>
-          <div class="ako-info">${escapeHtml(g.mode)} · ${fmtTime(g.dur)} · ${timeAgo(g.time)}</div>
+          <div class="ako-info"><span class="gl-mode">${escapeHtml(g.mode)}</span><span class="gl-bullet"> · </span><span class="gl-time">${fmtTime(g.dur)} · ${timeAgo(g.time)}</span></div>
         </div>
         <div class="ako-rosters">
           <div class="ako-teamcol">${rosterCol(tids[0])}</div>
@@ -2679,7 +2728,7 @@ function buildHomeGameCard(g, s) {
           <button class="ako-share" type="button" title="生成本局战报卡（可复制或保存图片）" aria-label="生成本局战报卡"
             onclick="event.stopPropagation();shareHomeGameCard(${inlineArg(g.gid)})"><span>卡</span></button>
           ${!g.pendingSettlement && /^\d+$/.test(String(g.gid)) ? '<button class="mt-entry" type="button" title="对局复盘与录像下载" aria-label="对局复盘与录像下载">复盘</button>' : ''}
-          <div class="ako-expand">‹</div>
+          <div role="button" tabindex="0" aria-label="查看对局详情" aria-expanded="false" class="ako-expand">‹</div>
         </div>
         <div class="og-game-detail" style="display:none"></div>
       </div>`;
@@ -2752,17 +2801,24 @@ function refreshHomeChampionRows() {
 function renderHomeModeFilter() {
   const el = document.getElementById('homeModeFilter');
   if (!el || !homeGamesData) return;
-  const counts = {};
-  for (const g of homeGamesData) counts[g.mode] = (counts[g.mode] || 0) + 1;
-  const modes = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-  if (modes.length <= 1) { el.innerHTML = ''; return; }
-  if (!counts[homeModeFilter] && homeModeFilter !== 'all') homeModeFilter = 'all';
-  // 下拉框替代 chips: 所有模式都可选, 省空间且没有内联多按钮的触发问题
-  const opt = (key, label, n) => `<option value="${key}"${homeModeFilter === key ? ' selected' : ''}>${label} (${n})</option>`;
-  el.innerHTML = `<select class="mode-select" onchange="filterHomeGames(this.value)">`
-    + opt('all', '全部模式', homeGamesData.length)
-    + modes.map(m => opt(m, m, counts[m])).join('')
-    + `</select>`;
+  globalThis.PoroHomeFilters?.prepare(homeGamesData);
+  const counts = new Map();
+  for (const g of homeGamesData) counts.set(g.mode, (counts.get(g.mode) || 0) + 1);
+  if (!counts.has(homeModeFilter)) homeModeFilter = 'all';
+  let select = el.querySelector('select');
+  if (!select) {
+    select = document.createElement('select');
+    select.className = 'mode-select ha-select';
+    select.setAttribute('aria-label', '按模式筛选');
+    select.addEventListener('change', () => filterHomeGames(select.value));
+    el.replaceChildren(select);
+  }
+  const options = [new Option('全部模式', 'all')];
+  for (const [mode,n] of [...counts].sort((a,b) => b[1]-a[1])) {
+    if (mode) options.push(new Option(mode + ' (' + n + ')', mode));
+  }
+  select.replaceChildren(...options);
+  select.value = homeModeFilter;
 }
 // 一次性审计: 首页渲染 2 秒后, 把强化图标的真实状态写一行到 crash.log。
 // 只有出问题时这一行才有价值, 正常情况下它只是日志里的一行记录。
@@ -2797,32 +2853,43 @@ function renderHomeGameList() {
   try { homeEnsureAugMeta(); } catch (e) {}
   const el = document.getElementById('homeGamesList');
   if (!el || !homeGamesData) return;
-  const all = homeModeFilter === 'all' ? homeGamesData : homeGamesData.filter(g => g.mode === homeModeFilter);
-  const filter = globalThis.PoroMoments?.filterList?.(el,all);
-  const list = filter || all;
-  if (!list.length) { el.innerHTML = '<div class="meta-loading">'+(filter?'本模式暂无标记，试试切换模式或取消筛选':'该模式下暂无对局')+'</div>'; return; }
-  const visible = filter ? list : list.slice(0, homeGameVisible);
-  const canLoadRemote = !filter && !!(homeGameRemoteState && !homeGameRemoteState.exhausted && homeGamesData.length < 100);
-  const canLoadMore = list.length > visible.length || canLoadRemote;
-  const totalHint = canLoadRemote ? 100 : list.length;
-  const more = canLoadMore
-    ? `<button class="btn-secondary" style="width:100%;margin:8px 0;" onclick="loadMoreHomeGames()" ${homeGameRemoteState?.loading ? 'disabled' : ''}>${homeGameRemoteState?.loading ? '正在加载更多战绩...' : `继续加载 (${visible.length}/${totalHint})`}</button>`
+  const filters = globalThis.PoroHomeFilters;
+  const all = filters?.select(homeGamesData) || (homeModeFilter === 'all' ? homeGamesData : homeGamesData.filter(g => g.mode === homeModeFilter));
+  const marked = globalThis.PoroMoments?.filterList?.(el, all);
+  const list = marked || all;
+  filters?.sync(list, !!marked);
+  const visible = marked ? list : list.slice(0, homeGameVisible);
+  const state = homeGameRemoteState;
+  const canLoadRemote = !marked && state && !state.exhausted && homeGamesData.length < 100 && filters?.canExtend(homeGamesData) !== false;
+  const hasLocal = list.length > visible.length;
+  const label = state?.loading ? '正在加载更多战绩…' : hasLocal
+    ? `继续加载 (${visible.length}/${list.length})`
+    : (state?.error ? '加载失败，点击重试' : `加载更早战绩 · 已获取 ${homeGamesData.length} 场`);
+  const more = hasLocal || canLoadRemote
+    ? `<button class="btn-secondary" style="width:100%;margin:8px 0;" onclick="loadMoreHomeGames()" ${state?.loading ? 'disabled' : ''}>${label}</button>`
     : '';
-  el.innerHTML = visible.map(g => buildHomeGameCard(g, { puuid: homeGamesOwner })).join('') + more;
+  const empty = marked ? '当前筛选下暂无标记，可取消标记筛选' : '已加载的对局中没有符合条件的战绩，试试重置筛选';
+  el.innerHTML = (list.length ? visible.map(g => buildHomeGameCard(g, { puuid: homeGamesOwner })).join('')
+    : '<div class="meta-loading">' + empty + '</div>') + more;
+
   globalThis.PoroMoments?.decorate?.();
   // 用户主动筛选/加载更多也可能移除原展开节点；此时不能让延迟刷新永久挂起。
   resumeDeferredHomeRefresh();
 }
 async function loadMoreHomeGames() {
   const desired = homeGameVisible + HOME_GAME_PAGE_SIZE;
-  const filtered = () => homeModeFilter === 'all' ? homeGamesData : homeGamesData.filter(g => g.mode === homeModeFilter);
+  const filters = globalThis.PoroHomeFilters;
+  const query = filters?.signature();
+  const filtered = () => filters?.select(homeGamesData) || (homeModeFilter === 'all' ? homeGamesData : homeGamesData.filter(g => g.mode === homeModeFilter));
   const state = homeGameRemoteState;
-  if (filtered().length < desired && state && !state.exhausted && !state.loading) {
+  const needsPage = () => query === filters?.signature() && filtered().length < desired
+    && filters?.canExtend(homeGamesData) !== false && homeGamesData.length < 100 && !state.exhausted;
+  if (state && !state.loading && needsPage()) {
     state.loading = true;
     state.error = '';
     renderHomeGameList();
     try {
-      while (filtered().length < desired && homeGamesData.length < 100 && !state.exhausted) {
+      while (needsPage()) {
         let incoming = [];
         if (state.buffered.length) {
           incoming = state.buffered.splice(0);
@@ -2840,7 +2907,11 @@ async function loadMoreHomeGames() {
           if (!state.includePractice) incoming = incoming.filter(g => !isExcludedGame(g));
         }
         const known = new Set(homeGamesData.map(g => String(g.gid)));
-        incoming = incoming.filter(g => g && !known.has(String(g.gid)) && !!findProfileParticipant(g, { puuid: state.puuid }));
+        incoming = incoming.filter(g => {
+          if (!g || known.has(String(g.gid)) || !findProfileParticipant(g, { puuid: state.puuid })) return false;
+          known.add(String(g.gid));
+          return true;
+        });
         const room = 100 - homeGamesData.length;
         homeGamesData.push(...incoming.slice(0, room));
         if (!incoming.length && state.exhausted) break;
@@ -2862,7 +2933,8 @@ async function loadMoreHomeGames() {
       if (homeGameRemoteState === state) state.loading = false;
     }
   }
-  homeGameVisible = Math.min(desired, filtered().length);
+  if (homeGameRemoteState !== state) return;
+  if (query === filters?.signature()) homeGameVisible = Math.max(HOME_GAME_PAGE_SIZE, Math.min(desired, filtered().length));
   renderHomeModeFilter();
   renderHomeGameList();
 }
@@ -2890,8 +2962,20 @@ function renderEmptyPlayerHome(panel, s, isSelf, server, ranked, message, canRet
   const icon = s.profileIconId >= 0 ? profileIcon(s.profileIconId) : placeholder((s.gameName || '?')[0]);
   const seasonHigh = isSelf ? seasonHighFromRanked(ranked) : null;
   const rankHtml = renderRankCards(ranked?.queueMap || {}, seasonHigh);
+  // A profile with no public games must not inherit the last account's list or pending page.
+  homeGamesData = [];
+  homeGamesOwner = s.puuid;
+  homeGamesOwnerIsSelf = isSelf !== false;
+  homeGamesOwnerLabel = displayName;
+  homeGameRemoteState = null;
+  homeGameVisible = HOME_GAME_PAGE_SIZE;
+  homeModeFilter = 'all';
+  homeChampCount = {};
+  homeChampMeta = {};
+  window._poroDuoList = [];
+  globalThis.PoroHomeFilters?.prepare(homeGamesData);
   panel.innerHTML = `
-    <div class="home-layout">
+    <div class="home-layout hr-no-history">
       ${homeSearchMarkup('输入名字搜索 (好友/最近对局的人)；输 名字# 可按 Tag 筛选')}
       <div class="home-header">
         <div class="home-avatar"><img src="${icon}" onerror="this.src='${placeholder('?')}'"></div>
@@ -3878,8 +3962,10 @@ async function shareHomeGameCard(gid) {
 }
 // 展开对局详情
 async function expandOpggGame(el, gameId) {
-  const detail = el.querySelector('.og-game-detail');
-  if (detail.style.display !== 'none') {
+  const drawer = window.PoroHomeDrawer;
+  const detail = drawer ? drawer.toggle(el) : el.querySelector('.og-game-detail');
+  if (!detail) return;
+  if (!drawer && detail.style.display !== 'none') {
     detail.style.display = 'none';
     el.classList.remove('expanded');
     resumeDeferredHomeRefresh();
@@ -3887,6 +3973,8 @@ async function expandOpggGame(el, gameId) {
   }
   detail.style.display = 'block';
   el.classList.add('expanded');
+  // 每次切局都使用独立的详情节点，迟到的网络结果不能写入新侧栏。
+  const current = () => detail.isConnected && el.isConnected && el.classList.contains('expanded');
   detail.innerHTML = '<div class="meta-loading">加载中...</div>';
   ensureChampMap();
   let norm = null;
@@ -3901,12 +3989,24 @@ async function expandOpggGame(el, gameId) {
       if (!resp.__error) { const g = resp.json || resp; if (g.participants?.length) norm = normalizeGame(g, true); }
     }
   } catch (e) {}
+  if (!current()) return;
   if (!norm) {
-    const d = await lolAPI.lcuRequest("GET", `/lol-match-history/v1/games/${gameId}`);
-    const g = (d?.games?.games?.[0]) || d;
-    if (g?.participants) norm = normalizeGame(g, false);
+    try {
+      const d = await lolAPI.lcuRequest("GET", `/lol-match-history/v1/games/${gameId}`);
+      const g = (d?.games?.games?.[0]) || d;
+      if (g?.participants?.length) norm = normalizeGame(g, false);
+    } catch (e) {}
   }
-  if (!norm) { detail.innerHTML = '<div class="msg-error">详情加载失败</div>'; return; }
+  if (!current()) return;
+  if (!norm) {
+    const cached = (homeGamesData || []).find(g => String(g.gid) === String(gameId)
+      && (!el.dataset.platform || g.platformId === el.dataset.platform));
+    if (cached?.participants?.length && !cached.pendingSettlement) {
+      norm = { ...cached, participants: cached.participants.map(p => ({ ...p })) };
+      drawer?.showSource('战绩缓存');
+    }
+  }
+  if (!norm) { detail.innerHTML = '<div class="msg-error">暂时无法读取详情，请稍后重试</div>'; return; }
   // 解析空名字的玩家 + 段位
   const allPuuids = norm.participants.map(p => p.puuid).filter(Boolean);
   const emptyNames = allPuuids.filter(puuid => {
@@ -3917,7 +4017,9 @@ async function expandOpggGame(el, gameId) {
     await resolveNames(emptyNames);
     for (const p of norm.participants) { if ((!p.name || hasBrokenText(p.name)) && nameCache[p.puuid]) p.name = nameCache[p.puuid]; }
   }
+  if (!current()) return;
   await resolveRanks(allPuuids);
+  if (!current()) return;
   try {
     // 1.6.95: 把 gameId / 大区一起传下去 —— 概览的「属性面板」列要拉 DETAILS 时间轴最后一帧
     renderOpggGameDetail(norm, detail, { withTimeline: true, gameId, platformId: el.dataset.platform || '' });
@@ -3937,6 +4039,7 @@ async function expandOpggGame(el, gameId) {
     }
     const profiles = [];
     await mapWithConcurrency(norm.participants.filter(p => p.puuid), 4, async player => {
+      if (!current()) return;
       try {
         const profile = await recentProfileFor(platformId, player.puuid, 30);
         if (profile) profiles.push(profile);

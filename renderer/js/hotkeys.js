@@ -45,14 +45,22 @@ function hkStartRecord(action) {
   if (_hkRecording) hkCancelRecord();
   _hkRecording = action;
   const btn = document.getElementById('hk_' + action);
-  if (btn) { btn.textContent = '按组合键…'; btn.classList.add('hk-recording'); }
+  if (btn) {
+    btn.textContent = '按组合键…';
+    btn.classList.add('hk-recording');
+    // Leaving or collapsing the editor must release the document key listener.
+    btn.addEventListener('blur', hkCancelRecord);
+  }
   document.addEventListener('keydown', hkCaptureKeydown, true);
 }
 
 function hkCancelRecord() {
   if (!_hkRecording) return;
   const btn = document.getElementById('hk_' + _hkRecording);
-  if (btn) { btn.classList.remove('hk-recording'); }
+  if (btn) {
+    btn.removeEventListener('blur', hkCancelRecord);
+    btn.classList.remove('hk-recording');
+  }
   document.removeEventListener('keydown', hkCaptureKeydown, true);
   _hkRecording = null;
   hkRender();
@@ -60,6 +68,7 @@ function hkCancelRecord() {
 
 async function hkCaptureKeydown(ev) {
   if (!_hkRecording) return;
+  if (ev.key === 'Tab') { hkCancelRecord(); return; }
   ev.preventDefault();
   ev.stopPropagation();
   const action = _hkRecording;

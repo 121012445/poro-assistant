@@ -330,6 +330,9 @@
   function overlayState(item) {
     if (item.toggle) {
       const el = $('#' + item.toggle);
+      if (item.toggle === 'gsLockToggle' && $('#gsLockStatus')?.textContent.startsWith('正在保存')) {
+        return { on: false, busy: true, label: '正在保存' };
+      }
       if (el) return { on: !!el.checked, label: el.checked ? '已开启' : '已关闭' };
       try { return { on: storeGet(item.toggle) === '1', label: storeGet(item.toggle) === '1' ? '已开启' : '已关闭' }; } catch (e) {}
       return { on: false, label: '未加载' };
@@ -357,6 +360,21 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'poroOverlayHub';
+      // 抓取设置失败时，原控件会异步撤销勾选，同步指挥台状态。
+      const lockStatus = $('#gsLockStatus');
+      if (lockStatus) new MutationObserver(() => {
+        if (modal.hidden) return;
+        const idx = OVERLAYS.findIndex(item => item.toggle === 'gsLockToggle');
+        const toggle = modal.querySelector('[data-hub-act="toggle"][data-hub-idx="' + idx + '"]');
+        const state = toggle?.closest('.poro-res-row')?.querySelector('.poro-res-state');
+        if (!toggle || !state) return;
+        const current = overlayState(OVERLAYS[idx]);
+        state.classList.toggle('is-on', current.on);
+        state.textContent = current.label;
+        toggle.classList.toggle('is-on', current.on);
+        toggle.disabled = !!current.busy;
+        toggle.textContent = current.busy ? '请稍候' : current.on ? '关闭' : '开启';
+      }).observe(lockStatus, {childList:true, subtree:true, characterData:true});
       modal.className = 'poro-res-modal';
       document.body.appendChild(modal);
       modal.addEventListener('click', e => {
@@ -374,7 +392,7 @@
           renderOverlayHub();
         } else if (act === 'nav' && item) {
           closeOverlayHub();
-          if (typeof window.poroNavigateTo === 'function') window.poroNavigateTo('tools', item.nav);
+          if (typeof window.poroNavigateTo === 'function') window.poroNavigateTo(item.nav === 'augmentOverlayAnchor' ? 'hex' : 'tools', item.nav);
         } else if (act === 'reset') {
           const a = $('#augmentOverlayAnchor'), s = $('#augmentOverlayScale');
           if (a) a.value = 'above-cards';
@@ -400,7 +418,7 @@
       const st = overlayState(item);
       const hk = item.hotkey ? hotkeyText(item.hotkey) : '';
       const toggleBtn = item.toggle
-        ? '<button type="button" class="poro-res-btn' + (st.on ? ' is-on' : '') + '" data-hub-act="toggle" data-hub-idx="' + i + '">' + (st.on ? '关闭' : '开启') + '</button>'
+        ? '<button type="button" class="poro-res-btn' + (st.on ? ' is-on' : '') + '" data-hub-act="toggle" data-hub-idx="' + i + '"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '请稍候' : st.on ? '关闭' : '开启') + '</button>'
         : '';
       return '<div class="poro-res-row">' +
         '<div class="poro-res-row-main"><b>' + esc(item.name) + '</b>' +

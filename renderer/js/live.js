@@ -78,7 +78,10 @@ function stickyPremadeGroupOf(puuid) {
 }
 // 上次实际写进 #liveGameArea 的模板字符串 (见 renderLiveTeams 里的比对说明)
 let _livePageHtml = '';
-function invalidateLivePageCache() { _livePageHtml = ''; }
+function invalidateLivePageCache() {
+  _livePageHtml = '';
+  window.PoroGlacierLive?.reset();
+}
 // 1.5.146b: 自定义对局/训练模式提示条的状态。hint 必须进 renderLiveTeams 的
 // pageHtml 由比对守卫统一管理 —— 之前 body.prepend 加在渲染之外, 每次比对重绘
 // (pageHtml 不含 hint) 都会把 hint 抹掉, 下一轮全量路径又 prepend 回来,
@@ -452,6 +455,7 @@ function buildLivePlayers(livePlayers, parts, phase) {
         championId: cid,
         team: normTeam(lp.team),
         position: lp.position || '',
+        boardPosition: lp.teamPosition || lp.assignedPosition || '',
         name: lp.riotIdGameName || lp.summonerName || riotName || sp?.summonerName || sp?.gameName || '',
         items: (lp.items || []).map(item => +(item?.itemID ?? item?.itemId ?? item) || 0).filter(Boolean),
         // 技能计时用: Live Client Data 给的是技能名 (中文/英文随客户端语言)
@@ -469,6 +473,8 @@ function buildLivePlayers(livePlayers, parts, phase) {
       championId: normalizeChampId(p.championId),
       team: normTeam(p.team ?? p.teamId ?? ''),
       position: p.position || "",
+      boardPosition: p.assignedPosition || p.teamPosition || p.individualPosition || '',
+      boardSeat: p.cellId,
       name: p.summonerName || p.gameName || p.displayName || "",
       // 选人/加载阶段只有数字技能 id, 由 game-cd.js 的 SPELL_ID_CN 翻成名字
       spellIds: [p.spell1Id || p.summoner1Id || 0, p.spell2Id || p.summoner2Id || 0],
@@ -520,6 +526,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
 
   // 方式1: gameflow session (选人阶段有完整 puuid)
   const session = await lolAPI.lcuRequest("GET", "/lol-gameflow/v1/session");
+  if (renderToken !== liveRenderToken) return;
   const queueId = session?.gameData?.queue?.id || session?.gameData?.queueId || 0;
   const queueMode = session?.gameData?.queue?.gameMode || session?.map?.gameMode || '';
   window.updateAutomationModeContext?.(queueId, queueMode);
@@ -580,6 +587,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
 
   // 取数见前面的 fetchLivePlayers()
   const livePlayers = await fetchLivePlayers(phase, parts);
+  if (renderToken !== liveRenderToken) return;
 
   if (!parts.length && !livePlayers) {
     if (renderToken !== liveRenderToken) return;
@@ -661,6 +669,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
     for(const old of livePlayersCache.data){
       const now=players.find(p=>p.puuid&&p.puuid===old.puuid&&+p.championId===+old.championId);
       if(Array.isArray(now?.items))old.items=now.items;
+      if (now) old.boardPosition = now.position || now.boardPosition || old.boardPosition;
     }
     // 定时刷新命中阵容缓存时也必须重建共同历史分组。旧实现只带 challengeId
     // 临时结果重绘，导致后台刚显示的“组1/组2”在下一轮刷新时立刻消失。
@@ -670,6 +679,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
       ? cachedInferred
       : (livePlayersCache.premadeGroups || premadeGroups);
     await renderLiveTeams(body, livePlayersCache.data, cachedGroups, renderToken);
+    if (staleSession()) return;
     body.dataset.liveKey = key;   // 1.5.146: 与骨架路径同步维护, 保证守卫语义一致
     return;
   }
@@ -743,6 +753,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
   // 标签行也局部同步)。组队徽标变化由 sgpLoad.then 的全量渲染兜底 (带比对)。
   if (body.dataset.liveKey !== key || !body.querySelector('.lp-row')) {
     await renderLiveTeams(body, quickData, premadeGroups, renderToken);
+    if (staleSession()) return;
     body.dataset.liveKey = key;
   }
   if (staleSession()) return;
@@ -1760,6 +1771,7 @@ function updateLivePlayerRow(p, idx) {
     ?? null;
   if (knownGroupId != null) p.premadeGroupId = knownGroupId;
   window._poroLivePlayerMap?.set(key, p);
+  window.PoroGlacierLive?.patch(p, idx);
   const rows = [...document.querySelectorAll('.lp-row')];
   // idx 兜底仅对没有 puuid 的条目 (BOT/名字未补全) 开放: 有 puuid 时按下标写
   // 可能在队伍分组变化后把战绩写到别的玩家卡上, 宁可等下一次全量重绘。
@@ -2193,6 +2205,7 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
     _livePageHtml = pageHtml;
     body.innerHTML = pageHtml;
   }
+  window.PoroGlacierLive?.render(data, selfPuuid, canBuild);
   // 1.6.40: 展开档位是持久化的 —— 重进对局 / 关掉重开时页面要先回到上次的档,
   // 否则「全部展开」看起来像没记住 (按钮文案同步在 syncLiveExpandButton 里做)。
   loadLiveExpandPref();
@@ -2560,8 +2573,11 @@ function updateChampSelectCounterHint(data) {
 // 卡片 HTML 走 buildLiveCardHtml, 与真实对局共用同一 DOM, 改 CSS 所见即所得。
 async function renderIdleSelfCard(body) {
   if (!body) return false;
+  const requestedAt = liveRenderToken;
   let cache = null;
   try { if (typeof readHomeSelfCache === 'function') cache = await readHomeSelfCache(false); } catch (e) {}
+  // 慢返回的离线卡片不能覆盖已经进入选人或对局的名单。
+  if (requestedAt !== liveRenderToken) return true;
   const s = cache && cache.s;
   const puuid = (s && s.puuid) || (() => { try { return localStorage.getItem('poro.selfPuuid') || ''; } catch (e) { return ''; } })();
   const name = s ? (s.gameName || s.displayName || s.name || '我') : '我';
@@ -2634,6 +2650,7 @@ async function renderIdleSelfCard(body) {
   delete body.dataset.liveKey;
   window._poroLivePlayerMap = new Map([[self.puuid, self]]);
   window._poroSelfTeam = 100;
+  window.PoroGlacierLive?.idle(self);
   loadLiveExpandPref();
   const livePageEl = document.getElementById('page-live');
   if (livePageEl) livePageEl.classList.toggle('live-expanded', liveRecentExpanded);
@@ -2874,7 +2891,14 @@ function bindLiveMatchPopDismiss() {
 }
 
 let champNumMap = null;
-function toolMsg(html) { document.getElementById("toolMsg").innerHTML = html; setTimeout(() => { document.getElementById("toolMsg").innerHTML = ""; }, 6000); }
+let toolMsgTimer;
+function toolMsg(html) {
+  const node = document.getElementById("toolMsg");
+  if (!node) return;
+  clearTimeout(toolMsgTimer);
+  node.innerHTML = html;
+  toolMsgTimer = setTimeout(() => { node.textContent = ""; }, 6000);
+}
 function showToast(text, type) {
   const el = document.getElementById('globalToast');
   if (!el) return;

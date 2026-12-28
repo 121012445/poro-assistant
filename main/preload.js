@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('lolAPI', {
   openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  checkInstallReady: () => ipcRenderer.invoke('update:preflight'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   openUpdatePage: () => ipcRenderer.invoke('update:openPage'),
   onUpdateProgress: (cb) => { ipcRenderer.on('update:progress', (e, p) => cb(p)); },

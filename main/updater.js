@@ -7,7 +7,7 @@
 //   · 只走 https, 重定向只跟随到 github.com / *.githubusercontent.com, 最多 5 次
 //   · 下载大小必须等于 release 标注的大小, sha256 必须等于 GitHub 给出的 digest; 没有 digest 的资源不自动安装
 //   · 从不静默安装: 由用户点击后启动安装程序 (NSIS 向导照常显示), Poro 随即退出以便覆盖文件
-//   · 正式版 / 受限版按当前是否以管理员运行选择, 与当前版本保持一致
+//   · 正式版 / 受限版由主程序的构建标记决定
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -55,14 +55,73 @@ function isAllowedDownloadUrl(raw) {
   } catch (e) { return false; }
 }
 
+const idlePhases = new Set(['None', 'Lobby', 'EndOfGame']);
+function requireIdle(phase) {
+  if (idlePhases.has(phase)) return;
+  const reason = {
+    Matchmaking: '正在排队', ReadyCheck: '正在等待准备确认', ChampSelect: '正在选人',
+    GameStart: '对局正在启动', InProgress: '正在对局', Reconnect: '正在重连',
+    WaitingForStats: '正在等待结算', PreEndOfGame: '正在结算',
+    TerminatedInError: '对局异常结束，请等待客户端返回大厅'
+  };
+  throw new Error(Object.hasOwn(reason, phase) ? reason[phase] : '无法确认客户端空闲');
+}
+
+// Read-only checks. A lobby can still be in champion select in a custom game.
+// Re-read the renderer after the network round trip, then check the latest event
+// synchronously so a new queue/save cannot silently reuse an earlier approval.
+async function assertInstallReady({ request, readSettings, reportedPhase, writing }, timeoutMs = 8000) {
+  let timer;
+  const check = async () => {
+    const phase = await request('/lol-gameflow/v1/gameflow-phase').catch(() => null);
+    requireIdle(phase);
+    if (phase === 'Lobby') {
+      const session = await request('/lol-champ-select/v1/session').catch(() => null);
+      if (session?.httpStatus !== 404) {
+        if (session?.myTeam || session?.timer) throw new Error('正在选人');
+        throw new Error('无法确认选人状态');
+      }
+      requireIdle(await request('/lol-gameflow/v1/gameflow-phase').catch(() => null));
+    }
+    const state = await readSettings().catch(() => null);
+    if (state?.restoring) throw new Error('配置正在恢复或需要核对');
+    if (state?.density) throw new Error('界面密度尚未保存，请先重试保存');
+    if (state?.dirty !== false || state.restoring !== false || state.density !== false || writing())
+      throw new Error('配置尚未保存或无法确认保存状态');
+    requireIdle(reportedPhase());
+  };
+  try {
+    await Promise.race([check(), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('状态检查超时，无法确认客户端和配置状态')), timeoutMs);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+// Checking the client and the settings window can take several seconds.
+// Never hand off a file replaced or modified since the digest check began.
+function installerStamp(file, asset) {
+  const s = fs.statSync(file, { bigint: true });
+  if (!s.isFile() || s.size !== BigInt(asset.size)) throw new Error('安装包无效');
+  return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(':');
+}
+
+async function verifyInstaller(file, asset) {
+  const stamp = installerStamp(file, asset);
+  const hash = crypto.createHash('sha256');
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  if (hash.digest('hex') !== asset.sha256) throw new Error('安装包校验失败');
+  return stamp;
+}
+
 // deps: { getJson(host, path, headers), httpsGet(url, headers) → Promise<res>, currentVersion(), edition(),
-//         tmpDir(), spawnInstaller(file), quit(), now() }
+//         tmpDir(), assertReady(), spawnInstaller(file), quit(), now() }
 function createUpdater(deps) {
   const d = deps || {};
   const now = typeof d.now === 'function' ? d.now : Date.now;
   let last = null;           // 上一次检查结果
   let downloading = null;    // Promise
   let downloaded = null;     // { file, version }
+  let installing = false;
 
   async function check() {
     const current = String(d.currentVersion() || '');
@@ -82,7 +141,7 @@ function createUpdater(deps) {
       // 有新版但找不到可校验的安装包: 只给发布页链接, 不自动安装
       installable: !!(asset && asset.sha256)
     };
-    if (downloaded && downloaded.version !== version) downloaded = null;
+    if (downloaded && (downloaded.version !== version || downloaded.sha256 !== asset?.sha256)) downloaded = null;
     return publicInfo(last);
   }
 
@@ -150,18 +209,36 @@ function createUpdater(deps) {
       if (sha !== asset.sha256) { removePart(); throw new Error('安装包校验失败 (sha256 不一致), 已删除'); }
       try { fs.unlinkSync(file); } catch (e) {}
       fs.renameSync(part, file);
-      downloaded = { file, version: info.version };
+      if (info !== last) throw new Error('发布信息已变化，请重新检查');
+      downloaded = { file, version: info.version, sha256: asset.sha256 };
       return { file, version: info.version };
     })().finally(() => { downloading = null; });
     return downloading;
   }
 
-  function install() {
-    if (!downloaded || !last || downloaded.version !== last.version) throw new Error('安装包尚未下载完成');
-    if (!fs.existsSync(downloaded.file)) { downloaded = null; throw new Error('安装包已不存在, 请重新下载'); }
-    d.spawnInstaller(downloaded.file);
-    d.quit();
-    return true;
+  async function install() {
+    if (installing) throw new Error('正在启动安装程序');
+    const pkg = downloaded, info = last;
+    if (!pkg || !info?.installable || pkg.version !== info.version) throw new Error('安装包尚未下载完成');
+    installing = true;
+    try {
+      function invalidate(err) {
+        if (downloaded === pkg) downloaded = null;
+        throw new Error((err.code === 'ENOENT' ? '安装包已不存在' : '安装包校验失败') + '，请重新下载');
+      }
+      const stamp = await verifyInstaller(pkg.file, info.asset).catch(invalidate);
+      await d.assertReady();
+      if (last !== info || downloaded !== pkg) throw new Error('发布信息已变化，请重新检查');
+      try {
+        if (installerStamp(pkg.file, info.asset) !== stamp) throw new Error('安装包已变更');
+      } catch (err) { invalidate(err); }
+      await d.spawnInstaller(pkg.file);
+      d.quit();
+      return true;
+    } catch (err) {
+      installing = false;
+      throw err;
+    }
   }
 
   return { check, download, install, status: () => publicInfo(last) };
@@ -189,4 +266,4 @@ function pruneAsarBackups(resourcesDir, keepCount = 2) {
   return { removed, kept };
 }
 
-module.exports = { createUpdater, compareVersions, pickAsset, isAllowedDownloadUrl, pruneAsarBackups, UPDATE_REPO };
+module.exports = { createUpdater, assertInstallReady, compareVersions, pickAsset, isAllowedDownloadUrl, pruneAsarBackups, UPDATE_REPO };

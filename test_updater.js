@@ -55,6 +55,7 @@ function makeUpdater(o = {}) {
     currentVersion: () => o.current || '1.5.5',
     edition: () => o.edition || 'full',
     tmpDir: () => tmp,
+    assertReady: async () => {},
     spawnInstaller: f => events.spawned.push(f),
     quit: () => { events.quit++; },
     now: () => 123
@@ -122,7 +123,7 @@ function stream(buf, { status = 200, headers = {}, chunk = 7 } = {}) {
     assert.strictEqual(again.file, r.file, '已下载时不重复下载');
     assert.strictEqual(events.requests.filter(x => x.startsWith('https://objects')).length, 1);
     // ---------- 5) 安装 ----------
-    assert.strictEqual(upd.install(), true);
+    assert.strictEqual(await upd.install(), true);
     assert.deepStrictEqual(events.spawned, [r.file]);
     assert.strictEqual(events.quit, 1);
   }
@@ -132,7 +133,7 @@ function stream(buf, { status = 200, headers = {}, chunk = 7 } = {}) {
     await upd.check();
     await assert.rejects(upd.download(), /sha256/);
     assert.deepStrictEqual(fs.readdirSync(tmp), [], '校验失败后不得留下任何文件 (含 .part)');
-    assert.throws(() => upd.install(), /尚未下载/, '校验失败后不能安装');
+    await assert.rejects(upd.install(), /尚未下载/, '校验失败后不能安装');
     assert.deepStrictEqual(events.spawned, []);
   }
   {   // 大小不符
@@ -173,7 +174,7 @@ function stream(buf, { status = 200, headers = {}, chunk = 7 } = {}) {
     await assert.rejects(upd.download(), /没有可安装的更新/);
     await upd.check();
     await assert.rejects(upd.download(), /没有可安装的更新/, '没有 sha256 摘要的包不能下载安装');
-    assert.throws(() => upd.install(), /尚未下载/);
+    await assert.rejects(upd.install(), /尚未下载/);
     let n = 0;
     const m = makeUpdater({ release: release({ assets: [asset(payload)] }), httpsGet: async () => { n++; return stream(payload); } });
     await m.upd.check();
@@ -192,7 +193,7 @@ function stream(buf, { status = 200, headers = {}, chunk = 7 } = {}) {
     current = release({ tag_name: 'v1.5.7', assets: [Object.assign({}, good, { name: 'Poro-Setup-1.5.7.exe', size: newer.length, digest: 'sha256:' + sha(newer) })] });
     await upd.check();
     assert.strictEqual(upd.status().downloaded, false);
-    assert.throws(() => upd.install(), /尚未下载/, '1.5.6 的安装包不能当作 1.5.7 安装');
+    await assert.rejects(upd.install(), /尚未下载/, '1.5.6 的安装包不能当作 1.5.7 安装');
     assert.deepStrictEqual(spawned, []);
   }
   {   // 安装包被删除后
@@ -200,13 +201,13 @@ function stream(buf, { status = 200, headers = {}, chunk = 7 } = {}) {
     await upd.check();
     const r = await upd.download();
     fs.unlinkSync(r.file);
-    assert.throws(() => upd.install(), /已不存在/);
+    await assert.rejects(upd.install(), /已不存在/);
   }
 
   // ---------- 6) 主进程接线 ----------
   const main = read('main/index.js');
   const preload = read('main/preload.js');
-  for (const ch of ['update:check', 'update:download', 'update:install', 'update:openPage']) {
+  for (const ch of ['update:check', 'update:download', 'update:preflight', 'update:install', 'update:openPage']) {
     const block = main.slice(main.indexOf(`ipcMain.handle('${ch}'`));
     assert.ok(main.includes(`ipcMain.handle('${ch}'`), '缺少 IPC ' + ch);
     assert.ok(/fromMainWindow\(e\)/.test(block.slice(0, 200)), ch + ' 必须校验调用来源是主窗口');
@@ -240,6 +241,7 @@ function stream(buf, { status = 200, headers = {}, chunk = 7 } = {}) {
     lolAPI: {
       checkUpdate: async () => { calls.push(['check']); return nextCheck; },
       downloadUpdate: async () => { calls.push(['download']); return { ok: true }; },
+      checkInstallReady: async () => ({ ok: true }),
       installUpdate: async () => { calls.push(['install']); return { ok: true }; },
       onUpdateProgress: cb => { ctx.__progress = cb; }
     }

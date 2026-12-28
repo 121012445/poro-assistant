@@ -30,14 +30,19 @@ function createPoller(readKey, onHotkey, options) {
   const lastFiredAt = {};
   let timer = null;
 
-  function isDown(vk) {
-    try { return (Number(readKey(vk)) & 0x8000) !== 0; }
+  function isDown(vk, detectShortPress = false) {
+    // The high bit is authoritative. On Windows the low bit may also report a
+    // tap between ticks, but another process can consume it. Only opt in for
+    // individual, non-destructive actions, never for a chord or modifier.
+    try { return (Number(readKey(vk)) & (detectShortPress ? 0x8001 : 0x8000)) !== 0; }
     catch (e) { return false; }
   }
 
   function tick() {
     for (const action of Object.keys(keys)) {
-      const pressed = keyDown(keys[action], isDown);
+      const def = keys[action];
+      const pressed = typeof def === 'number' && opts.detectShortPress
+        ? isDown(def, true) : keyDown(def, isDown);
       if (pressed && !previous[action]) {
         const timestamp = now();
         if (timestamp - (lastFiredAt[action] || -Infinity) >= debounceMs) {
@@ -51,6 +56,12 @@ function createPoller(readKey, onHotkey, options) {
 
   function start() {
     if (timer !== null) return false;
+    if (opts.detectShortPress) {
+      // Discard taps which preceded activation, including a key still held.
+      for (const [action, def] of Object.entries(keys)) {
+        if (typeof def === 'number') previous[action] = isDown(def);
+      }
+    }
     timer = setTimer(tick, intervalMs);
     if (timer && typeof timer.unref === 'function') timer.unref();
     return true;

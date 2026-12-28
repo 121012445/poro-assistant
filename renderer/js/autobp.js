@@ -16,7 +16,7 @@ function toggleAutoBP(on) {
     status.textContent = on ? '已开启' : '未开启';
     status.style.color = on ? 'var(--positive)' : '';
   }
-  saveConfig();
+  saveConfig('autoBPEnabled');
 }
 
 let premadeNotifyOn = true;
@@ -26,6 +26,14 @@ function togglePremadeNotify(on) {
   document.getElementById("premadeNotifyState").textContent = on ? "已开启" : "已关闭";
 }
 function showAutoBPConfig() {
+  // 存档恢复和撤销可能已经替换了整份名单。打开编辑器时以当前存储为准，
+  // 避免下次添加英雄时把恢复前的旧选项一起写回。
+  if (typeof safeParseStore === 'function') {
+    autoBPHeroes = safeParseStore('autoBPHeroes', {ban:[],pick:[]},
+      value => value && Array.isArray(value.ban) && Array.isArray(value.pick));
+    autoBPRules = {mode:'all',position:'all',...safeParseStore('autoBPRules', {},
+      value => value && typeof value === 'object' && !Array.isArray(value))};
+  }
   document.getElementById('autoBPModal').classList.add('show');
   const mode = document.getElementById('autoBPMode'), position = document.getElementById('autoBPPosition');
   if (mode) mode.value = autoBPRules.mode || 'all';
@@ -62,16 +70,19 @@ function addAutoBPHero(type) {
       c.name === val || (c.title || '') === val || c.id?.toLowerCase() === val.toLowerCase() ||
       (c.name || '').includes(val) || (c.title || '').includes(val)
     );
-    if (found) heroId = found.key;
+    if (found) heroId = Number(found.key);
   }
-  if (heroId && !autoBPHeroes[type].includes(heroId)) {
+  // 旧名单可能同时包含字符串编号和数字编号。保留顺序，按数字比较新项。
+  if (Number.isSafeInteger(heroId) && heroId > 0 && !autoBPHeroes[type].some(id => Number(id) === heroId)) {
     autoBPHeroes[type].push(heroId);
+    storeSet('autoBPHeroes', JSON.stringify(autoBPHeroes));
     input.value = '';
     renderAutoBPHeroList();
   }
 }
 function removeAutoBPHero(type, idx) {
   autoBPHeroes[type].splice(idx, 1);
+  storeSet('autoBPHeroes', JSON.stringify(autoBPHeroes));
   renderAutoBPHeroList();
 }
 function renderAutoBPHeroList() {

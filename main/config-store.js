@@ -14,6 +14,16 @@ const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const reserved = new Set(['__proto__','constructor','prototype', META]);
 const record = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const isHistory = k => k === 'encounters' || k.startsWith('encounters@');
+// An undo may need to reinstate an absent preference (e.g. a default hotkey).
+// Only slot-owned settings accept a null tombstone in a patch. Neither stored
+// records nor portable backups ever contain tombstones.
+const resettable = new Set((
+  'autoAccept autoAcceptDelaySec autoBPEnabled autoBPHeroes autoBPRules autoRune gsLockOn gsCameraMode premadeNotify theme uiTheme navCollapsed ' +
+  'dutyLabels augmentJournal autoHonor autoReconnect autoReturnLobby autoReturnQueue benchAlert benchOverlay bpOverlay chatLock chatLockValue chatStatusMessage ' +
+  'benchSwapMode benchClickArea benchClickPerRow spellLockOn spellLockIds compliance hexDataScope includePractice opggLoadout sideAnnounce automationModeMatrix ' +
+  'aiReviewStyle commentaryRate commentaryVolume commentaryEngine commentaryVoice commentaryStyle liveTips liveBoard gameTranslate translateTarget gtAutoMine ' +
+  'pickGuard pickGuardLockSec hotkey_f6 hotkey_f7 hotkey_f8 hotkey_f9 hotkey_f10 hotkey_f11 hotkey_duty hotkey_mark'
+).split(' '));
 const portable = new Set((
   'autoAccept autoAcceptDelaySec autoBPEnabled autoBPHeroes autoBPRules autoRune blacklist playerMarks gsLockOn premadeNotify theme ' +
   'dutyLabels augmentJournal autoHonor autoReconnect autoReturnLobby autoReturnQueue benchAlert benchOverlay bpOverlay chatLock chatLockValue chatStatusMessage ' +
@@ -39,10 +49,11 @@ function checkHistory(value) {
   }
   return Object.keys(rows).length;
 }
-function validatePairs(o) {
+function validatePairs(o, patch = false) {
   let encounters = 0;
   check(record(o) && Object.keys(o).length <= MAX_KEY_COUNT, '配置结构或数量有误');
   for (const [k,v] of Object.entries(o)) {
+    if (patch && v === null && resettable.has(k)) continue;
     check(k.length && k.length <= 256 && !reserved.has(k) && typeof v === 'string', '配置项格式有误');
     if (isHistory(k)) encounters += checkHistory(v);
   }
@@ -155,11 +166,16 @@ function createConfigStore(dir) {
   }
   async function save(changes) {
     check(current, '配置尚未就绪，已禁止覆盖');
-    validatePairs(changes);
+    validatePairs(changes, true);
     const merged = {...current.obj,...changes};
+    let changed = false, historyDirty = !current.id;
+    for (const [k,v] of Object.entries(changes)) {
+      if (v !== null) continue;
+      if (Object.hasOwn(current.obj, k)) changed = true;
+      delete merged[k];
+    }
     check(Object.keys(merged).length <= MAX_KEY_COUNT, '配置项过多');
     const settings = {}, history = {};
-    let changed = false, historyDirty = !current.id;
     for (const [k,v] of Object.entries(merged)) {
       const large = isHistory(k);
       (large ? history : settings)[k] = v;

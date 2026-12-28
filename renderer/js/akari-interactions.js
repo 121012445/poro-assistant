@@ -19,11 +19,26 @@
     }
     const target = targetId ? document.getElementById(targetId) : null;
     if (!target) return false;
+    if (page === 'tools') {
+      const input = $(window.akariToolsModal?.isOpen() ? '#akariToolsSearch' : '#toolsSearch');
+      if (input?.value) {
+        input.value = '';
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+      }
+      const card = target.closest('.tool-card');
+      if (card) card.hidden = false;
+    }
+    if (page === 'tools' || page === 'hex') {
+      for (let n = target.parentElement; n && n !== document.body; n = n.parentElement) {
+        if (n.tagName === 'DETAILS') n.open = true;
+      }
+    }
     // 高亮目标: 若目标是隐藏在 switch 里的 input, 改高亮其 .tool-row 祖先才看得见
-    const highlightEl = target.closest('.tool-row') || target;
+    const highlightEl = target.closest('.tool-row, .tool-card') || target;
     // 等一帧让 display 切换生效, 再滚动 + 高亮
     requestAnimationFrame(() => {
-      try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { target.scrollIntoView(); }
+      const anchor = target.getClientRects().length ? target : highlightEl;
+      anchor.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block:'center'});
       $$('.poro-nav-highlight').forEach(el => el.classList.remove('poro-nav-highlight'));
       highlightEl.classList.add('poro-nav-highlight');
       clearTimeout(highlightTimer);
@@ -43,6 +58,7 @@
   // ---------- 1. 命令面板 (Ctrl+K) ----------
   // 分组索引: 页面导航 / 快捷操作 / 功能设置 / 英雄 / 强化 / 最近玩家。
   // 不改动 HTML 结构, 运行时动态建索引; 上下键选择、回车执行、Esc 关闭。
+  let toolAnchor = 0;
   function buildSettingIndex() {
     const index = [];
     $$('.tools-section').forEach(sec => {
@@ -53,7 +69,18 @@
       while (node && !node.classList.contains('tools-section')) {
         if (node.classList && node.classList.contains('tool-card')) {
           const h3 = $('h3', node);
-          if (h3) index.push({ id: node.id || sec.id, title: h3.textContent.trim(), cat, group: '功能设置', action: 'nav:' + (node.id || sec.id || '') });
+          if (h3) {
+            // 未配置独立开关的工具也需要可定位的目标，不能退回到整个分区。
+            const modern = document.documentElement.dataset.glacier === 'on';
+            const toggleId = modern && $('input[type="checkbox"][id]', node)?.id;
+            if (modern && !toggleId && !node.id) {
+              let anchor;
+              do { anchor = 'poro-tool-card-' + (++toolAnchor); } while (document.getElementById(anchor));
+              node.id = anchor;
+            }
+            const to = toggleId || node.id || sec.id;
+            index.push({ id: to, title: h3.textContent.trim(), cat, group: '功能设置', action: 'nav:' + (to || '') });
+          }
         }
         node = node.nextElementSibling;
       }
@@ -61,7 +88,7 @@
     return index;
   }
 
-  function buildCommandIndex() {
+  function buildCommandIndex(homeOnly = false) {
     const index = [];
     // 页面导航
     $$('.nav-item[data-page]').forEach(a => {
@@ -70,6 +97,11 @@
       if (label) index.push({ title: label, cat: '页面', group: '页面导航', action: 'page:' + page });
     });
     // 快捷操作
+    if (document.documentElement.dataset.glacier === 'on') {
+      for (const [title, page] of [['我的画像','profile'],['成长','growth'],['玩家记忆','blacklist'],['好友','friends'],['实时对局','live'],['强化资料','hex'],['精粹炫彩','bechroma']]) {
+        index.push({title,cat:'页面',group:'页面导航',action:'page:'+page});
+      }
+    }
     const cmds = [
       ['切换深色模式', '外观', 'cmd:dark'],
       ['切换浅色模式', '外观', 'cmd:light'],
@@ -118,7 +150,7 @@
     for (const [title,cat,dest,alias] of destinations) {
       index.push({title,cat,alias,group:'快捷操作',action:'go:'+dest});
     }
-    for (const item of window.PoroMoments?.search?.() || []) index.push(item);
+    if (!homeOnly) for (const item of window.PoroMoments?.search?.() || []) index.push(item);
     // 英雄（按中文名去重；allChampions 与 champNumMap 常有重叠）
     try {
       const seenName = new Set();
@@ -136,6 +168,8 @@
         index.push({ title: cn, cat: '英雄', group: '英雄', action: 'champ:' + (c.id || id) });
       });
     } catch (e) {}
+    // 首页已有完整的玩家索引。输入时不再读取对局标记或构建最近玩家、强化列表。
+    if (homeOnly) return index;
     // 强化
     try {
       Object.values(window.PORO_AUG_META || {}).forEach(a => {
@@ -231,19 +265,29 @@
       else window.showToast?.('暂无可复盘的战绩，请先载入对局。');
     }
   }
-  function runCommand(hit) {
+  function runCommand(hit, owner = searchOwner) {
     if (!hit) return;
-    if (searchOwner !== currentOwner()) {closeSearch();openSearch();return;}
+    if (owner !== currentOwner()) {closeSearch();openSearch();return;}
     closeSearch();
     const a = hit.action || '';
     try {
       if (a==='moment') window.PoroMoments.play(hit.gid,hit.server,hit.sec);
       else if (a.startsWith('go:')) navigate(a.slice(3));
-      else if (a.startsWith('page:')) window.switchPage(a.slice(5));
+      else if (a.startsWith('page:')) {
+        let page = a.slice(5);
+        if (page === 'friends' || page === 'blacklist') {
+          window._pmTab = page === 'friends' ? 'friends' : 'memory';
+          page = 'blacklist';
+        }
+        // 首页和全局搜索的点击及回车都是用户明确选择的页面。
+        window.switchPage(page, 'manual');
+      }
       else if (a.startsWith('nav:')) window.poroNavigateTo('tools', a.slice(4));
       else if (a.startsWith('champ:')) {
         const key = a.slice(6);
-        if (key && typeof window.showChampionDetail === 'function') {
+        if (key && document.documentElement.dataset.glacier === 'on' && window.PoroGlacierHeroes?.open) {
+          window.PoroGlacierHeroes.open(key);
+        } else if (key && typeof window.showChampionDetail === 'function') {
           window.switchPage('champions');
           window.showChampionDetail(key);
         }
@@ -262,12 +306,8 @@
         if (typeof window.pickThemeMood === 'function') window.pickThemeMood(a.slice(5));
       } else if (a.startsWith('cmd:density:')) {
         const v = a.slice(12);
-        try { localStorage.setItem('poroHomeRowDensity', v); } catch (e) {}
         window.switchPage('home');
-        setTimeout(() => {
-          const panel = document.getElementById('playerPanel');
-          if (panel) $$('.hr-matches, .home-games', panel).forEach(el => { el.dataset.density = v; });
-        }, 150);
+        window.poroHomeRows.set(v);
       } else if (a.startsWith('cmd:uidensity:')) {
         const v = a.slice(14);
         if (typeof window.poroSetUiDensity === 'function') window.poroSetUiDensity(v);
@@ -331,15 +371,19 @@
     visibleHits = sections.flatMap(([,items])=>items);
     if (activeHit >= visibleHits.length) activeHit = 0;
     if (!visibleHits.length) { box.innerHTML = '<div class="poro-search-hint">没有匹配结果，可搜索好友、标记、开箱或浮窗</div>'; return; }
+    // 当前设置与上下键高亮彼此独立。运行命令前不改变当前标记。
+    const uiChoice = 'cmd:uidensity:' + window.poroGetUiDensity?.();
+    const rowChoice = 'cmd:density:' + window.poroHomeRows?.read();
     let html = '';
     let idx = 0;
     sections.forEach(([g,items]) => {
       html += '<div class="poro-search-group">' + escapeHtml(g) + '</div>';
       items.forEach(x => {
         const on = idx === activeHit;
-        html += '<button type="button" class="poro-search-item' + (on ? ' is-active is-first' : '') + '" data-idx="' + idx + '">'
+        const current = x.action === uiChoice || x.action === rowChoice;
+        html += '<button type="button" class="poro-search-item' + (on ? ' is-active is-first' : '') + '" data-idx="' + idx + '"' + (current ? ' aria-current="true"' : '') + '>'
           + '<span class="poro-search-item-title">' + escapeHtml(x.title) + '</span>'
-          + (x.cat ? '<span class="poro-search-item-cat">' + escapeHtml(x.cat) + '</span>' : '')
+          + (x.cat ? '<span class="poro-search-item-cat">' + (current ? '<strong>✓ 当前</strong> · ' : '') + escapeHtml(x.cat) + '</span>' : '')
           + '</button>';
         idx++;
       });
@@ -380,6 +424,28 @@
   }
   window.addEventListener('poro:scope-changed',()=>{closeSearch();previous=null;});
   window.poroOpenSearch = openSearch;
+
+  // 只向首页暴露本次匹配的展示文本与执行闭包，动作不经过 HTML 属性或输入值。
+  window.poroFindHomeCommands = function (raw) {
+    const q = String(raw || '').trim().toLowerCase();
+    if (!q || q.length > 64 || /[#＃﹟]/.test(q)) return [];
+    const owner = currentOwner();
+    const hits = [];
+    for (const hit of buildCommandIndex(true)) {
+      const hero = hit.group === '英雄';
+      const words = [hit.title, ...(hit.alias || '').split(' ')];
+      if (hero) words.push(hit.cat, hit.action.slice(6));
+      const names = words.filter(Boolean).map(v => v.toLowerCase());
+      const rank = names[0] === q ? 4 : names.includes(q) ? 3 :
+        names.some(v => v.startsWith(q)) ? 2 : names.some(v => v.includes(q)) ? 1 : 0;
+      if (!rank) continue;
+      // 更改设置的命令必须手动选择，避免输入同名玩家时误触。
+      const direct = rank >= 3 && /^(champ|page|go|nav):/.test(hit.action);
+      const label = hero && hit.cat !== '英雄' ? hit.title + ' · ' + hit.cat : hit.title;
+      hits.push({rank, direct, label, group: hit.group, run: () => runCommand(hit, owner)});
+    }
+    return hits.sort((a,b) => b.rank - a.rank).slice(0,5);
+  };
 
   document.addEventListener('keydown', (e) => {
     // Ctrl+K / Cmd+K 唤出; 避开正在输入的元素之外的冲突
@@ -435,12 +501,13 @@
     sidebar.appendChild(handle);
     try {
       const saved = Number(localStorage.getItem('poro.sidebarWidth'));
-      if (saved >= 160 && saved <= 320) document.documentElement.style.setProperty('--poro-sidebar-width', saved + 'px');
+      if (saved >= 120 && saved <= 320) document.documentElement.style.setProperty('--poro-sidebar-width', saved + 'px');
     } catch (e) {}
     let dragging = false, startX = 0, startW = 0;
     const onMove = (e) => {
       if (!dragging) return;
-      const w = Math.max(160, Math.min(320, startW + e.clientX - startX));
+      const modern = document.documentElement.dataset.glacier === 'on';
+      const w = Math.max(modern ? 120 : 160, Math.min(modern ? 240 : 320, startW + e.clientX - startX));
       document.documentElement.style.setProperty('--poro-sidebar-width', w + 'px');
     };
     const onUp = () => {
@@ -498,13 +565,14 @@
     card.className = 'tool-card span-all';
     card.innerHTML =
       '<h3>浮窗一览</h3>' +
-      '<p>下列浮窗的开关分散在工具箱各处，点击可直达对应设置。</p>' +
+      '<p>管理浮窗位置，或前往备战区、BP 建议和聊天翻译的开关。</p>' +
+      '<details class="tool-more tool-extra"><summary>浮窗开关</summary>' +
       '<div class="tool-row"><span>备战区换人浮窗</span>' +
         '<button type="button" class="btn-secondary" data-nav-target="benchOverlayToggle">前往设置</button></div>' +
       '<div class="tool-row"><span>BP 建议浮窗</span>' +
         '<button type="button" class="btn-secondary" data-nav-target="bpOverlayToggle">前往设置</button></div>' +
       '<div class="tool-row"><span>游戏内聊天翻译</span>' +
-        '<button type="button" class="btn-secondary" data-nav-target="gameTranslateToggle">前往设置</button></div>';
+        '<button type="button" class="btn-secondary" data-nav-target="gameTranslateToggle">前往设置</button></div></details>';
     sec.parentNode.insertBefore(card, sec.nextSibling);
     $$('button[data-nav-target]', card).forEach(btn => {
       btn.addEventListener('click', () => window.poroNavigateTo('tools', btn.getAttribute('data-nav-target')));

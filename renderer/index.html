@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#fafafa">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://d392eissrffsyf.cloudfront.net https://game.gtimg.cn https://ossweb-img.qq.com; connect-src 'self' https://ddragon.leagueoflegends.com https://raw.communitydragon.org; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <title>Poro - 英雄联盟</title>
+<style>@layer glacierShell;</style>
+<script>
+  try {
+    document.documentElement.dataset.glacier = localStorage.getItem('poroUiPhase1V1') === '0' ? 'off' : 'on';
+  } catch { document.documentElement.dataset.glacier = 'off'; }
+</script>
+<script src="js/ui-density.js?v=1740"></script>
 <link rel="stylesheet" href="css/style.css?v=202612260358">
 <link rel="stylesheet" href="css/extras.css?v=202612260358">
 <link rel="stylesheet" href="css/dark.css?v=202612260358">
@@ -24,18 +31,18 @@
 <link rel="stylesheet" href="css/poro-1720.css?v=202612260358">
 <link rel="stylesheet" href="css/akari-polish.css?v=202612260358">
 <link rel="stylesheet" href="css/commercial-ui.css?v=202612260358">
-<link rel="stylesheet" href="css/akari-interactions.css?v=202612260358">
+<link rel="stylesheet" href="css/akari-interactions.css?v=1740tools1">
 <link rel="stylesheet" href="css/akari-layout.css?v=202612260358">
 <link rel="stylesheet" href="css/akari-tools-modal.css?v=202612260358">
 <link rel="stylesheet" href="css/akari-home.css?v=202612260358">
 <link rel="stylesheet" href="css/regression-fix.css?v=202612260358">
 <link rel="stylesheet" href="css/hex-champ-picker.css?v=202612260358">
 <link rel="stylesheet" href="css/season-honor.css?v=202612260358">
-<link rel="stylesheet" href="css/theme-moods.css?v=202612260358">
+<link rel="stylesheet" href="css/theme-moods.css?v=1740t1">
 <link rel="stylesheet" href="css/home-redesign.css?v=202612260358">
 <link rel="stylesheet" href="css/home-polish.css?v=202612260358">
 <link rel="stylesheet" href="css/home-analytics.css?v=202612260358">
-<link rel="stylesheet" href="css/home-batch3.css?v=202612260358">
+<link rel="stylesheet" href="css/home-batch3.css?v=1740">
 <link rel="stylesheet" href="css/poro-resilience.css?v=202612260358">
 <link rel="stylesheet" href="css/poro-next.css?v=202612260358">
 <link rel="stylesheet" href="css/poro-p2.css?v=202612260358">
@@ -47,12 +54,20 @@
 <link rel="stylesheet" href="css/poro-ui-v2.css?v=202612270625">
 <link rel="stylesheet" href="css/poro-ui-phase1.css?v=202612271352">
 <link rel="stylesheet" href="css/poro-ui-phase2.css?v=202612272330">
-<link rel="stylesheet" href="css/poro-ui-phase3.css?v=202612280318">
-<link rel="stylesheet" href="css/poro-glacier.css?v=202612280358">
+<link rel="stylesheet" href="css/poro-ui-phase3.css?v=1740">
+<link rel="stylesheet" href="css/poro-glacier.css?v=1740t1">
 <link rel="stylesheet" href="css/desk.css?v=1">
 <link rel="stylesheet" href="css/match-studio.css?v=1">
 <link rel="stylesheet" href="css/poro-flow.css?v=1">
 <link rel="stylesheet" href="css/poro-play.css?v=1">
+<link rel="stylesheet" href="css/home-priority.css?v=1">
+<link rel="stylesheet" href="css/home-drawer.css?v=1">
+<link rel="stylesheet" href="css/glacier-shell.css?v=1740status1">
+<link rel="stylesheet" href="css/glacier-history.css?v=2026122901">
+<link rel="stylesheet" href="css/glacier-tools.css?v=1740tools1">
+<link rel="stylesheet" href="css/glacier-live.css?v=2026122901">
+<link rel="stylesheet" href="css/glacier-players.css?v=2026122901">
+<link rel="stylesheet" href="css/glacier-heroes.css?v=2026122901">
 </head>
 <body>
 
@@ -130,7 +145,7 @@
       <span class="sidebar-status-pill" id="homeStatusPill">检查中</span>
       <!-- 原先并列两个按钮都跳工具箱, 176px 宽下必然横向溢出且功能重复, 合并为一个主按钮 -->
       <div class="sidebar-status-actions"><button type="button" id="homeStatusPrimary">打开工具箱</button></div>
-      <div class="sidebar-status-actions"><button type="button" onclick="switchPage('tools'); setTimeout(() => document.getElementById('diagnosticsOutput')?.scrollIntoView({behavior:'smooth', block:'center'}), 120)">打开诊断</button></div>
+      <div class="sidebar-status-actions"><button type="button" onclick="poroNavigateTo('tools', 'diagnosticsOutput')">打开诊断</button></div>
       <div class="sidebar-status-log" id="automationLogSummary">暂无自动化记录</div>
       <button class="sidebar-status-reconnect" type="button" onclick="stopPoroAutomation()">停止全部自动化</button>
       <button class="sidebar-status-reconnect" type="button" onclick="reconnectLcu()">重新检测客户端</button>
@@ -307,17 +322,20 @@
       <div class="tools-section" id="tools-sec-auto" data-cat="自动化">自动化</div>
       <div class="tool-card">
         <h3>自动接受对局</h3>
-        <p>检测到匹配弹窗时自动接受。设置会保存, 重启后自动恢复。</p>
+        <p>检测到匹配弹窗时自动接受，可设置 0 至 10 秒的延迟。</p>
         <div class="tool-row">
           <span id="readyCheckState" class="tool-state">已关闭</span>
           <label class="switch"><input type="checkbox" id="autoAcceptToggle" onchange="toggleAutoAccept(this.checked)"><span class="slider"></span></label>
         </div>
-        <div class="tool-row" style="font-size:12px;">
-          <label for="autoAcceptDelay" style="color:var(--text-muted);white-space:nowrap;">接受延迟</label>
-          <input type="range" id="autoAcceptDelay" min="0" max="10" step="1" value="0" oninput="setAutoAcceptDelay(this.value)" style="flex:1;" aria-label="自动接受延迟秒数">
-          <span id="autoAcceptDelayValue" class="tool-state" style="min-width:38px;text-align:right;">立即</span>
-        </div>
-        <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">延迟几秒再点接受，避免秒接受暴露排位意图。默认「立即」与原来一致。</p>
+        <details class="tool-more tool-extra">
+          <summary>接受延迟</summary>
+          <div class="tool-row" style="font-size:12px;">
+            <label for="autoAcceptDelay" style="color:var(--text-muted);white-space:nowrap;">接受延迟</label>
+            <input type="range" id="autoAcceptDelay" min="0" max="10" step="1" value="0" oninput="setAutoAcceptDelay(this.value)" style="flex:1;" aria-label="自动接受延迟秒数">
+            <span id="autoAcceptDelayValue" class="tool-state" style="min-width:38px;text-align:right;">立即</span>
+          </div>
+          <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">延迟几秒再点接受，避免秒接受暴露排位意图。默认「立即」与原来一致。</p>
+        </details>
       </div>
       <div class="tool-card">
         <h3>自动 BP (禁/选)</h3>
@@ -330,20 +348,24 @@
       </div>
       <div class="tool-card">
         <h3>自动符文与出装</h3>
-        <p>锁定英雄后自动配置。优先恢复你保存过的符文记忆，否则按 OP.GG 当前模式的推荐 (峡谷按分路，大乱斗/海斗/无限火力不分路)；OP.GG 不可用时退回原轮换规则。</p>
+        <p>锁定英雄后优先使用已保存的符文，否则按当前模式使用 OP.GG 推荐。</p>
         <div class="tool-row">
           <span id="autoRuneStatus" class="tool-state">未开启</span>
           <label class="switch"><input type="checkbox" id="autoRuneToggle" onchange="toggleAutoRune(this.checked)"><span class="slider"></span></label>
         </div>
-        <div class="tool-row opgg-loadout-options">
-          <label><input type="checkbox" id="opggLoadout_runes" checked onchange="setOpggLoadoutOption('runes', this.checked)"> 按 OP.GG 设置符文</label>
-          <label><input type="checkbox" id="opggLoadout_spells" onchange="setOpggLoadoutOption('spells', this.checked)"> 召唤师技能</label>
-          <label><input type="checkbox" id="opggLoadout_items" checked onchange="setOpggLoadoutOption('items', this.checked)"> 写入装备方案</label>
-        </div>
+        <details class="tool-more tool-extra">
+          <summary>配置项目</summary>
+          <p>峡谷按分路推荐，大乱斗、海斗和无限火力不分路。推荐不可用时沿用原轮换规则。</p>
+          <div class="tool-row opgg-loadout-options">
+            <label><input type="checkbox" id="opggLoadout_runes" checked onchange="setOpggLoadoutOption('runes', this.checked)"> 按 OP.GG 设置符文</label>
+            <label><input type="checkbox" id="opggLoadout_spells" onchange="setOpggLoadoutOption('spells', this.checked)"> 召唤师技能</label>
+            <label><input type="checkbox" id="opggLoadout_items" checked onchange="setOpggLoadoutOption('items', this.checked)"> 写入装备方案</label>
+          </div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>对局结束自动点赞</h3>
-        <p>结算时从本局真人队友（不含自己和人机）里随机选一位、随机选一种称赞。若你已手动点过或没有可用票数则不动作；同一局只点一次。</p>
+        <p>结算时随机称赞一名真人队友。手动点赞后或没有票时跳过，每局最多一次。</p>
         <div class="tool-row">
           <span class="tool-state">随机延迟后执行</span>
           <label class="switch"><input type="checkbox" id="autoHonorToggle" onchange="toggleAutoHonor(this.checked)"><span class="slider"></span></label>
@@ -351,7 +373,7 @@
       </div>
       <div class="tool-card">
         <h3>掉线自动重连</h3>
-        <p>对局中掉线、客户端出现「重新连接」时自动点击重连。失败最多重试 4 次，之后提示你手动处理。</p>
+        <p>对局中掉线时自动重连，最多重试 4 次。失败后提示手动处理。</p>
         <div class="tool-row">
           <span class="tool-state">掉线时触发</span>
           <label class="switch"><input type="checkbox" id="autoReconnectToggle" onchange="toggleAutoReconnect(this.checked)"><span class="slider"></span></label>
@@ -359,21 +381,21 @@
       </div>
       <div class="tool-card">
         <h3>对局结束自动化</h3>
-        <p>结算后自动创建同模式房间（开黑车队需重新邀请），可选立即自动排队。人机/训练模式同样生效。</p>
-        <div class="tool-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-          <label class="switch-row"><input type="checkbox" id="autoReturnLobbyToggle" onchange="toggleAutoReturnLobby(this.checked)"> 结束后自动返回房间</label>
-          <label class="switch-row" id="autoReturnQueueRow" style="padding-left:22px;display:none;"><input type="checkbox" id="autoReturnQueueToggle" onchange="toggleAutoReturnQueue(this.checked)"> 返回后自动开始排队</label>
+        <p>结算后返回同模式房间，可继续排队。组队需重新邀请，人机和训练模式也适用。</p>
+        <div class="tool-row">
+          <label class="switch-row"><input type="checkbox" id="autoReturnLobbyToggle" onchange="toggleAutoReturnLobby(this.checked)"> 自动返回房间</label>
+          <label class="switch-row" id="autoReturnQueueRow" style="display:none;"><input type="checkbox" id="autoReturnQueueToggle" onchange="toggleAutoReturnQueue(this.checked)"> 返回后自动排队</label>
         </div>
       </div>
       <div class="tools-section" id="tools-sec-pick" data-cat="选人与对局辅助">选人与对局辅助</div>
       <div class="tool-card">
         <h3>选人助手浮窗（克制关系 / 阵容 BP）</h3>
-        <p>排位/征召选人时自动贴在客户端旁边，实时给出各空位候选、推荐 Pick/Ban 与克制关系。</p>
+        <p>排位或征召选人时，在客户端旁显示候选英雄、禁选建议和克制关系。</p>
         <div class="tool-row">
           <span id="bpOverlayState" class="tool-state">已开启（选人时浮在客户端旁边）</span>
           <label class="switch"><input type="checkbox" id="bpOverlayToggle" onchange="toggleBpOverlay(this.checked)"><span class="slider"></span></label>
         </div>
-        <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>内容与原「克制关系」页一致（1.6.70 起全部收归浮窗）。浮窗可拖动并记忆位置；标题栏 × 只收起本局，下次进选人自动恢复。客户端最大化时会自动贴靠右缘。</p></div></details>
+        <details class="tool-more tool-extra"><summary>使用说明</summary><div class="tool-help-body"><p>内容与原「克制关系」页一致（1.6.70 起全部收归浮窗）。浮窗可拖动并记忆位置；标题栏 × 只收起本局，下次进选人自动恢复。客户端最大化时会自动贴靠右缘。</p></div></details>
       </div>
       <div class="tool-card">
         <h3>备战区助手（大乱斗 / 海斗）</h3>
@@ -382,25 +404,28 @@
           <span id="benchAlertState" class="tool-state">已关闭</span>
           <label class="switch"><input type="checkbox" id="benchAlertToggle" onchange="toggleBenchAlert(this.checked)"><span class="slider"></span></label>
         </div>
-        <div class="tool-row">
-          <span class="tool-state">选人浮窗（浮在客户端旁边，免切窗口换英雄）</span>
-          <label class="switch"><input type="checkbox" id="benchOverlayToggle" onchange="toggleBenchOverlay(this.checked)"><span class="slider"></span></label>
-        </div>
-        <p style="color:var(--text-muted);font-size:11px;margin:2px 0 4px;">换人统一走客户端接口（与 Akari 一致，点浮窗英雄卡片即可换），稳定可靠、无需校准。</p>
-        <div class="tool-row">
-          <span class="tool-state">自动换心愿英雄 <small id="benchAutoGrabState" style="color:var(--text-muted)">已关闭</small></span>
-          <label class="switch"><input type="checkbox" id="benchAutoGrabToggle" onchange="toggleBenchAutoGrab(this.checked)"><span class="slider"></span></label>
-        </div>
-        <div class="tool-row" style="flex-wrap:wrap;gap:6px;">
-          <input type="text" id="benchWishInput" placeholder="心愿英雄（逗号分隔，越靠前优先级越高），如：亚索, 提莫, 金克丝" style="flex:1 1 200px;min-width:0;">
-          <button class="btn-secondary" onclick="saveBenchWishInput()" style="font-size:11px;">保存心愿</button>
-          <button class="btn-secondary" onclick="benchQuickSwap()" style="font-size:11px;">一键秒换</button>
-        </div>
-        <div id="benchWishState" class="tool-state" style="color:var(--text-muted)">未设置心愿英雄</div>
-        <p style="color:var(--text-muted);font-size:11px;margin:2px 0 0;">自动换（Akari 式）：开启后选人阶段持续监听备战席，心愿英雄一出现就按优先级自动换过去，卡保护期自动重试，全程不用点窗。已经拿着心愿则只在更高优先级心愿出现时升级。</p>
-        <div id="benchSwapState" class="tool-state bench-swap-state"></div>
-        <div id="benchDiag" class="tool-state bench-diag"></div>
-        <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>英雄列表在选人浮窗展示与点击；助手直接向客户端发起换人请求（备选池无冷却，仅刚被骰子重随进备战席的英雄有官方 3 秒保护期，被拒后自动在到期瞬间重试）。这与 Akari 的 bench/swap 接口方案一致：浮窗贴客户端侧边、不挡备战区，点英雄卡片即换。</p><p>一键秒换：点按钮立刻抢心愿列表里第一个当前可换的英雄（未设心愿则抢列表第一个）。自动换：默认关闭，开启后选人阶段持续监听备战席，按心愿优先级自动换到最想要的英雄；已拿着心愿时只在更高优先级心愿出现时升级，不降级；卡保护期自动重试（与 Akari 的无 CD 换人思路一致）。</p><p>换人统一走客户端接口，稳定可靠、无需坐标校准。受合规模式门禁限制。</p><p>⚠ 保护期由服务器判定，助手不尝试缩短；请自行确认所在服务器规则与账号风险。</p></div></details>
+        <details class="tool-more tool-extra">
+          <summary>浮窗与心愿</summary>
+          <div class="tool-row">
+            <span class="tool-state">选人浮窗（浮在客户端旁边，免切窗口换英雄）</span>
+            <label class="switch"><input type="checkbox" id="benchOverlayToggle" onchange="toggleBenchOverlay(this.checked)"><span class="slider"></span></label>
+          </div>
+          <p style="color:var(--text-muted);font-size:11px;margin:2px 0 4px;">点击浮窗里的英雄卡片即可通过客户端换人，无需校准。</p>
+          <div class="tool-row">
+            <span class="tool-state">自动换心愿英雄 <small id="benchAutoGrabState" style="color:var(--text-muted)">已关闭</small></span>
+            <label class="switch"><input type="checkbox" id="benchAutoGrabToggle" onchange="toggleBenchAutoGrab(this.checked)"><span class="slider"></span></label>
+          </div>
+          <div class="tool-row" style="flex-wrap:wrap;gap:6px;">
+            <input type="text" id="benchWishInput" placeholder="心愿英雄（逗号分隔，越靠前优先级越高），如：亚索, 提莫, 金克丝" style="flex:1 1 200px;min-width:0;">
+            <button class="btn-secondary" onclick="saveBenchWishInput()" style="font-size:11px;">保存心愿</button>
+            <button class="btn-secondary" onclick="benchQuickSwap()" style="font-size:11px;">一键秒换</button>
+          </div>
+          <div id="benchWishState" class="tool-state" style="color:var(--text-muted)">未设置心愿英雄</div>
+          <p style="color:var(--text-muted);font-size:11px;margin:2px 0 0;">开启后按心愿列表的顺序自动换人。已选到心愿英雄时，只会换成优先级更高的英雄。遇到保护期会在到期后重试。</p>
+          <div id="benchSwapState" class="tool-state bench-swap-state"></div>
+          <div id="benchDiag" class="tool-state bench-diag"></div>
+          <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>英雄列表在选人浮窗展示与点击；助手直接向客户端发起换人请求（备选池无冷却，仅刚被骰子重随进备战席的英雄有官方 3 秒保护期，被拒后自动在到期瞬间重试）。浮窗贴客户端侧边、不挡备战区，点英雄卡片即换。</p><p>一键秒换：点按钮立刻抢心愿列表里第一个当前可换的英雄（未设心愿则抢列表第一个）。自动换：默认关闭，开启后选人阶段持续监听备战席，按心愿优先级自动换到最想要的英雄；已拿着心愿时只在更高优先级心愿出现时升级，不降级；卡保护期自动重试。</p><p>换人统一走客户端接口，稳定可靠、无需坐标校准。受合规模式门禁限制。</p><p>⚠ 保护期由服务器判定，助手不尝试缩短；请自行确认所在服务器规则与账号风险。</p></div></details>
+        </details>
       </div>
       <div class="tool-card">
         <h3>选人保底（防超时随机）</h3>
@@ -409,15 +434,18 @@
           <span id="pickGuardState" class="tool-state">已关闭</span>
           <label class="switch"><input type="checkbox" id="pickGuardToggle" onchange="togglePickGuard(this.checked)"><span class="slider"></span></label>
         </div>
-        <div class="tool-row">
-          <select id="pickGuardLock" class="tool-select" onchange="setPickGuardLock(this.value)">
-            <option value="0">超时锁定: 关（只补悬停，推荐）</option>
-            <option value="5">超时锁定: 剩余 5 秒</option>
-            <option value="8">超时锁定: 剩余 8 秒</option>
-            <option value="12">超时锁定: 剩余 12 秒</option>
-          </select>
-        </div>
-        <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>英雄来源优先读取「自动 BP」的出战英雄池；为空时按客户端英雄熟练度前 10 自动补位。</p><p>⚠ 默认只补悬停不锁定；开启「超时锁定」后会在倒计时临近时自动锁死，请先确认顺位。</p></div></details>
+        <details class="tool-more tool-extra">
+          <summary>锁定设置</summary>
+          <div class="tool-row">
+            <select id="pickGuardLock" class="tool-select" onchange="setPickGuardLock(this.value)">
+              <option value="0">超时锁定: 关（只补悬停，推荐）</option>
+              <option value="5">超时锁定: 剩余 5 秒</option>
+              <option value="8">超时锁定: 剩余 8 秒</option>
+              <option value="12">超时锁定: 剩余 12 秒</option>
+            </select>
+          </div>
+          <details class="tool-help-fold"><summary>机制与说明</summary><div class="tool-help-body"><p>英雄来源优先读取「自动 BP」的出战英雄池；为空时按客户端英雄熟练度前 10 自动补位。</p><p>⚠ 默认只补悬停不锁定；开启「超时锁定」后会在倒计时临近时自动锁死，请先确认顺位。</p></div></details>
+        </details>
       </div>
       <div class="tool-card">
         <h3>组队提示</h3>
@@ -426,132 +454,144 @@
           <span id="premadeNotifyState" class="tool-state">已开启</span>
           <label class="switch"><input type="checkbox" id="premadeNotifyToggle" checked onchange="togglePremadeNotify(this.checked)"><span class="slider"></span></label>
         </div>
-        <div class="tool-row">
-          <label class="switch-row"><input type="checkbox" id="sideAnnounceToggle" onchange="toggleSideAnnounce(this.checked)"> 选人时向队伍聊天发送红蓝方提示</label>
-        </div>
+        <details class="tool-more tool-extra">
+          <summary>阵营提示</summary>
+          <div class="tool-row">
+            <label class="switch-row"><input type="checkbox" id="sideAnnounceToggle" onchange="toggleSideAnnounce(this.checked)"> 选人时向队伍聊天发送红蓝方提示</label>
+          </div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>对局提示</h3>
-        <p>对局中播报三类局面信息: 对面成装进度、你所在对位的经济差、十分钟补刀。经济按装备原价加补刀折金估算, 只用于双方相对比较; 位置无法确定时不做对位比较, 也不会给出数字。</p>
+        <p>语音播报对面成装、对位经济差和十分钟补刀。可单独选择播报项目。</p>
         <div class="tool-row" style="display:flex;align-items:center;gap:12px;">
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;"><input type="checkbox" id="liveTipsMaster" onchange="toggleLiveTipsMaster(this.checked)"> 对局提示语音</label>
           <span id="liveTipsState" class="tool-state">已关闭</span>
         </div>
-        <div class="tool-row" style="gap:12px;flex-wrap:wrap;">
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" id="tipItemSpike" onchange="setLiveTip('itemSpike', this.checked)"> 对面成装</label>
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" id="tipMatchup" onchange="setLiveTip('matchup', this.checked)"> 对位经济</label>
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" id="tipCreep10" onchange="setLiveTip('creep10', this.checked)"> 十分钟补刀</label>
-        </div>
-        <div class="tool-row" style="gap:8px;">
-          <select id="voiceEngine" class="tool-select" onchange="setVoiceOption('engine', this.value)">
-            <option value="online">语音: 神经语音 (推荐)</option>
-            <option value="local">语音: 本机 (离线)</option>
-          </select>
-          <select id="voiceStyle" class="tool-select" onchange="setVoiceOption('style', this.value)">
-            <option value="soft">语气: 柔和</option>
-            <option value="clear">语气: 原声</option>
-            <option value="deep">语气: 深沉</option>
-          </select>
-        </div>
-        <div class="tool-row" style="gap:8px;">
-          <select id="voiceRate" class="tool-select" onchange="setVoiceOption('rate', this.value)">
-            <option value="0.85">语速: 慢</option>
-            <option value="1">语速: 正常</option>
-            <option value="1.15">语速: 快</option>
-          </select>
-          <select id="voiceVoice" class="tool-select" onchange="setVoiceOption('voice', this.value)"></select>
-        </div>
-        <div class="tool-row" style="gap:8px;">
-          <span class="tool-state">音量</span>
-          <input type="range" id="voiceVolume" min="0" max="100" step="5" value="90" oninput="setVoiceOption('volume', this.value)" style="flex:1">
-          <button class="btn-secondary" onclick="testVoice()" style="font-size:12px;">试听</button>
-        </div>
-        <p id="liveTipsHint" class="tool-state" style="margin-top:6px;">未开启</p>
-        <div class="tool-row">
-          <label class="switch-row"><input type="checkbox" id="liveBoardToggle" checked onchange="toggleLiveBoard(this.checked)"> F9 战报浮窗里显示本局经济与对位</label>
-          <button class="btn-secondary" type="button" data-pf-preview>浮窗试摆</button>
-        </div>
+        <details class="tool-more tool-extra">
+          <summary>语音与战报</summary>
+          <p>对局中播报三类局面信息: 对面成装进度、你所在对位的经济差、十分钟补刀。经济按装备原价加补刀折金估算, 只用于双方相对比较; 位置无法确定时不做对位比较, 也不会给出数字。</p>
+          <div class="tool-row" style="gap:12px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" id="tipItemSpike" onchange="setLiveTip('itemSpike', this.checked)"> 对面成装</label>
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" id="tipMatchup" onchange="setLiveTip('matchup', this.checked)"> 对位经济</label>
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" id="tipCreep10" onchange="setLiveTip('creep10', this.checked)"> 十分钟补刀</label>
+          </div>
+          <div class="tool-row" style="gap:8px;">
+            <select id="voiceEngine" class="tool-select" onchange="setVoiceOption('engine', this.value)">
+              <option value="online">语音: 神经语音 (推荐)</option>
+              <option value="local">语音: 本机 (离线)</option>
+            </select>
+            <select id="voiceStyle" class="tool-select" onchange="setVoiceOption('style', this.value)">
+              <option value="soft">语气: 柔和</option>
+              <option value="clear">语气: 原声</option>
+              <option value="deep">语气: 深沉</option>
+            </select>
+          </div>
+          <div class="tool-row" style="gap:8px;">
+            <select id="voiceRate" class="tool-select" onchange="setVoiceOption('rate', this.value)">
+              <option value="0.85">语速: 慢</option>
+              <option value="1">语速: 正常</option>
+              <option value="1.15">语速: 快</option>
+            </select>
+            <select id="voiceVoice" class="tool-select" onchange="setVoiceOption('voice', this.value)"></select>
+          </div>
+          <div class="tool-row" style="gap:8px;">
+            <span class="tool-state">音量</span>
+            <input type="range" id="voiceVolume" min="0" max="100" step="5" value="90" oninput="setVoiceOption('volume', this.value)" style="flex:1">
+            <button class="btn-secondary" onclick="testVoice()" style="font-size:12px;">试听</button>
+          </div>
+          <p id="liveTipsHint" class="tool-state" style="margin-top:6px;">未开启</p>
+          <div class="tool-row">
+            <label class="switch-row"><input type="checkbox" id="liveBoardToggle" checked onchange="toggleLiveBoard(this.checked)"> F9 战报浮窗里显示本局经济与对位</label>
+            <button class="btn-secondary" type="button" data-pf-preview>浮窗试摆</button>
+          </div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>外服聊天翻译</h3>
         <div class="gt-setup-tip" id="gtSetupTip">
-          <div class="gt-setup-head">⚠ 首次使用：先把游戏画面设成「无边框」</div>
-          <div class="gt-setup-body">游戏里按 <b>ESC</b> → 设置 → <b>画面</b> → 「窗口模式」选 <b>无边框</b>（选「窗口」也行）。<br>
-            独占全屏时 Windows 不合成其它窗口，浮窗永远压不上去 —— 这是系统限制，不是功能没生效。</div>
+          <div class="gt-setup-head">窗口模式请选择「无边框」或「窗口」。独占全屏下看不到浮窗。默认会向队友补发译文。</div>
         </div>
-        <p>对局中双向实时翻译：队友外语自动译成中文悬浮显示，自己打的中文可自动译成外语补发给队友。</p>
         <div class="tool-row">
           <span id="gameTranslateState" class="tool-state">已关闭</span>
           <label class="switch"><input type="checkbox" id="gameTranslateToggle" onchange="toggleGameTranslate(this.checked)"><span class="slider"></span></label>
         </div>
-        <div class="tool-row">
-          <label class="switch-row"><input type="checkbox" id="gtAutoMineToggle" checked onchange="toggleGtAutoMine(this.checked)"><span>我在游戏里打的<b>中文</b>自动翻成外语，补发一条给队友（不用切窗口）</span></label>
-        </div>
-        <div class="tool-row">
-          <select id="translateTarget" class="tool-select" onchange="setTranslateTarget(this.value)">
-            <option value="en">发送翻译成: 英语</option>
-            <option value="ja">发送翻译成: 日语</option>
-            <option value="ko">发送翻译成: 韩语</option>
-            <option value="es">发送翻译成: 西班牙语</option>
-            <option value="pt">发送翻译成: 葡萄牙语</option>
-            <option value="ru">发送翻译成: 俄语</option>
-          </select>
-        </div>
-        <div class="tool-row">
-          <input type="text" id="translateSendInput" class="tool-input" placeholder="在 Poro 里打中文, 直接发到游戏聊天" style="flex:1" onkeydown="if(event.key==='Enter')translateAndSend()">
-          <button class="btn-primary" onclick="translateAndSend()">翻译并发送</button>
-        </div>
-        <div class="tool-row">
-          <button class="btn-secondary" onclick="testTranslate()" style="font-size:11px;" title="用输入框里的内容试译一次，不需要在对局中">试译</button>
-          <button class="btn-secondary" onclick="gtDiagnose()" style="font-size:11px;" title="检查能否读到对局聊天房间">检查通道</button>
-          <button class="btn-secondary" onclick="translateAndPrefill()" style="font-size:11px;" title="只预填到游戏输入框，你按回车才发出">只预填</button>
-        </div>
-        <div id="translateTestOut" class="tool-state"></div>
-        <div id="gtReadState" class="tool-state"></div>
-        <details class="tool-help-fold"><summary>术语表与风控说明</summary><div class="tool-help-body"><p>短句走内置 LoL 术语表（如上路差距=top gap、没闪=no ss）；长句走「AI 复盘设置」接口或免费机翻。</p><p>自动补发两条间隔至少 1.5 秒、同句 5 秒内不重发、每局上限 40 条；系统播报不翻译；译文含残留中文时不发送；合规模式下停用发送。</p></div></details>
+        <details class="tool-more tool-extra">
+          <summary>翻译设置</summary>
+          <p>对局中双向实时翻译：队友外语自动译成中文悬浮显示，自己打的中文可自动译成外语补发给队友。</p>
+          <div class="gt-setup-body">在游戏中按 <b>Esc</b>，打开「设置 → 画面 → 窗口模式」，选择「无边框」或「窗口」。</div>
+          <div class="tool-row">
+            <label class="switch-row"><input type="checkbox" id="gtAutoMineToggle" checked onchange="toggleGtAutoMine(this.checked)"><span>我在游戏里打的<b>中文</b>自动翻成外语，补发一条给队友（不用切窗口）</span></label>
+          </div>
+          <div class="tool-row">
+            <select id="translateTarget" class="tool-select" onchange="setTranslateTarget(this.value)">
+              <option value="en">发送翻译成: 英语</option>
+              <option value="ja">发送翻译成: 日语</option>
+              <option value="ko">发送翻译成: 韩语</option>
+              <option value="es">发送翻译成: 西班牙语</option>
+              <option value="pt">发送翻译成: 葡萄牙语</option>
+              <option value="ru">发送翻译成: 俄语</option>
+            </select>
+          </div>
+          <div class="tool-row">
+            <input type="text" id="translateSendInput" class="tool-input" placeholder="在 Poro 里打中文, 直接发到游戏聊天" style="flex:1" onkeydown="if(event.key==='Enter')translateAndSend()">
+            <button class="btn-primary" onclick="translateAndSend()">翻译并发送</button>
+          </div>
+          <div class="tool-row">
+            <button class="btn-secondary" onclick="testTranslate()" style="font-size:11px;" title="用输入框里的内容试译一次，不需要在对局中">试译</button>
+            <button class="btn-secondary" onclick="gtDiagnose()" style="font-size:11px;" title="检查能否读到对局聊天房间">检查通道</button>
+            <button class="btn-secondary" onclick="translateAndPrefill()" style="font-size:11px;" title="只预填到游戏输入框，你按回车才发出">只预填</button>
+          </div>
+          <div id="translateTestOut" class="tool-state"></div>
+          <div id="gtReadState" class="tool-state"></div>
+          <details class="tool-help-fold"><summary>术语表与风控说明</summary><div class="tool-help-body"><p>短句走内置 LoL 术语表（如上路差距=top gap、没闪=no ss）；长句走「AI 复盘设置」接口或免费机翻。</p><p>自动补发两条间隔至少 1.5 秒、同句 5 秒内不重发、每局上限 40 条；系统播报不翻译；译文含残留中文时不发送；合规模式下停用发送。</p></div></details>
+        </details>
       </div>
       <div class="tool-card">
         <h3>自定义热键</h3>
-        <p>点击下方按键并按下新组合即可改键，即时生效（与游戏冲突时游戏优先）。</p>
-        <div class="tool-row" style="flex-direction:column;align-items:stretch;gap:7px;">
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_f6" style="flex:1;font-size:12px;">强化识别 (海克斯三选一重扫)</span>
-            <button class="btn-secondary" id="hk_f6" onclick="hkStartRecord('f6')" style="min-width:120px;font-size:12px;">F6</button>
+        <p>选择要修改的热键，再按下新的组合键。改动即时生效，发生冲突时游戏优先。</p>
+        <details class="tool-more">
+          <summary>编辑 8 组热键</summary>
+          <div class="tool-row" style="flex-direction:column;align-items:stretch;gap:7px;">
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_f6" style="flex:1;font-size:12px;">强化识别 (海克斯三选一重扫)</span>
+              <button class="btn-secondary" id="hk_f6" onclick="hkStartRecord('f6')" style="min-width:120px;font-size:12px;">F6</button>
+            </div>
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_f7" style="flex:1;font-size:12px;">KDA 简报 · 己方</span>
+              <button class="btn-secondary" id="hk_f7" onclick="hkStartRecord('f7')" style="min-width:120px;font-size:12px;">F7</button>
+            </div>
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_f8" style="flex:1;font-size:12px;">KDA 简报 · 敌方</span>
+              <button class="btn-secondary" id="hk_f8" onclick="hkStartRecord('f8')" style="min-width:120px;font-size:12px;">F8</button>
+            </div>
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_mark" style="flex:1;font-size:12px;">标记本局时刻（赛后在复盘中查看）</span>
+              <button class="btn-secondary" id="hk_mark" onclick="hkStartRecord('mark')" style="min-width:120px;font-size:12px;">Ctrl+Shift+M</button>
+            </div>
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_f11" style="flex:1;font-size:12px;">战报浮窗交互与布局调整</span>
+              <button class="btn-secondary" id="hk_f11" onclick="hkStartRecord('f11')" style="min-width:120px;font-size:12px;">F11</button>
+            </div>
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_f9" style="flex:1;font-size:12px;">显示或隐藏对局战报浮窗</span>
+              <button class="btn-secondary" id="hk_f9" onclick="hkStartRecord('f9')" style="min-width:120px;font-size:12px;">F9</button>
+            </div>
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_f10" style="flex:1;font-size:12px;">聊天弹幕 · 打字输入</span>
+              <button class="btn-secondary" id="hk_f10" onclick="hkStartRecord('f10')" style="min-width:120px;font-size:12px;">Ctrl+F10</button>
+            </div>
+            <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
+              <span id="hkLabel_duty" style="flex:1;font-size:12px;">分工表 · 一键发到选人聊天<span style="color:var(--text-dim);font-size:11px;"> (仅选人阶段)</span></span>
+              <button class="btn-secondary" id="hk_duty" onclick="hkStartRecord('duty')" style="min-width:120px;font-size:12px;">Ctrl+Shift+D</button>
+            </div>
           </div>
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_f7" style="flex:1;font-size:12px;">KDA 简报 · 己方</span>
-            <button class="btn-secondary" id="hk_f7" onclick="hkStartRecord('f7')" style="min-width:120px;font-size:12px;">F7</button>
-          </div>
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_f8" style="flex:1;font-size:12px;">KDA 简报 · 敌方</span>
-            <button class="btn-secondary" id="hk_f8" onclick="hkStartRecord('f8')" style="min-width:120px;font-size:12px;">F8</button>
-          </div>
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_mark" style="flex:1;font-size:12px;">标记本局时刻（赛后在复盘中查看）</span>
-            <button class="btn-secondary" id="hk_mark" onclick="hkStartRecord('mark')" style="min-width:120px;font-size:12px;">Ctrl+Shift+M</button>
-          </div>
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_f11" style="flex:1;font-size:12px;">战报浮窗交互与布局调整</span>
-            <button class="btn-secondary" id="hk_f11" onclick="hkStartRecord('f11')" style="min-width:120px;font-size:12px;">F11</button>
-          </div>
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_f9" style="flex:1;font-size:12px;">显示或隐藏对局战报浮窗</span>
-            <button class="btn-secondary" id="hk_f9" onclick="hkStartRecord('f9')" style="min-width:120px;font-size:12px;">F9</button>
-          </div>
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_f10" style="flex:1;font-size:12px;">聊天弹幕 · 打字输入</span>
-            <button class="btn-secondary" id="hk_f10" onclick="hkStartRecord('f10')" style="min-width:120px;font-size:12px;">Ctrl+F10</button>
-          </div>
-          <div class="tool-row" style="align-items:center;gap:10px;margin:0;">
-            <span id="hkLabel_duty" style="flex:1;font-size:12px;">分工表 · 一键发到选人聊天<span style="color:var(--text-dim);font-size:11px;"> (仅选人阶段)</span></span>
-            <button class="btn-secondary" id="hk_duty" onclick="hkStartRecord('duty')" style="min-width:120px;font-size:12px;">Ctrl+Shift+D</button>
-          </div>
-        </div>
-        <div id="hkState" class="tool-state"></div>
+          <div id="hkState" class="tool-state"></div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>KDA简报</h3>
-        <p>对局中按 F7 / F8（或点击按钮）获取己方/敌方近期 KDA，并自动发送到所有人频道。</p>
+        <p>按 F7 或 F8，或点击下方按钮，将己方或敌方近期 KDA 发到所有人频道。</p>
         <div class="tool-row">
           <button class="btn-secondary" onclick="sendKDABriefing(true)" style="font-size:11px;">发送己方</button>
           <button class="btn-secondary" onclick="sendKDABriefing(false)" style="font-size:11px;">发送敌方</button>
@@ -559,26 +599,29 @@
       </div>
       <div class="tool-card">
         <h3>分工表</h3>
-        <p>按近 5 场加权 KDA 给己方 5 人分档，点一下发到选人聊天：每人两行，头行档位与加权 KDA，次行逐场战绩。</p>
-        <div class="duty-hint">五档按<b>近 5 场加权 KDA</b> 排（K + 0.5×A，助攻算半个，与大腿标签同口径）；档位名可自定义（6 字以内，改完立即生效），阈值固定不可改。只在选人阶段可用。</div>
-        <div class="duty-labels">
-          <label class="duty-label-item"><span>KDA ≥3.5</span><input type="text" id="dutyLabelTop" class="duty-label-input" maxlength="6" value="上等马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
-          <label class="duty-label-item"><span>≥2.5</span><input type="text" id="dutyLabelMid" class="duty-label-input" maxlength="6" value="中等马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
-          <label class="duty-label-item"><span>≥1.8</span><input type="text" id="dutyLabelLow" class="duty-label-input" maxlength="6" value="下等马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
-          <label class="duty-label-item"><span>≥1.0</span><input type="text" id="dutyLabelOx" class="duty-label-input" maxlength="6" value="牛马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
-          <label class="duty-label-item"><span>&lt;1.0</span><input type="text" id="dutyLabelZero" class="duty-label-input" maxlength="6" value="没有马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
-          <label class="duty-label-item"><span>不足 5 场</span><input type="text" id="dutyLabelUnknown" class="duty-label-input" maxlength="6" value="待定" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
-        </div>
-        <div id="dutyPreview" class="duty-preview"></div>
-        <div class="tool-row" style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button class="btn-secondary" onclick="sendDutyChat()" style="font-size:11px;" title="只在选人阶段可用；每人两行（档位+名字+加权KDA，再把最近 5 把逐场列出），末行是错位沙盘">发送分工表到选人聊天</button>
-          <button class="btn-secondary" onclick="refreshDutyPreview()" style="font-size:11px;" title="重新读一次本局 10 人数据并重画预览">刷新预览</button>
-          <button class="btn-secondary" onclick="resetDutyLabels()" style="font-size:11px;">恢复默认名</button>
-        </div>
+        <p>按近 5 场加权 KDA 给队友分档，可预览后发送到选人聊天。</p>
+        <details class="tool-more">
+          <summary>编辑与预览</summary>
+          <div class="duty-hint">五档按<b>近 5 场加权 KDA</b> 排（K + 0.5×A，助攻算半个，与大腿标签同口径）；档位名可自定义（6 字以内，改完立即生效），阈值固定不可改。只在选人阶段可用。</div>
+          <div class="duty-labels">
+            <label class="duty-label-item"><span>KDA ≥3.5</span><input type="text" id="dutyLabelTop" class="duty-label-input" maxlength="6" value="上等马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
+            <label class="duty-label-item"><span>≥2.5</span><input type="text" id="dutyLabelMid" class="duty-label-input" maxlength="6" value="中等马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
+            <label class="duty-label-item"><span>≥1.8</span><input type="text" id="dutyLabelLow" class="duty-label-input" maxlength="6" value="下等马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
+            <label class="duty-label-item"><span>≥1.0</span><input type="text" id="dutyLabelOx" class="duty-label-input" maxlength="6" value="牛马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
+            <label class="duty-label-item"><span>&lt;1.0</span><input type="text" id="dutyLabelZero" class="duty-label-input" maxlength="6" value="没有马" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
+            <label class="duty-label-item"><span>不足 5 场</span><input type="text" id="dutyLabelUnknown" class="duty-label-input" maxlength="6" value="待定" oninput="applyDutyLabels()" onchange="saveDutyLabels()"></label>
+          </div>
+          <div id="dutyPreview" class="duty-preview"></div>
+          <div class="tool-row" style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="btn-secondary" onclick="sendDutyChat()" style="font-size:11px;" title="只在选人阶段可用；每人两行（档位+名字+加权KDA，再把最近 5 把逐场列出），末行是错位沙盘">发送分工表到选人聊天</button>
+            <button class="btn-secondary" onclick="refreshDutyPreview()" style="font-size:11px;" title="重新读一次本局 10 人数据并重画预览">刷新预览</button>
+            <button class="btn-secondary" onclick="resetDutyLabels()" style="font-size:11px;">恢复默认名</button>
+          </div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>回放观看</h3>
-        <p>输入 Game ID（对局详情卡上方可复制）请求下载回放，完成后在客户端「生涯-回放」观看。</p>
+        <p>输入对局详情中的 Game ID 下载回放。下载后可在客户端「生涯」中观看。</p>
         <div class="tool-row">
           <input type="text" id="replayGameId" placeholder="Game ID (纯数字)" class="tool-input" style="flex:1">
           <button class="btn-primary" onclick="watchReplay()">观看回放</button>
@@ -591,7 +634,7 @@
           <input type="text" id="spectateName" placeholder="召唤师名称 (名字#Tag)" class="tool-input">
           <button class="btn-primary" onclick="startSpectate()">观战</button>
         </div>
-        <details class="tool-help-fold"><summary>国服限制说明</summary><div class="tool-help-body"><p>国服客户端公开观战查询接口已停用，仅支持观战好友列表中正在对局的好友；开局数分钟后才开放接入，若客户端已有房间会提示是否退出。</p></div></details>
+        <details class="tool-more tool-extra"><summary>国服限制</summary><div class="tool-help-body"><p>国服客户端公开观战查询接口已停用，仅支持观战好友列表中正在对局的好友；开局数分钟后才开放接入，若客户端已有房间会提示是否退出。</p></div></details>
       </div>
       <div class="tools-section" id="tools-sec-account" data-cat="账号与外观">账号与外观</div>
       <div class="tool-card">
@@ -605,14 +648,17 @@
       <div class="tool-card">
         <h3>生涯背景设置</h3>
         <p>选择英雄和皮肤，修改个人生涯页面背景。</p>
-        <div class="tool-row">
-          <input type="text" id="bgChamp" placeholder="搜索英雄 (支持中文/英文/拼音)..." class="tool-input" style="flex:2; width:100%" oninput="filterBgChampions()" onfocus="filterBgChampions()" onblur="setTimeout(()=>bgChampHide(),200)">
-        </div>
-        <div id="bgChampDropdown" class="bg-champ-list"></div>
-        <div class="tool-row" style="margin-top:6px;">
-          <select id="bgSkin" class="tool-select" style="flex:1;"><option>先选择英雄</option></select>
-          <button class="btn-primary" onclick="setProfileBg()">应用背景</button>
-        </div>
+        <details class="tool-more">
+          <summary>选择英雄与皮肤</summary>
+          <div class="tool-row">
+            <input type="text" id="bgChamp" placeholder="搜索英雄 (支持中文/英文/拼音)..." class="tool-input" style="flex:2; width:100%" oninput="filterBgChampions()" onfocus="filterBgChampions()" onblur="setTimeout(()=>bgChampHide(),200)">
+          </div>
+          <div id="bgChampDropdown" class="bg-champ-list"></div>
+          <div class="tool-row" style="margin-top:6px;">
+            <select id="bgSkin" class="tool-select" style="flex:1;"><option>先选择英雄</option></select>
+            <button class="btn-primary" onclick="setProfileBg()">应用背景</button>
+          </div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>头像框与勋章</h3>
@@ -621,23 +667,29 @@
           <button class="btn-secondary" onclick="removePrestigeCrest()">卸下头像框</button>
           <button class="btn-secondary" onclick="removeChallengeTokens()">清空勋章</button>
         </div>
-        <div class="tool-row" style="margin-top:6px;">
-          <button class="btn-secondary" onclick="removeAllRegalia()">两个都做</button>
-          <button class="btn-secondary" onclick="restoreRegalia()">恢复原头像框</button>
-        </div>
-        <details class="tool-help-fold"><summary>等级条件与备份说明</summary><div class="tool-help-body"><p>「卸下头像框」需要召唤师等级 525 级以上客户端才允许关闭边框（低于该等级强行写入只会切换为另一款边框）；清空勋章与挑战代币无等级限制。</p></div></details>
+        <details class="tool-more tool-extra">
+          <summary>更多操作</summary>
+          <div class="tool-row" style="margin-top:6px;">
+            <button class="btn-secondary" onclick="removeAllRegalia()">两个都做</button>
+            <button class="btn-secondary" onclick="restoreRegalia()">恢复原头像框</button>
+          </div>
+          <details class="tool-help-fold"><summary>等级条件与备份说明</summary><div class="tool-help-body"><p>「卸下头像框」需要召唤师等级 525 级以上客户端才允许关闭边框（低于该等级强行写入只会切换为另一款边框）；清空勋章与挑战代币无等级限制。</p></div></details>
+        </details>
       </div>
       <div class="tool-card">
         <h3>在线状态与个性签名</h3>
-        <p>改变好友列表里别人看到的你：在线、手机在线、离开、勿扰或隐身。客户端进入或离开对局时会把状态改回去，勾选「锁定」后会自动改回你选的状态。</p>
+        <p>更改好友看到的状态与签名。开启锁定后，进出对局时会恢复所选状态。</p>
         <div class="tool-row">
           <select id="chatAvailability" class="tool-input" onchange="onChatAvailabilityChange(this)"></select>
           <label class="opgg-loadout-options"><input type="checkbox" id="chatLockToggle" onchange="toggleChatLock(this.checked)"> 锁定</label>
         </div>
-        <div class="tool-row">
-          <input type="text" id="chatStatusMessage" class="tool-input" placeholder="个性签名（留空即清空）" style="flex:1">
-          <button class="btn-secondary" onclick="applyChatStatusMessage()">设置签名</button>
-        </div>
+        <details class="tool-more tool-extra">
+          <summary>设置签名</summary>
+          <div class="tool-row">
+            <input type="text" id="chatStatusMessage" class="tool-input" placeholder="个性签名（留空即清空）" style="flex:1">
+            <button class="btn-secondary" onclick="applyChatStatusMessage()">设置签名</button>
+          </div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>伪造排位段位</h3>
@@ -674,34 +726,38 @@
       </div>
       <div class="tool-card">
         <h3>锁定游戏设置</h3>
-        <p>完整保存客户端设置、画面、界面和快捷键（game.cfg / input.ini / PersistedSettings.json），进入选人/对局时按字段恢复。镜头启动模式可单独指定。</p>
+        <p>在选人和对局时恢复已保存的画面、界面与快捷键设置。</p>
         <div class="tool-row">
           <label class="switch"><input type="checkbox" id="gsLockToggle" onchange="toggleGsLock(this.checked)"><span class="slider"></span></label>
           <span class="tool-state" id="gsLockStatus">未锁定</span>
         </div>
-        <div class="tool-row" style="margin-top:8px;">
-          <select id="gsCameraMode" class="tool-select" onchange="setGsCameraMode(this.value)">
-            <option value="">镜头启动：不控制</option>
-            <option value="0">镜头启动：自由镜头</option>
-            <option value="1">镜头启动：锁定镜头</option>
-          </select>
-        </div>
-        <div class="spell-lock-box">
-          <div class="spell-lock-sub">召唤师技能锁定</div>
-          <p class="spell-lock-note">固定两个技能及顺序（D 格 / F 格）。进选人自动写入，被改回来自动纠正；开启后 OP.GG 的「召唤师技能」一步跳过，避免抢写。</p>
-          <div id="spellLockBox" class="spell-lock-inner"><div class="gsp-empty">读取锁定设置…</div></div>
-        </div>
+        <details class="tool-more tool-extra">
+          <summary>镜头与技能</summary>
+          <p>完整保存客户端设置、画面、界面和快捷键（game.cfg / input.ini / PersistedSettings.json），进入选人/对局时按字段恢复。镜头启动模式可单独指定。</p>
+          <div class="tool-row" style="margin-top:8px;">
+            <select id="gsCameraMode" class="tool-select" onchange="setGsCameraMode(this.value)">
+              <option value="">镜头启动：不控制</option>
+              <option value="0">镜头启动：自由镜头</option>
+              <option value="1">镜头启动：锁定镜头</option>
+            </select>
+          </div>
+          <div class="spell-lock-box">
+            <div class="spell-lock-sub">召唤师技能锁定</div>
+            <p class="spell-lock-note">固定两个技能及顺序（D 格 / F 格）。进选人自动写入，被改回来自动纠正；开启后 OP.GG 的「召唤师技能」一步跳过，避免抢写。</p>
+            <div id="spellLockBox" class="spell-lock-inner"><div class="gsp-empty">读取锁定设置…</div></div>
+          </div>
+        </details>
       </div>
       <div class="tools-section" id="tools-sec-data" data-cat="设置与数据">设置与数据</div>
       <div class="tool-card span-all">
         <h3>软件更新 <span id="updateBadge" class="update-badge" hidden>有新版本</span></h3>
-        <p>从本项目的 GitHub 发布页检查新版本。只在你点击后下载，下载完成会校验 sha256 与文件大小，再由你点击安装；不会自动安装。</p>
-        <div class="tool-row"><button id="updateCheckBtn" class="btn-secondary" onclick="checkForUpdate(false)">检查更新</button></div>
+        <p><b id="updateCurrentVersion"></b>　从 GitHub 检查更新。下载校验后由你确认安装。</p>
+        <div class="tool-row"><button id="updateCheckBtn" class="btn-secondary" title="排队、选人、对局、客户端状态不明或配置未保存时会暂缓安装。" onclick="checkForUpdate(false)">检查更新</button></div>
         <div id="updateBody" class="update-body"></div>
       </div>
       <div class="tool-card">
         <h3>合规模式（默认关闭）</h3>
-        <p>开启后进入<b>只读模式</b>：自动化与对客户端的写入操作全部停用。Poro 不注入游戏进程、不读取游戏内存；关闭前请自行确认所在服务器规则。</p>
+        <p>开启只读模式，停用自动化和客户端写入操作。关闭前请确认所在服务器规则。</p>
         <div class="tool-row">
           <span id="complianceState" class="tool-state">未开启</span>
           <label class="switch"><input type="checkbox" id="complianceToggle" onchange="toggleCompliance(this.checked)"><span class="slider"></span></label>
@@ -709,55 +765,61 @@
       </div>
       <div class="tool-card span-all">
         <h3>AI 复盘设置</h3>
-        <p>配置 OpenAI 兼容接口后，可在对局详情里使用 AI 复盘。密钥通过系统安全存储保存在本机；使用复盘时，所选对局数据会发送给你配置的服务商。</p>
-        <div class="ai-recommend">推荐: <a href="javascript:void(0)" onclick="document.getElementById('aiBaseUrl').value='https://open.bigmodel.cn/api/paas/v4/chat/completions';document.getElementById('aiBaseUrl').dispatchEvent(new Event('input'))">智谱 GLM</a> · <a href="javascript:void(0)" onclick="document.getElementById('aiBaseUrl').value='https://apihub.agnes-ai.com/v1/chat/completions';document.getElementById('aiBaseUrl').dispatchEvent(new Event('input'))">agnes-ai</a></div>
-        <div class="tool-row" style="flex-direction:column;align-items:stretch;gap:8px;">
-          <input type="text" id="aiBaseUrl" placeholder="接口地址 (如 https://open.bigmodel.cn/api/paas/v4/chat/completions)" class="tool-input" style="width:100%">
-          <div style="display:flex;gap:8px;min-width:0;">
-            <input type="password" id="aiApiKey" placeholder="API Key" class="tool-input" style="flex:2;min-width:0;">
-            <input type="text" id="aiModel" list="aiModelList" placeholder="模型 (glm-4-flash / agnes-2.5-flash)" class="tool-input" style="flex:1;min-width:0;">
-            <datalist id="aiModelList"></datalist>
+        <p>使用 AI 复盘时，所选对局数据会发送至你配置的服务商。密钥由本机系统安全存储。</p>
+        <details class="tool-more">
+          <summary>配置复盘接口</summary>
+          <div class="ai-recommend">推荐: <a href="javascript:void(0)" onclick="document.getElementById('aiBaseUrl').value='https://open.bigmodel.cn/api/paas/v4/chat/completions';document.getElementById('aiBaseUrl').dispatchEvent(new Event('input'))">智谱 GLM</a> · <a href="javascript:void(0)" onclick="document.getElementById('aiBaseUrl').value='https://apihub.agnes-ai.com/v1/chat/completions';document.getElementById('aiBaseUrl').dispatchEvent(new Event('input'))">agnes-ai</a></div>
+          <div class="tool-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+            <input type="text" id="aiBaseUrl" placeholder="接口地址 (如 https://open.bigmodel.cn/api/paas/v4/chat/completions)" class="tool-input" style="width:100%">
+            <div style="display:flex;gap:8px;min-width:0;">
+              <input type="password" id="aiApiKey" placeholder="API Key" class="tool-input" style="flex:2;min-width:0;">
+              <input type="text" id="aiModel" list="aiModelList" placeholder="模型 (glm-4-flash / agnes-2.5-flash)" class="tool-input" style="flex:1;min-width:0;">
+              <datalist id="aiModelList"></datalist>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-primary" onclick="saveAiConfig()" style="font-size:12px;">保存配置</button>
+              <button class="btn-secondary" onclick="testAiConfig()" style="font-size:12px;">测试连接</button>
+              <button class="btn-secondary" onclick="fetchAiModels()" style="font-size:12px;">拉取模型</button>
+            </div>
+            <div class="tool-row" style="gap:8px;">
+              <span class="tool-state">复盘风格</span>
+              <select id="aiReviewStyle" class="tool-select" style="flex:1" onchange="setAiReviewStyle(this.value)">
+                <option value="coach">教练 · 直给改进点</option>
+                <option value="tough">毒舌 · 数据打脸，不骂人</option>
+                <option value="formal">正经 · 客观复述 + 建议</option>
+              </select>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn-primary" onclick="saveAiConfig()" style="font-size:12px;">保存配置</button>
-            <button class="btn-secondary" onclick="testAiConfig()" style="font-size:12px;">测试连接</button>
-            <button class="btn-secondary" onclick="fetchAiModels()" style="font-size:12px;">拉取模型</button>
-          </div>
-          <div class="tool-row" style="gap:8px;">
-            <span class="tool-state">复盘风格</span>
-            <select id="aiReviewStyle" class="tool-select" style="flex:1" onchange="setAiReviewStyle(this.value)">
-              <option value="coach">教练 · 直给改进点</option>
-              <option value="tough">毒舌 · 数据打脸，不骂人</option>
-              <option value="formal">正经 · 客观复述 + 建议</option>
-            </select>
-          </div>
-        </div>
+        </details>
       </div>
       <div class="tool-card">
         <h3>数据备份与恢复</h3>
-        <p>备份包含偏好、快捷键、玩家记录和对局台账。密钥、商城购买标记、账号外观恢复副本与更新检查时间留在本机。请妥善保管导出的文件。</p>
-        <div id="configSaveStatus" role="status" aria-live="polite" style="font-size:12px;margin:6px 0;color:var(--text-muted)">导入时会校验文件，并显示可恢复和跳过的项目数量。</div>
+        <p>备份偏好、热键、玩家记录和对局台账。密钥与账号外观恢复副本留在本机。</p>
+        <div id="configSaveStatus" role="status" aria-live="polite" style="font-size:12px;margin:6px 0;color:var(--text-muted)"></div>
         <div class="tool-row">
-          <button class="btn-secondary" onclick="exportPoroBackup()">导出备份</button>
-          <button class="btn-secondary" onclick="importPoroBackup()">导入备份</button>
+          <button class="btn-secondary" title="密钥、商城购买标记、账号外观恢复副本与更新检查时间留在本机。请妥善保管导出的文件。" onclick="exportPoroBackup()">导出备份</button>
+          <button class="btn-secondary" title="导入时会校验文件，并显示可恢复和跳过的项目数量。" onclick="importPoroBackup()">导入备份</button>
           <button class="btn-secondary" id="configSaveRetry" hidden onclick="retryStoreSave()">重试保存</button>
         </div>
       </div>
       <div class="tool-card span-all">
         <h3>诊断中心</h3>
-        <p>显示当前客户端、账号、区服、对局代际与最近脱敏日志。复制内容不包含完整 PUUID、令牌或用户目录；主动导出的诊断包最多附带最近三张强化卡区域裁图。</p>
+        <p>查看客户端、区服及脱敏日志。导出的诊断包最多附带最近三张强化卡区域截图。</p>
         <p id="elevationNotice" class="elevation-notice" hidden></p>
-        <div class="tool-row">
-          <button class="btn-secondary" onclick="refreshDiagnostics()">刷新诊断</button>
-          <button class="btn-secondary" onclick="copyDiagnostics()">复制诊断信息</button>
-          <button class="btn-secondary" onclick="exportDiagnostics()">导出诊断包</button>
-          <button class="btn-secondary" onclick="window.poroRunUiAudit && window.poroRunUiAudit()">界面体检</button>
-          <button class="btn-secondary" onclick="window.poroRunDomHeal && window.poroRunDomHeal()">DOM 自愈检查</button>
-          <button class="btn-secondary" onclick="window.poroOpenProvenance && window.poroOpenProvenance()">数据口径说明</button>
-          <button class="btn-secondary" id="poroP3DiagLoadout" onclick="window.poroOpenLoadoutView && window.poroOpenLoadoutView()">配装推荐（只读）</button>
-          <button class="btn-secondary" onclick="window.PoroSkinAvatars && window.PoroSkinAvatars.toggle()">英雄原画头像切换</button>
-        </div>
-        <pre id="diagnosticsOutput" class="diagnostics-output">点击“刷新诊断”检查当前状态</pre>
+        <details class="tool-more">
+          <summary>查看诊断与工具</summary>
+          <div class="tool-row">
+            <button class="btn-secondary" onclick="refreshDiagnostics()">刷新诊断</button>
+            <button class="btn-secondary" onclick="copyDiagnostics()">复制诊断信息</button>
+            <button class="btn-secondary" onclick="exportDiagnostics()">导出诊断包</button>
+            <button class="btn-secondary" onclick="window.poroRunUiAudit && window.poroRunUiAudit()">界面体检</button>
+            <button class="btn-secondary" onclick="window.poroRunDomHeal && window.poroRunDomHeal()">DOM 自愈检查</button>
+            <button class="btn-secondary" onclick="window.poroOpenProvenance && window.poroOpenProvenance()">数据口径说明</button>
+            <button class="btn-secondary" id="poroP3DiagLoadout" onclick="window.poroOpenLoadoutView && window.poroOpenLoadoutView()">配装推荐（只读）</button>
+            <button class="btn-secondary" onclick="window.PoroSkinAvatars && window.PoroSkinAvatars.toggle()">英雄原画头像切换</button>
+          </div>
+          <pre id="diagnosticsOutput" class="diagnostics-output">点击“刷新诊断”检查当前状态</pre>
+        </details>
       </div>
       <div class="tool-card span-all legal-card">
         <h3>非官方产品与数据说明</h3>
@@ -926,9 +988,7 @@
 </div>
 
 
-<!-- 主题弹出面板：明暗 × 强调色 两个正交维度。
-     1.5.128 收敛色板后，「暗色玻璃」与「经典深色」渲染结果相同、「浅蓝」就是默认，
-     四个按钮只剩两个结果。拆成两组后每个按钮都真的会改变画面。 -->
+<!-- 氛围配色自带明暗和强调色。风格与密度独立。 -->
 <div class="theme-popover" id="themePopover" hidden>
   <div class="theme-group-label">明暗</div>
   <div class="theme-row">
@@ -938,9 +998,9 @@
   <div class="theme-group-label">风格</div>
   <div class="theme-row">
     <button class="theme-opt" data-style="standard" onclick="pickUiStyle('standard')">标准</button>
-    <button class="theme-opt" data-style="akari" onclick="pickUiStyle('akari')" title="暖深灰 + 暗金 + 紧凑对齐（战绩详情不变）">分析台</button>
+    <button class="theme-opt" data-style="akari" onclick="pickUiStyle('akari')" title="暖色底与暗金细线，保留所选配色和密度">分析台</button>
   </div>
-  <div class="theme-group-label">强调色</div>
+  <div class="theme-group-label">强调色 <span class="theme-accent-note">跟随氛围配色</span></div>
   <div class="theme-row theme-row-accent">
     <button class="theme-opt theme-swatch" data-accent="blue" onclick="pickThemeAccent('blue')" title="浅蓝" aria-label="浅蓝"><span class="theme-dot t-c"></span><span>浅蓝</span></button>
     <button class="theme-opt theme-swatch" data-accent="violet" onclick="pickThemeAccent('violet')" title="雾紫" aria-label="雾紫"><span class="theme-dot t-a"></span><span>雾紫</span></button>
@@ -1011,7 +1071,7 @@
 <script src="js/ai-markdown.js?v=202612260358"></script>
 <script src="js/repeat-mistakes.js?v=202612260358"></script>
 <script src="js/review.js?v=202612260358"></script>
-<script src="js/theme.js?v=202612260358"></script>
+<script src="js/theme.js?v=1740t1"></script>
 <script src="assets/augment-desc-zh.js?v=202612270625"></script>
 <script src="assets/augments-meta.js?v=202612260358"></script>
 <script src="js/match-poster.js?v=202612260358"></script>
@@ -1037,22 +1097,22 @@
 <script src="js/weekly.js?v=202612260358"></script>
 <script src="js/profile-poster.js?v=202612260358"></script>
 <script src="js/friends.js?v=202612260358"></script>
-<script src="js/compliance.js?v=202612260358"></script>
+<script src="js/compliance.js?v=1740"></script>
 <script src="js/blacklist.js?v=202612260358"></script>
 <script src="js/social.js?v=202612260358"></script>
 <script src="js/chat.js?v=202612260358"></script>
 <script src="js/translate.js?v=202612260358"></script>
 <script src="js/spell-lock.js?v=202612260358"></script>
-<script src="js/autobp.js?v=202612260358"></script>
+<script src="js/autobp.js?v=1740"></script>
 <script src="js/pick-guard.js?v=202612260358"></script>
 <script src="js/lcu-events.js?v=202612260358"></script>
 <script src="js/opgg-loadout.js?v=202612260358"></script>
-<script src="js/update.js?v=202612260358"></script>
+<script src="js/update.js?v=1740"></script>
 <script src="js/autoflow.js?v=202612260358"></script>
 <script src="js/chat-status.js?v=202612260358"></script>
 <script src="js/settings.js?v=202612260358"></script>
-<script src="js/persist.js?v=202612260358"></script>
-<script src="js/hotkeys.js?v=202612260358"></script>
+<script src="js/persist.js?v=1740"></script>
+<script src="js/hotkeys.js?v=1740tools1"></script>
 <script src="js/live-metrics.js?v=202612260358"></script>
 <script src="js/live-tips.js?v=202612260358"></script>
 <script src="js/autoreturn.js?v=202612260358"></script>
@@ -1075,26 +1135,26 @@
 <script src="js/friends-panel.js?v=202612260358"></script>
 <script src="js/home-splash.js?v=202612260358"></script>
 <script src="js/bp-team.js?v=202612260358"></script>
-<script src="js/tools-nav.js?v=202612260358"></script>
+<script src="js/tools-nav.js?v=1740tools1"></script>
 <script src="js/tools-overview.js?v=202612260358"></script>
 <script src="js/tools-presets.js?v=202612260358"></script>
 <script src="js/be-chroma.js?v=202612260358"></script>
-<script src="js/app.js?v=202612260358"></script>
-<script src="js/akari-interactions.js?v=202612260358"></script>
+<script src="js/app.js?v=1740t1"></script>
+<script src="js/akari-interactions.js?v=1740tools1"></script>
 <script src="js/akari-layout.js?v=202612260358"></script>
 <script src="js/akari-tools-modal.js?v=202612260358"></script>
 <script src="js/akari-home.js?v=202612260358"></script>
-<script src="js/theme-moods.js?v=202612260358"></script>
+<script src="js/theme-moods.js?v=1740t1"></script>
 <script src="js/home-redesign.js?v=202612260358"></script>
-<script src="js/home-polish.js?v=202612260358"></script>
+<script src="js/home-polish.js?v=1740"></script>
 <script src="js/home-analytics.js?v=202612260358"></script>
 <script src="js/poro-skin-avatars.js?v=202612260358"></script>
-<script src="js/home-batch3.js?v=202612260358"></script>
+<script src="js/home-batch3.js?v=1740"></script>
 <script src="js/poro-resilience.js?v=202612260358"></script>
-<script src="js/poro-next.js?v=202612260358"></script>
-<script src="js/poro-ui-phase1.js?v=202612280318"></script>
+<script src="js/poro-next.js?v=1740"></script>
+<script src="js/poro-ui-phase1.js?v=1740t1"></script>
 <script src="js/poro-ui-phase2.js?v=202612272330"></script>
-<script src="js/poro-ui-phase3.js?v=202612280318"></script>
+<script src="js/poro-ui-phase3.js?v=1740"></script>
 <script src="js/poro-p2.js?v=202612260358"></script>
 <script src="js/poro-p3.js?v=202612260358"></script>
 <script src="js/play-model.js?v=1"></script>
@@ -1108,6 +1168,12 @@
 <script src="js/desk.js?v=1"></script>
 <script src="js/battle-layout.js?v=1"></script>
 <script src="js/hero-routes.js?v=1"></script>
+<script src="js/home-drawer.js?v=1"></script>
+<script src="js/glacier-shell.js?v=1740t1"></script>
+<script src="js/glacier-tools.js?v=1740tools1"></script>
+<script src="js/glacier-live.js?v=2"></script>
+<script src="js/glacier-players.js?v=2"></script>
+<script src="js/glacier-heroes.js?v=2"></script>
 </body>
 </html>
 

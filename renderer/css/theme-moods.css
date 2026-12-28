@@ -2,19 +2,31 @@
    切换靠 body[data-mood]; 深色氛围由 JS 同步加 body.dark class。
    变量定义对齐 premium.css(:root 浅色) / dark.css(body.dark 深色) 的键集合。 */
 
+/* 两套布局读取同一份色值。升级布局会重映射 --bg-* 等旧变量，不能从它们反向取色。 */
+body[data-mood] {
+  --bg-primary: var(--mood-bg);
+  --bg-card: var(--mood-panel);
+  --bg-hover: var(--mood-soft);
+  --border: var(--mood-line);
+  --text-primary: var(--mood-ink);
+  --text-secondary: var(--mood-sub);
+  --text-muted: var(--mood-muted);
+  --accent: var(--mood-accent);
+}
+
 /* ---------- 极光紫 (深色) ---------- */
 body[data-mood="aurora"] {
-  --bg-primary: #1b1828;
+  --mood-bg: #1b1828;
   --bg-secondary: #221f33;
-  --bg-card: #26223a;
-  --bg-hover: #302b47;
-  --border: #3a3455;
+  --mood-panel: #26223a;
+  --mood-soft: #302b47;
+  --mood-line: #3a3455;
   --border-strong: #4a4370;
   --border-hover: #5b5288;
-  --text-primary: #eeebf7;
-  --text-secondary: #c3bade;
-  --text-muted: #9a90b8;
-  --accent: #b49aff;
+  --mood-ink: #eeebf7;
+  --mood-sub: #c3bade;
+  --mood-muted: #9a90b8;
+  --mood-accent: #b49aff;
   --accent-deep: #cbb8ff;
   --accent2: #6b5aa8;
   --accent-soft: rgba(180, 154, 255, 0.16);
@@ -30,17 +42,17 @@ html:has(body[data-mood="aurora"]) { color-scheme: dark; }
 
 /* ---------- 赛博荧光 (深色) ---------- */
 body[data-mood="cyber"] {
-  --bg-primary: #0b0d0a;
+  --mood-bg: #0b0d0a;
   --bg-secondary: #121610;
-  --bg-card: #161b13;
-  --bg-hover: #1f271a;
-  --border: #2b3423;
+  --mood-panel: #161b13;
+  --mood-soft: #1f271a;
+  --mood-line: #2b3423;
   --border-strong: #3b4a30;
   --border-hover: #52663f;
-  --text-primary: #eaf5e0;
-  --text-secondary: #b9cba8;
-  --text-muted: #8d9f7c;
-  --accent: #c2f04a;
+  --mood-ink: #eaf5e0;
+  --mood-sub: #b9cba8;
+  --mood-muted: #8d9f7c;
+  --mood-accent: #c2f04a;
   --accent-deep: #d8ff73;
   --accent2: #4c6326;
   --accent-soft: rgba(194, 240, 74, 0.14);
@@ -56,17 +68,17 @@ html:has(body[data-mood="cyber"]) { color-scheme: dark; }
 
 /* ---------- 薄荷 (浅色) ---------- */
 body[data-mood="mint"] {
-  --bg-primary: #f0f8f5;
+  --mood-bg: #f0f8f5;
   --bg-secondary: #e3f2ec;
-  --bg-card: #fbfefd;
-  --bg-hover: #dceee6;
-  --border: #c6e2d7;
+  --mood-panel: #fbfefd;
+  --mood-soft: #dceee6;
+  --mood-line: #c6e2d7;
   --border-strong: #a9d1c2;
   --border-hover: #86baa6;
-  --text-primary: #183a30;
-  --text-secondary: #3b6457;
-  --text-muted: #5a8375;
-  --accent: #0d9488;
+  --mood-ink: #183a30;
+  --mood-sub: #3b6457;
+  --mood-muted: #5a8375;
+  --mood-accent: #0d9488;
   --accent-deep: #0b7a70;
   --accent2: #99e6d4;
   --accent-soft: #e0f5ee;
@@ -82,17 +94,17 @@ html:has(body[data-mood="mint"]) { color-scheme: light; }
 
 /* ---------- 奶油 (浅色) ---------- */
 body[data-mood="butter"] {
-  --bg-primary: #fdf9f0;
+  --mood-bg: #fdf9f0;
   --bg-secondary: #f8f1e2;
-  --bg-card: #fffdf8;
-  --bg-hover: #f4ead6;
-  --border: #ecdfc6;
+  --mood-panel: #fffdf8;
+  --mood-soft: #f4ead6;
+  --mood-line: #ecdfc6;
   --border-strong: #ddcaa6;
   --border-hover: #c8ad7e;
-  --text-primary: #453a28;
-  --text-secondary: #6b5b43;
-  --text-muted: #8b7a60;
-  --accent: #b9711a;
+  --mood-ink: #453a28;
+  --mood-sub: #6b5b43;
+  --mood-muted: #8b7a60;
+  --mood-accent: #b9711a;
   --accent-deep: #965a12;
   --accent2: #f0d5a4;
   --accent-soft: #fbf1de;
@@ -107,6 +119,10 @@ body[data-mood="butter"] {
 html:has(body[data-mood="butter"]) { color-scheme: light; }
 
 /* ---------- 弹窗里的氛围色板 ---------- */
+.theme-accent-note { display: none; }
+body[data-mood] .theme-accent-note {
+  display: inline; margin-left: 6px; letter-spacing: 0; font-weight: 500; color: var(--text-secondary);
+}
 .theme-popover .theme-mood-swatch { gap: 5px; }
 .theme-popover .theme-mood-swatch .theme-dot {
   width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;

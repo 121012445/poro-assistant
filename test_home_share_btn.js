@@ -19,7 +19,11 @@ const html = fs.readFileSync(path.join(__dirname, 'renderer/index.html'), 'utf8'
   assert.ok(i > 0, '卡片右侧必须有 .ako-side 容器');
   const block = homeSrc.slice(i, homeSrc.indexOf('og-game-detail', i));
   assert.ok(/class="ako-share"/.test(block), '竖条里要有分享按钮');
-  assert.ok(/class="ako-expand">‹</.test(block), '展开箭头必须留在竖条里 (不能为了按钮把它挤掉)');
+  const arrow = block.match(/<div\b[^>]*class="ako-expand"[^>]*>‹<\/div>/)?.[0];
+  assert.ok(arrow, '展开箭头必须留在竖条里 (不能为了按钮把它挤掉)');
+  for (const attr of ['role="button"', 'tabindex="0"', 'aria-expanded="false"']) {
+    assert.ok(arrow.includes(attr), '复盘入口需要支持键盘操作和展开状态 ' + attr);
+  }
   assert.ok(/shareHomeGameCard\(/.test(block), '按钮要调用 shareHomeGameCard');
   // 没有 stopPropagation 的话点分享会顺带展开详情 —— 玩家会以为按钮点错了
   assert.ok(/event\.stopPropagation\(\);\s*shareHomeGameCard\(/.test(block),
@@ -98,9 +102,9 @@ const html = fs.readFileSync(path.join(__dirname, 'renderer/index.html'), 'utf8'
     assert.strictEqual(toasts.length, 1, '保存抛错要兜住并提示');
     assert.ok(/boom/.test(toasts[0][0]), '提示里要带出原因');
 
-    // ---------- 3. 样式: 写在最后一张表里, 且不撑高卡片 ----------
+    // ---------- 3. 基础样式覆盖通用按钮样式，升级主题再调整尺寸 ----------
     const i = p1632.indexOf('#homeGamesList .ako-card .ako-side {');
-    assert.ok(i > 0, '.ako-side 样式必须在最后加载的 poro-1632.css 里 (否则被 style.css 的 .ako-expand 盖掉)');
+    assert.ok(i > 0, '.ako-side 基础样式必须存在于 poro-1632.css');
     const sideBlock = p1632.slice(i, p1632.indexOf('}', i) + 1);
     assert.ok(/flex-direction:\s*column/.test(sideBlock), '竖条是上下两格');
     assert.ok(/width:\s*26px/.test(sideBlock), '宽度沿用原来的 26px, 不额外占横向空间');
@@ -119,10 +123,18 @@ const html = fs.readFileSync(path.join(__dirname, 'renderer/index.html'), 'utf8'
       '按钮高度要和上格对齐, 让箭头占满剩下的空间');
     assert.ok(/border:\s*0/.test(btnBlock), '全局 button 的边框要去掉');
 
-    // 样式表顺序: poro-1632.css 必须仍是最后一张, 否则以上覆盖全部失效
+    // 基础卡片覆盖 style.css，冰川主题和复盘侧栏在基础样式之后加载。
     const cssOrder = [...html.matchAll(/css\/([\w.-]+\.css)/g)].map(m => m[1]);
-    assert.strictEqual(cssOrder[cssOrder.length - 1], 'poro-1632.css',
-      'poro-1632.css 必须最后加载');
+    const order = ['style.css', 'poro-1632.css', 'poro-glacier.css', 'home-drawer.css'];
+    let previous = -1;
+    for (const sheet of order) {
+      assert.ok(cssOrder.indexOf(sheet) > previous, sheet + ' 未加载或相对顺序错误');
+      previous = cssOrder.indexOf(sheet);
+    }
+    const upgraded = fs.readFileSync(path.join(__dirname, 'renderer/css/poro-glacier.css'), 'utf8');
+    assert.match(upgraded, /\.ako-side\s*\{[^}]*width:\s*40px/, '升级主题须保留战报、复盘和展开入口');
+    assert.match(upgraded, /\.ako-share\s*\{[^}]*height:\s*36px/, '升级主题须保留可点击的战报区域');
+    assert.ok(html.includes('js/home-drawer.js') && homeSrc.includes('drawer.toggle(el)'), '展开详情应调用已加载的侧栏');
 
     console.log('test_home_share_btn: all assertions passed');
   })().catch(e => { console.error(e); process.exit(1); });

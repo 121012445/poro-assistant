@@ -16,7 +16,20 @@
     try { return localStorage.getItem(DENSITY_KEY) === 'detailed' ? 'detailed' : DENSITY_DEFAULT; }
     catch (e) { return DENSITY_DEFAULT; }
   }
-  function saveDensity(v) { try { localStorage.setItem(DENSITY_KEY, v); } catch (e) {} }
+  function saveDensity(v) {
+    if (!['compact', 'detailed'].includes(v) || window.poroRestoreBusy?.()) return;
+    try {
+      localStorage.setItem(DENSITY_KEY, v);
+    } catch {
+      window.showToast?.('战绩行视图未保存，请重试。', 'negative');
+    }
+    syncDensity();
+  }
+  // 首页、全局搜索与存档共用同一套战绩行选项，独立于全局界面密度。
+  window.poroHomeRows = Object.freeze({ read: readDensity, set: saveDensity, sync: syncDensity });
+  window.addEventListener('storage', event => {
+    if (event.key === DENSITY_KEY || event.key === null) syncDensity();
+  });
 
   function readGames() {
     try { if (typeof homeGamesData !== 'undefined' && Array.isArray(homeGamesData)) return homeGamesData; }
@@ -89,7 +102,6 @@
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         saveDensity(mode);
-        syncDensity();
       });
       box.appendChild(b);
     });

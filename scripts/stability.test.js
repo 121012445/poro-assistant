@@ -414,4 +414,137 @@ test('no timed main-page reload, only hidden idle secondary windows are reclaime
   assert.equal(logs,1);
 });
 
+// Exercise the real F9/F11 handlers without an Electron window or keyboard access.
+function battleHud() {
+  const {EventEmitter}=require('node:events');
+  const polls=[], running=new Set(), logs=[];
+  class BrowserWindow extends EventEmitter {
+    constructor(options) {
+      super();
+      this.options=options;
+      this.webContents=Object.assign(new EventEmitter(),{
+        setWindowOpenHandler:noop,
+        send:(topic,value)=>{if(topic==='game-live:cd-interactive')this.armed=value}
+      });
+    }
+    setIgnoreMouseEvents(value){this.passThrough=value}
+    setAlwaysOnTop(){} setVisibleOnAllWorkspaces(){} moveTop(){} loadFile(){}
+    show(){this.visible=true}
+    hide(){this.visible=false}
+    isVisible(){return this.visible}
+    isDestroyed(){return !!this.destroyed}
+    destroy(){this.destroyed=true;this.emit('closed')}
+  }
+  const c={BrowserWindow,path,__dirname,app:{isPackaged:true},rendererCompatActive:false,
+    hotkeyPhase:'InProgress',gameLiveWindow:null,gameLiveVisible:false,hudLayout:{compact:true},
+    gameLiveMetrics:()=>({bounds:{}}),applyHudBounds:noop,trackIdleWindow:noop,
+    pushGameLiveData:noop,pushGameLiveBoard:noop,logErr:msg=>logs.push(msg),
+    hotkeyPollerFactory:{createNativePoller(press,logger,options){
+      const poll={options,press:()=>press('escape'),
+        start(){running.add(poll);return true},stop(){return running.delete(poll)}};
+      polls.push(poll);
+      return poll;
+    }}};
+  vm.runInNewContext(segment('let gameLiveCd = { rows: [] };','function boundedCount(')+
+    '\nthis.isArmed=()=>gameLiveCdInteractive;',c);
+  const check=active=>{
+    assert.equal(c.isArmed(),active);
+    assert.equal(running.size,active?1:0);
+    if(c.gameLiveWindow){
+      assert.equal(c.gameLiveWindow.passThrough,!active);
+      assert.equal(c.gameLiveWindow.armed,active);
+    }
+  };
+  return {c,polls,check,logs};
+}
+test('HUD listens only for Escape while interactive and ignores stale callbacks',()=>{
+  const {c,polls,check,logs}=battleHud();
+  c.toggleGameLiveWindow();
+  assert.equal(c.gameLiveWindow.options.focusable,false);
+  check(false);
+  c.toggleGameLiveCdInteractive();
+  c.setGameLiveCdInteractive(true);
+  c.gameLiveWindow.webContents.emit('did-finish-load');
+  check(true);
+  assert.equal(polls.length,1);
+  assert.deepEqual({...polls[0].options.keys},{escape:0x1b});
+  assert.equal(polls[0].options.detectShortPress,true);
+  polls[0].press();
+  check(false);
+  assert.equal(c.gameLiveWindow.isVisible(),true);
+  c.setGameLiveCdInteractive(false);
+  c.toggleGameLiveCdInteractive();
+  polls[0].press();
+  check(true);
+  polls[1].press();
+  check(false);
+  assert.deepEqual(logs,[]);
+});
+test('HUD stops listening on hide, phase exit and close, and reopens cleanly',()=>{
+  const {c,polls,check,logs}=battleHud();
+  c.toggleGameLiveCdInteractive();
+  check(true);
+  c.toggleGameLiveWindow();
+  c.setGameLiveCdInteractive(true);
+  check(false);
+  assert.equal(c.gameLiveWindow.isVisible(),false);
+  c.toggleGameLiveCdInteractive();
+  check(true);
+  c.hotkeyPhase='EndOfGame';
+  c.hideGameLiveWindow();
+  check(false);
+  c.toggleGameLiveWindow();
+  c.setGameLiveCdInteractive(true);
+  check(false);
+  assert.equal(polls.length,2);
+  c.hotkeyPhase='InProgress';
+  c.toggleGameLiveCdInteractive();
+  check(true);
+  const old=c.gameLiveWindow;
+  old.destroy();
+  assert.equal(c.gameLiveWindow,null);
+  assert.equal(c.gameLiveVisible,false);
+  check(false);
+  c.toggleGameLiveCdInteractive();
+  assert.notEqual(c.gameLiveWindow,old);
+  polls[2].press();
+  check(true);
+  c.setGameLiveCdInteractive(false);
+  check(false);
+  assert.deepEqual(logs,[]);
+});
+test('HUD Escape restores mouse pass-through even if compact resizing fails',()=>{
+  const {c,polls,check,logs}=battleHud();
+  c.toggleGameLiveCdInteractive();
+  check(true);
+  c.applyHudBounds=()=>{throw Error('simulated resize failure')};
+  polls[0].press();
+  check(false);
+  assert.match(logs.join('\n'),/simulated resize failure/);
+});
+
+test('Escape taps between samples count only after activation, not for regular bindings',()=>{
+  const {createPoller}=require('../main/hotkey-poller');
+  let key=1;
+  const hits=[];
+  const options={keys:{escape:0x1b},detectShortPress:true,debounceMs:0,
+    setIntervalFn:()=>1,clearIntervalFn:noop};
+  const readKey=vk=>{assert.equal(vk,0x1b);const value=key;key&=0x8000;return value};
+  const poll=createPoller(readKey,action=>hits.push(action),options);
+  poll.start();
+  poll.tick();
+  assert.deepEqual(hits,[]);
+  key=1;poll.tick();poll.tick();
+  assert.deepEqual(hits,['escape']);
+  poll.stop();
+  key=0x8001;poll.start();poll.tick();
+  assert.equal(hits.length,1);
+  key=0;poll.tick();key=0x8000;poll.tick();poll.tick();
+  assert.deepEqual(hits,['escape','escape']);
+  poll.stop();
+  key=1;
+  createPoller(readKey,()=>hits.push('unexpected'),{keys:options.keys}).tick();
+  assert.equal(hits.length,2);
+});
+
 

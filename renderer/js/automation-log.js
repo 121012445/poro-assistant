@@ -18,19 +18,32 @@ function automationLogText() {
   return `${item.label} · ${item.state}${item.detail ? ' · ' + item.detail : ''} · ${age}s 前`;
 }
 function stopPoroAutomation() {
-  try { if (typeof cancelAutoReturn === 'function') cancelAutoReturn(); } catch (e) {}
+  const failed = [];
+  try { if (typeof cancelAutoReturn === 'function') cancelAutoReturn(); } catch (e) { failed.push('自动回房'); }
   const calls = [
-    ['toggleAutoAccept', false], ['toggleAutoBP', false], ['toggleAutoRune', false],
-    ['toggleAutoHonor', false], ['toggleAutoReconnect', false],
-    ['toggleAutoReturnLobby', false], ['toggleAutoReturnQueue', false],
-    ['togglePickGuard', false], ['toggleGameTranslate', false]
+    ['toggleAutoAccept','autoAcceptToggle'], ['toggleAutoBP','autoBPToggle'],
+    ['toggleAutoRune','autoRuneToggle'], ['toggleAutoHonor','autoHonorToggle'],
+    ['toggleAutoReconnect','autoReconnectToggle'], ['toggleAutoReturnLobby','autoReturnLobbyToggle'],
+    ['toggleAutoReturnQueue','autoReturnQueueToggle'], ['togglePickGuard','pickGuardToggle'],
+    ['toggleGameTranslate','gameTranslateToggle'], ['toggleBenchAutoGrab','benchAutoGrabToggle'],
+    ['toggleSpellLock','spellLockToggle'], ['toggleLiveTipsMaster','liveTipsMaster']
   ];
-  for (const [fn, value] of calls) {
-    try { if (typeof window[fn] === 'function') window[fn](value); } catch (e) {}
+  for (const [fn,id] of calls) {
+    try {
+      window[fn](false);
+      const input = document.getElementById(id);
+      if (input) input.checked = false;
+    } catch (e) { failed.push(id); }
   }
-  try { if (typeof liveTipsStopPolling === 'function') liveTipsStopPolling(); } catch (e) {}
-  automationLog('全部自动化', '已停止', '用户手动停止');
-  if (typeof showToast === 'function') showToast('已停止全部自动化功能', 'positive');
+  // 语音总开关会按需停采样，不打断独立的 F9 浮窗。独立提醒和游戏设置快照保持原状。
+  window.refreshToolsOverview?.();
+  window.refreshStatusCenter?.();
+  window.reloadAutomationModeMatrix?.();
+  window.PoroToolPresets?.syncActivePreset?.();
+  document.getElementById('page-tools')?.dispatchEvent(new Event('change'));
+  const message = failed.length ? '部分自动化未能停止，请检查工具开关' : '已停止对局自动化和语音提示';
+  automationLog('对局自动化', failed.length ? '部分失败' : '已停止', failed.join('、') || '用户手动停止');
+  if (typeof showToast === 'function') showToast(message, failed.length ? 'negative' : 'positive');
 }
 function refreshAutomationLog() {
   const node = document.getElementById('automationLogSummary');

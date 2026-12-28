@@ -9,7 +9,6 @@
 // 全部是增量 DOM + CSS 变量，不改动 home.js 数据逻辑、事件绑定、热键、支付与下单。
 (function () {
   const PANEL = 'playerPanel';
-  const DENSITY_KEY = 'poroUiDensityV1';
   const CHALLENGE_KEY = 'poroChallengeTitlesV1';
   const LP_SNAP_KEY = 'poroLpSnapshotV1';
   const LP_LAST_KEY = 'poroLpLastV1';
@@ -17,7 +16,7 @@
   const LP_INTERVAL = 20000;
   const CHALLENGE_INTERVAL = 30 * 60 * 1000;
 
-  const DENSITIES = { compact: '紧凑', normal: '标准', relaxed: '宽松' };
+  const DENSITIES = window.poroUiDensity.labels;
   const LEVELS = ['NONE', 'IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
   const LEVEL_CN = {
     NONE: '称号', IRON: '黑铁', BRONZE: '青铜', SILVER: '白银', GOLD: '黄金',
@@ -56,39 +55,36 @@
   // ==========================================================================
   // ③ 界面密度缩放
   // ==========================================================================
-  let density = (() => {
-    const v = readJSON(DENSITY_KEY, 'normal');
-    return typeof v === 'string' && DENSITIES[v] ? v : 'normal';
-  })();
-
   function applyDensityDom() {
-    document.body.dataset.poroDensity = density;
-    $$('.b3-den-btn, .b3-den-opt').forEach(el => {
-      const on = el.dataset.den === density;
-      el.classList.toggle('is-active', on);
-      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const density = window.poroGetUiDensity();
+    $$('.b3-den-btn').forEach(el => {
+      if (el.dataset.den === density) return;
+      el.dataset.den = density;
+      el.textContent = DENSITIES[density];
+      el.title = '界面密度 · ' + DENSITIES[density] + '，点击选择密度';
+      el.setAttribute('aria-label', el.title);
     });
   }
-  function setDensity(v, silent) {
-    if (!DENSITIES[v]) return;
-    density = v;
-    saveJSON(DENSITY_KEY, v);
+  window.addEventListener('poro:density-change', ({ detail }) => {
     applyDensityDom();
-    if (!silent) showDensityTip(DENSITIES[v]);
-  }
-  window.poroSetUiDensity = setDensity;
-  window.poroGetUiDensity = () => density;
+    showDensityTip(detail);
+  });
   window.poroShowLpToast = showLpToast;
   window.poroLpTick = lpTick;
 
   let densityTipTimer = null;
-  function showDensityTip(label) {
+  function showDensityTip({ value, dirty, silent }) {
     const tip = $('#b3DensityTip');
     if (!tip) return;
-    tip.textContent = '界面密度：' + label;
-    tip.classList.add('is-show');
     clearTimeout(densityTipTimer);
-    densityTipTimer = setTimeout(() => tip.classList.remove('is-show'), 1600);
+    const retry = $('button', tip);
+    const wasPending = !retry.hidden;
+    retry.hidden = !dirty;
+    tip.classList.toggle('is-show', dirty || !silent);
+    if (silent && !dirty) return;
+    $('span', tip).textContent = '界面密度 · ' + DENSITIES[value] +
+      (dirty ? ' 仅本次有效，可重试保存' : wasPending ? ' 已保存' : '');
+    if (!dirty) densityTipTimer = setTimeout(() => tip.classList.remove('is-show'), 1600);
   }
 
   function ensureDensityUI() {
@@ -99,9 +95,8 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'b3-den-btn';
-      btn.dataset.den = density;
-      btn.textContent = '密度';
-      btn.title = '界面密度：紧凑 / 标准 / 宽松';
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-controls', 'b3DensityPop');
       btn.setAttribute('aria-expanded', 'false');
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -117,21 +112,22 @@
       pop.setAttribute('role', 'dialog');
       pop.setAttribute('aria-label', '界面密度');
       pop.innerHTML = '<div class="b3-den-pop-title">界面密度<small>全局生效 · 本机记忆</small></div>'
-        + '<div class="b3-den-opts">'
-        + Object.keys(DENSITIES).map(k => '<button type="button" class="b3-den-opt" data-den="' + k + '">' + DENSITIES[k] + '</button>').join('')
-        + '</div>'
-        + '<div class="b3-den-pop-tip">紧凑更省屏，宽松更易读；不影响热键与下单</div>';
-      $$('.b3-den-opt', pop).forEach(b => b.addEventListener('click', () => {
-        setDensity(b.dataset.den);
+        + '<div class="b3-den-opts" role="group" aria-label="界面密度"></div>'
+        + '<div class="b3-den-pop-tip">紧凑显示更多内容，宽松增加间距。</div>';
+      window.poroUiDensity.bindChoices($('.b3-den-opts', pop), 'b3-den-opt', () => {
+        densityAnchor?.focus({ preventScroll: true });
         closeDensityPop();
-      }));
+      });
       document.body.appendChild(pop);
     }
     if (!$('#b3DensityTip')) {
       const tip = document.createElement('div');
       tip.id = 'b3DensityTip';
       tip.className = 'b3-den-tip';
+      tip.innerHTML = '<span role="status"></span><button type="button" hidden>重试保存</button>';
+      $('button', tip).addEventListener('click', window.poroUiDensity.retry);
       document.body.appendChild(tip);
+      if (window.poroDensityDirty()) showDensityTip({ value: window.poroGetUiDensity(), dirty: true });
     }
     applyDensityDom();
   }
@@ -148,6 +144,7 @@
     pop.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.right - w)) + 'px';
     anchor.setAttribute('aria-expanded', 'true');
     applyDensityDom();
+    $('.b3-den-opt[aria-pressed=true]', pop)?.focus({ preventScroll: true });
   }
   function closeDensityPop() {
     const pop = $('#b3DensityPop');
@@ -162,6 +159,12 @@
     closeDensityPop();
   });
   window.addEventListener('resize', closeDensityPop);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !densityAnchor) return;
+    const anchor = densityAnchor;
+    closeDensityPop();
+    anchor.focus({ preventScroll: true });
+  });
 
   applyDensityDom();
 

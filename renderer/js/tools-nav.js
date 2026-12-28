@@ -101,16 +101,29 @@
     window.addEventListener('resize', onScroll);
   }
 
+  // Only close panels that this search opened. A user's open form stays open.
+  const revealed = new Set();
   window.filterTools = function filterTools(query) {
     const needle = String(query || '').trim().toLocaleLowerCase();
     const page = document.getElementById('page-tools');
     if (!page) return;
-    let visible = 0;
+    for (const panel of revealed) panel.open = false;
+    revealed.clear();
     page.querySelectorAll('.tool-card').forEach(card => {
       if (card.classList.contains('legal-card')) return;
       const hit = !needle || card.textContent.toLocaleLowerCase().includes(needle);
       card.hidden = !hit;
-      if (hit) visible++;
+      if (hit && needle) {
+        const matches = el => el.textContent.toLocaleLowerCase().includes(needle);
+        // A description can name an option that's only editable inside the panel.
+        if (matches(card.querySelector('h3') || card)) return;
+        for (const panel of card.querySelectorAll('details:not([open])')) {
+          if (matches(panel)) {
+            panel.open = true;
+            revealed.add(panel);
+          }
+        }
+      }
     });
     page.querySelectorAll('.tools-section').forEach(sec => {
       let next = sec.nextElementSibling;

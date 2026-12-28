@@ -129,11 +129,12 @@
     if(!bar){
       bar=el('button','pf-mark-filter','');bar.id='pf-mark-filter';
       bar.onclick=()=>{filtered=!filtered;renderHomeGameList();bar.focus({preventScroll:true})};
-      host.before(bar);
+      const reset=document.getElementById('haFilterReset');
+      if(reset)reset.before(bar);else host.before(bar);
     }
     bar.setAttribute('aria-pressed',String(filtered));
-    bar.textContent=(filtered?'✓ 仅看有标记 · ':'有标记 · ')+picked.length+' 场'+(filtered?'　显示全部':'');
-    bar.title='只统计当前模式中已载入的本人战绩';
+    bar.textContent=(filtered?'✓ ':'')+'标记 '+picked.length;
+    bar.title=(filtered?'取消标记筛选':'仅看有标记的对局')+' · 当前筛选中已载入的本人战绩';
     return filtered?picked:null;
   }
   function play(gid,server,sec){
@@ -177,7 +178,8 @@
     if(!host||typeof homeGamesData==='undefined'||!Array.isArray(homeGamesData))return;
     if(filtered&&typeof renderHomeGameList==='function'){renderHomeGameList();return;}
     const mode=typeof homeModeFilter==='undefined'?'all':homeModeFilter;
-    filterList(host,homeGamesData.filter(g=>mode==='all'||g.mode===mode));decorate();
+    const games=window.PoroHomeFilters?.select(homeGamesData)||homeGamesData.filter(g=>mode==='all'||g.mode===mode);
+    filterList(host,games);decorate();
   }
   function search(){
     const hits=[];
