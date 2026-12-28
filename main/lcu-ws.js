@@ -121,4 +121,5 @@ function disconnect() {
   sendToRenderer('lcu:wsState', { connected: false });
 }
 
-module.exports = { attach, connect, disconnect, setPhaseHandler };
+function isConnected() { return !!ws && ws.readyState === WebSocket.OPEN; }
+module.exports = { attach, connect, disconnect, setPhaseHandler, isConnected };

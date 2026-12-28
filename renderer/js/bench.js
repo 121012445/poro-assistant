@@ -48,9 +48,13 @@ function _benchTrackingReset() {
 
 // 离开选人时的完整清理: 记账 + 浮层 + 换英雄重试 + 按钮行 + 列表缓存
 function _benchAlertReset() {
+  _benchSessionVersion++;
+  clearTimeout(_champLiveRefreshTimer);
+  _champLiveRefreshTimer = null;
   _benchTrackingReset();
   // GameStart/加载页到来后，任何迟到的列表事件都不能再借用上一局选人会话把浮窗唤醒。
   _benchLastSession = null;
+  window.PoroPlay?.updateDraft(null);
   _benchOverlayDismissed = false;
   if (benchAlertOn) _benchSetState('已开启', 'positive');
   _benchSwapCancel();
@@ -65,7 +69,7 @@ function _benchAlertReset() {
   _benchSubsetState = 'idle';
   _benchPickableState = 'idle';
   _benchSwapBtnsKey = '';
-  _benchSetSwapState('');
+  _benchSetSwapState('', null, false);
   _benchRenderDiag();
   _benchOverlayReset();   // 最后收尾: 让浮窗也收起, 不带走上一局的按钮
 }
@@ -173,6 +177,7 @@ let _benchOverlayDismissed = false;   // 用户点 × 后本局不再弹出；�
 // 而抽卡池会晚于会话就绪 (真机上先返回 404) —— 结果是抽卡池整局都拿不到, 备选按钮直接消失。
 let _benchListsTries = 0;            // 可选列表的主动拉取次数
 let _benchSubsetTries = 0;           // 抽卡池的主动拉取次数
+let _benchSessionVersion = 0;
 let _benchListsInFlight = false;     // 选人事件很密集, 防止并发重复拉取
 let _benchLastPhase = null;          // 上一次见到的选人阶段, 用于在切进 BAN_PICK 时强制重拉
 const BENCH_LISTS_MAX_TRIES = 5;     // 上限, 避免非抽卡模式白打接口
@@ -183,7 +188,7 @@ let _benchSubsetState = 'idle';      // idle | ok | empty | error
 let _benchPickableState = 'idle';    // idle | ok | empty | error
 const BENCH_STATE_HINT = { idle: '(未拉)', error: '(失败)', empty: '(空)' };
 
-function _benchSetSwapState(text, colorKey) {
+function _benchSetSwapState(text, colorKey, sync = true) {
   // 先记账再写 DOM: 主窗口没这个元素时, 浮窗依然要能拿到状态文案
   _benchOverlayState = text || '';
   _benchOverlayStateClass = _benchOverlayColorToClass(colorKey);
@@ -192,7 +197,7 @@ function _benchSetSwapState(text, colorKey) {
     el.textContent = text || '';
     el.style.color = colorKey ? 'var(--' + colorKey + ')' : '';
   }
-  _benchOverlaySync();
+  if (sync) _benchOverlaySync();
 }
 
 // ========== 选人浮窗 (贴边小窗, 浮在客户端旁边) ==========
@@ -326,10 +331,7 @@ function _benchOverlayReset() {
   _benchOverlayItems = [];
   _benchOverlayState = '';
   _benchOverlayStateClass = '';
-  _benchOverlayKey = '';
-  if (window.lolAPI && lolAPI.overlayUpdate) {
-    try { lolAPI.overlayUpdate({ title: BENCH_OVERLAY_TITLE, items: [], state: '', stateClass: '', visible: false }); } catch (e) {}
-  }
+  _benchOverlaySync();
 }
 
 function toggleBenchOverlay(on) {
@@ -428,15 +430,18 @@ async function benchFetchLists(force) {
   const needSubset = (force || _benchSubsetState !== 'ok') && _benchSubsetTries < BENCH_SUBSET_MAX_TRIES;
   const needPickable = (force || _benchPickableState !== 'ok') && _benchListsTries < BENCH_LISTS_MAX_TRIES;
   if (!needSubset && !needPickable) return;
+  const sessionVersion = _benchSessionVersion;
   _benchListsInFlight = true;
   try {
     if (needSubset) {
       try {
         const sub = await lolAPI.lcuRequest('GET', '/lol-lobby-team-builder/champ-select/v1/subset-champion-list');
+        if (sessionVersion !== _benchSessionVersion) return;
         if (Array.isArray(sub)) benchSetSubset(sub);
         else if (_benchSubsetState === 'idle') _benchSubsetState = 'error';
       } catch (e) {
         // 非抽卡模式本来就没有该数据 (404), 属正常; 但状态要记下来, 诊断行才能区分"没拉到"和"空"
+        if (sessionVersion !== _benchSessionVersion) return;
         if (_benchSubsetState === 'idle') _benchSubsetState = 'error';
       }
       _benchSubsetTries++;   // 只在真正发完一轮后计数, 避免并发把重试额度烧掉
@@ -444,16 +449,20 @@ async function benchFetchLists(force) {
     if (needPickable) {
       try {
         const pk = await lolAPI.lcuRequest('GET', '/lol-champ-select/v1/pickable-champion-ids');
+        if (sessionVersion !== _benchSessionVersion) return;
         if (Array.isArray(pk)) benchSetPickable(pk);
         else if (_benchPickableState === 'idle') _benchPickableState = 'error';
       } catch (e) {
+        if (sessionVersion !== _benchSessionVersion) return;
         if (_benchPickableState === 'idle') _benchPickableState = 'error';
       }
       _benchListsTries++;
     }
   } finally {
-    _benchListsInFlight = false;
-    _benchRenderDiag();
+    if (sessionVersion === _benchSessionVersion) {
+      _benchListsInFlight = false;
+      _benchRenderDiag();
+    }
   }
 }
 
@@ -546,6 +555,7 @@ function benchRenderSwapButtons(session) {
     comparison: benchSwapComparison(s, it.id),
     ...(hexRecommendContext?.isHex && _benchHexRateCache.has(it.id) ? _benchHexRateCache.get(it.id) : {})
   }));
+  window.PoroPlay?.updateDraft(s, usable, _benchPickableIds, !!benchIds.length || subsetUsable || _benchModeKey() === 'aram');
   _benchOverlaySync();
   if (hexRecommendContext?.isHex) _benchLoadHexWinRates(usable.map(it => it.id));
   // 被服务器门禁挡掉的数量要显式说出来: 否则万一门禁判错, 按钮会无声消失, 看起来像功能坏了。
@@ -955,8 +965,15 @@ function wireLcuEvents() {
   if (!lolAPI.onLcuEvent) return;
   lolAPI.onLcuEvent(({ uri, data, eventType }) => {
     try {
-      if (uri === '/lol-gameflow/v1/gameflow-phase') handleGameflowPhase(data);
-      else if (uri === '/lol-champ-select/v1/session') { if (data) handleChampSelectEvent(data); }
+      if (uri === '/lol-gameflow/v1/gameflow-phase') {
+        if (typeof data === 'string' && data) { _phaseEventVersion++; handleGameflowPhase(data); }
+      }
+      else if (uri === '/lol-champ-select/v1/session') {
+        if (eventType === 'Delete') {
+          _benchAlertReset();
+          window.PoroBPAdvisor?.clear();
+        } else if (data) handleChampSelectEvent(data);
+      }
       // 列表类端点被清空时 eventType 为 'Delete', 此时 data 是空值, 必须显式归零
       else if (uri === '/lol-champ-select/v1/pickable-champion-ids') benchSetPickable(eventType === 'Delete' ? [] : data);
       else if (uri === '/lol-lobby-team-builder/champ-select/v1/subset-champion-list') benchSetSubset(eventType === 'Delete' ? [] : data);
@@ -983,6 +1000,7 @@ function wireLcuEvents() {
   });
   if (lolAPI.onWsState) {
     lolAPI.onWsState(({ connected }) => {
+      _wsStateVersion++;
       _wsConnected = !!connected;
       const text = document.getElementById("lcuStatusText");
       if (text && lcuConnected && !connected) text.textContent = "客户端已连接 (事件通道重连中)";
@@ -997,11 +1015,16 @@ async function pollLoop() {
   try {
     // 1.7.35 (内存治理): 对局进行中不再每 12 秒整页重渲染 100 场战绩, 避免内存与 CPU 持续累积
     const inGame = window._gameflowPhase === 'InProgress' || window._gameflowPhase === 'GameStart';
+    const wsVersion = _wsStateVersion;
     const st = await lolAPI.lcuStatus();
+    if (wsVersion === _wsStateVersion && typeof st.wsConnected === 'boolean') _wsConnected = st.wsConnected;
     lcuConnected = !!st.connected;
     const dot = document.getElementById("lcuDot");
-    dot.className = "status-dot " + (lcuConnected ? "on" : "off");
-    document.getElementById("lcuStatusText").textContent = lcuConnected ? "客户端已连接" : "客户端未连接";
+    const dotClass = 'status-dot ' + (lcuConnected ? 'on' : 'off');
+    if (dot && dot.className !== dotClass) dot.className = dotClass;
+    const label = document.getElementById('lcuStatusText');
+    const text = !lcuConnected ? '客户端未连接' : (lcuWsConnected() ? '客户端已连接' : '客户端已连接 (事件通道重连中)');
+    if (label && label.textContent !== text) label.textContent = text;
     // 连续两次失败才判定为断开 (瞬时超时不触发首页重渲染)
     if (!lcuConnected) _lcuFailCount++; else _lcuFailCount = 0;
     if (!lcuConnected && _lcuFailCount >= 2) homeStatsLoaded = false;
@@ -1055,15 +1078,19 @@ async function pollLoop() {
       loadHomeStats(true, { skipCache: true });
     }
     if (lcuConnected) {
-      const phaseRes = await lolAPI.lcuRequest("GET", "/lol-gameflow/v1/gameflow-phase");
-      const phase = phaseRes?.__error ? null : phaseRes;
-      if (phase) handleGameflowPhase(phase);
-      if (autoAcceptOn) await updateReadyCheck();
+      const version = _phaseEventVersion;
+      const phaseRes = await lolAPI.lcuRequest('GET', '/lol-gameflow/v1/gameflow-phase');
+      // A newer event can arrive while the fallback GET is in flight.
+      const phase = version === _phaseEventVersion
+        ? (typeof phaseRes === 'string' ? phaseRes : null) : window._gameflowPhase;
+      if (phase && version === _phaseEventVersion) handleGameflowPhase(phase);
+      if (autoAcceptOn && (!phase || ['Matchmaking','ReadyCheck'].includes(phase))) await updateReadyCheck();
       // 选人兜底: WS 不可用时自动BP/符文仍生效 (handleGameflowPhase 已含 gsLock)
       if (phase === "ChampSelect" && !lcuWsConnected()) {
         try {
+          const sessionVersion = _benchSessionVersion;
           const cs = await lolAPI.lcuRequest('GET', '/lol-champ-select/v1/session');
-          if (cs && cs.myTeam) handleChampSelectEvent(cs);
+          if (cs?.myTeam && sessionVersion === _benchSessionVersion && window._gameflowPhase === 'ChampSelect') handleChampSelectEvent(cs);
         } catch (e) {}
       }
     }
@@ -1074,6 +1101,8 @@ async function pollLoop() {
 }
 // WS 连接状态 (preload 事件维护)
 let _wsConnected = false;
+let _wsStateVersion = 0;
+let _phaseEventVersion = 0;
 function lcuWsConnected() { return _wsConnected; }
 
 async function fakeRank() {

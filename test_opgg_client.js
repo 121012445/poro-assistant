@@ -88,8 +88,7 @@ assert.strictEqual(normalizeBuild({ data: { summary: { id: 1 } } }).runes, null)
   const responses = {
     '/api/contents/aram-balance': { data: [Object.assign({}, neutral, { champion_id: 2, damage_dealt: 105 })] },
     '/api/global/champions/aram/266/none': raw,
-    '/api/global/champions/ranked/266/top': raw,
-    '/api/global/champions/aram_mayhem/266/none': raw
+    '/api/global/champions/ranked/266/top': raw
   };
   const client = createOpggClient({
     now: () => clock,
@@ -125,7 +124,12 @@ assert.strictEqual(normalizeBuild({ data: { summary: { id: 1 } } }).runes, null)
   assert.strictEqual(calls.length, 1, '同一英雄同一模式命中缓存');
   await client.getBuild('ranked', 266, 'top');
   assert.strictEqual(calls[1], 'lol-api-champion.op.gg/api/global/champions/ranked/266/top');
-  await client.getBuild('aram_mayhem', 266, '');
+  calls.length = 0;
+  const mayhem = await client.getBuild('aram_mayhem', 266, '');
+  assert.strictEqual(calls[0], 'lol-api-champion.op.gg/api/global/champions/aram/266/none',
+    '海斗配装回退到大乱斗口径, 不请求会 422 的 aram_mayhem 路径');
+  assert.strictEqual(mayhem.mode, 'aram_mayhem', '返回模式保持海斗');
+  assert.strictEqual(mayhem.buildMode, 'aram', '标注实际取数口径');
   await assert.rejects(client.getBuild('ranked', 266, ''), /需要分路/);
   await assert.rejects(client.getBuild('ranked', 266, '../x'), /需要分路/, '分路必须在白名单内');
   await assert.rejects(client.getBuild('cherry', 266, 'none'), /不支持的模式/);

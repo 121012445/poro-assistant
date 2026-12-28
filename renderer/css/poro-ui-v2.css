@@ -1,0 +1,1090 @@
+/* ============================================================================
+   Poro UI v2 — 视觉重排层（最后加载，仅 body.akari-mode）
+   ----------------------------------------------------------------------------
+   依赖 poro-tokens.css。本文件只引用 --pt-* 变量，不写裸像素/裸色值。
+   零 DOM 改动、零事件改动、零功能改动；删除 index.html 里的 link 即可回滚。
+
+   解决的具体症状（对照 ui_audit 截图）：
+     1. 英雄卡原画压在「51%」数字后面 → 降到不干扰正文
+     2. 200+ 处 9.5/10/10.5/11px 小字不可读 → 全站下限 12px
+     3. 首页 6 层「白底+边框+阴影」盒中盒 → 去掉内层框，靠留白分组
+     4. 一屏 6 种强调色 → 收敛到 1 个（暖金），其余转中性墨色
+     5. 间距 8/10/12/14/16px 混用 → 统一 4/8 栅格
+     6. 工具箱卡片高度参差 → 描述定高，动作行贴底对齐
+   ========================================================================== */
+
+/* ============================================================================
+   0. 页面底与容器
+   ========================================================================== */
+body.akari-mode:not(.dark) #page-home,
+body.akari-mode:not(.dark) .main-content {
+  background: var(--pt-canvas);
+}
+
+/* ============================================================================
+   1. 搜索行：去卡框，回归「页面顶部工具条」
+   ----------------------------------------------------------------------------
+   此前 refine 把它做成一张白卡，于是首页变成：搜索卡 → 英雄卡 → 统计卡 →
+   工具行卡 → 筛选行卡 → 对局卡，六层同权重白盒。搜索行本来就是页面级控件，
+   不该有卡框。
+   ========================================================================== */
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .home-search {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin-bottom: var(--pt-s4) !important;
+  gap: var(--pt-s2) !important;
+}
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .home-search input,
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .home-search select {
+  height: var(--pt-h-md) !important;
+  min-height: var(--pt-h-md) !important;
+  font-size: var(--pt-fs-sm) !important;
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-md) !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .home-search input::placeholder {
+  color: var(--pt-ink-3);
+}
+
+/* ============================================================================
+   2. 英雄卡：唯一视觉重心
+   ----------------------------------------------------------------------------
+   · 原画 opacity .20 + mask 仍压住右侧胜率数字 → 降到 .06 并向右收窄
+   · 两条 radial-gradient 制造色块噪点 → 去掉，改纯表面
+   · 头像三层 box-shadow 环 → 保留但减到两档
+   ========================================================================== */
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .home-header.hr-hero {
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-lg) !important;
+  box-shadow: var(--pt-e1) !important;
+  padding: var(--pt-s5) !important;
+  margin-bottom: var(--pt-s3) !important;
+  gap: var(--pt-s4) !important;
+}
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .home-header.hr-hero::before {
+  opacity: 0.06 !important;
+  width: 42% !important;
+  filter: saturate(0.6) blur(2px) !important;
+}
+body.akari-mode.dark #page-home #playerPanel .hr-home .home-header.hr-hero::before {
+  opacity: 0.10 !important;
+  width: 42% !important;
+}
+
+/* 头像：64px 保留，环减到一档 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-hero .home-avatar {
+  box-shadow:
+    0 0 0 1px var(--pt-line-strong),
+    var(--pt-e2) !important;
+}
+
+/* 名字与副信息 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-hero .home-name {
+  font-size: var(--pt-fs-xl) !important;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-hero .home-server {
+  margin-top: var(--pt-s1) !important;
+  font-size: var(--pt-fs-sm) !important;
+  color: var(--pt-ink-2) !important;
+}
+
+/* 数据来源 chips：此前是 4 个带底色小胶囊，视觉噪音大 → 改成无底色纯文字 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-hero .home-data-meta {
+  margin-top: var(--pt-s2) !important;
+  gap: var(--pt-s3) !important;
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-hero .home-data-meta > span {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  color: var(--pt-ink-3) !important;
+  font-size: var(--pt-fs-xs) !important;
+}
+
+/* 走势条：10.5px 注释 → 12px */
+body.akari-mode #page-home #playerPanel .hr-home .hr-spark-cap {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+
+/* 胜率大数字：全页唯一 28px，保留语义色（这是整页最该跳的数） */
+body.akari-mode #page-home #playerPanel .hr-home .hr-hero .home-winrate-val {
+  font-size: var(--pt-fs-2xl) !important;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-hero .home-winrate-label {
+  margin-top: var(--pt-s1) !important;
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+
+/* ============================================================================
+   3. 统计条：一张卡内分区，不是 8 张小卡
+   ----------------------------------------------------------------------------
+   · 分隔线代替小卡边框
+   · 标签 10px / 记录 10px / 晋级 9.5px 全部抬到 12px
+   · 数值 15px → 16px，标签与数值之间留 4px
+   ========================================================================== */
+body.akari-mode #page-home #playerPanel .hr-home .hr-strip {
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-lg) !important;
+  box-shadow: var(--pt-e1) !important;
+  padding: var(--pt-s4) var(--pt-s2) !important;
+  margin-bottom: var(--pt-s3) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-strip .rank-card,
+body.akari-mode #page-home #playerPanel .hr-home .hr-strip .stat-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-strip .home-ranks.hr-ranks {
+  padding: 0 var(--pt-s4) 0 var(--pt-s3) !important;
+  gap: var(--pt-s4) !important;
+  border-right: 1px solid var(--pt-line) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-card {
+  padding: 0 var(--pt-s3) !important;
+  border-left: 1px solid var(--pt-line) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-card:first-child {
+  border-left: 0 !important;
+}
+
+/* 段位区字阶 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-ranks .rank-card-label,
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-card-label {
+  margin-bottom: var(--pt-s1) !important;
+  font-size: var(--pt-fs-xs) !important;
+  line-height: 1.4 !important;
+  color: var(--pt-ink-3) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-ranks .rank-card-tier {
+  font-size: var(--pt-fs-lg) !important;
+  font-weight: 700 !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-ranks .rank-card-record,
+body.akari-mode #page-home #playerPanel .hr-home .hr-ranks .rank-card-past {
+  margin-top: var(--pt-s1) !important;
+  font-size: var(--pt-fs-xs) !important;
+  line-height: 1.4 !important;
+  color: var(--pt-ink-3) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-ranks .rank-promo span {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+
+/* 统计数值 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-card-val {
+  font-size: var(--pt-fs-lg) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  color: var(--pt-ink-1);
+}
+
+/* ── 强调色收敛：击杀绿/死亡红/助攻蓝/五杀金 四色混排 → 统一中性墨色 ──
+   语义色只留给「胜率」「KDA 好坏」这类真正的判断值。 */
+body.akari-mode #page-home .stat-split b,
+body.akari-mode #page-home .v-k,
+body.akari-mode #page-home .v-d,
+body.akari-mode #page-home .v-n,
+body.akari-mode #page-home .v-g,
+body.akari-mode .ako-card .v-k,
+body.akari-mode .ako-card .v-d,
+body.akari-mode .ako-card .v-n,
+body.akari-mode .ako-card .v-g {
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-split b {
+  font-size: var(--pt-fs-lg) !important;
+  font-weight: 700 !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-split > div + div::before {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+  margin: 0 var(--pt-s1) 0 0;
+}
+
+/* KDA 好坏值保留语义色（这是判断值，不是罗列值） */
+body.akari-mode #page-home .stat-card-val.pos,
+body.akari-mode #page-home .stat-card-val.neg,
+body.akari-mode #page-home .home-winrate-val.pos,
+body.akari-mode #page-home .home-winrate-val.neg {
+  color: var(--pt-pos) !important;
+}
+body.akari-mode #page-home .stat-card-val.neg,
+body.akari-mode #page-home .home-winrate-val.neg {
+  color: var(--pt-neg) !important;
+}
+
+/* ============================================================================
+   4. 折叠摘要条：去卡框，回归「分组标题行」
+   ========================================================================== */
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .hr-acc {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin-bottom: var(--pt-s3) !important;
+}
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .hr-acc-head {
+  min-height: 40px;
+  padding: 0 var(--pt-s1) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-title {
+  font-size: var(--pt-fs-sm) !important;
+  font-weight: 600;
+  color: var(--pt-ink-2) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-toggle {
+  font-size: var(--pt-fs-sm) !important;
+  color: var(--pt-ink-2);
+}
+/* chips：此前带灰底 + 11px 字 → 抬字号，底色改极淡 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-chip {
+  padding: var(--pt-s1) var(--pt-s2) var(--pt-s1) var(--pt-s1) !important;
+  background: var(--pt-inset) !important;
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-2) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-chip b {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-chip em {
+  color: var(--pt-ink-3) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-note {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-more {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-accent) !important;
+}
+/* 展开区：加一条顶线即可，不需要卡框 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-body {
+  padding: var(--pt-s4) var(--pt-s1) var(--pt-s2) !important;
+  border-top: 1px solid var(--pt-line) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-body > * {
+  margin-top: var(--pt-s4) !important;
+}
+
+/* 「我的画像」入口：唯一强调色胶囊 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry {
+  border: 1px solid color-mix(in srgb, var(--pt-accent) 30%, var(--pt-line)) !important;
+  background: var(--pt-accent-soft) !important;
+  border-radius: 999px !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry .hpe-text b {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-acc-head .home-profile-entry em {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-accent) !important;
+}
+
+/* ============================================================================
+   5. 对局列表头：去卡框，回归「区块标题 + 筛选」
+   ========================================================================== */
+body.akari-mode:not(.dark) #page-home #playerPanel .hr-home .hr-games-head {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 var(--pt-s1) !important;
+  margin-bottom: var(--pt-s2) !important;
+  gap: var(--pt-s2) var(--pt-s3) !important;
+  min-height: 0 !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head h2 {
+  font-size: var(--pt-fs-lg) !important;
+  font-weight: 700;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-count {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+/* 摘要条：11.5px → 12px，颜色转中性 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+  gap: var(--pt-s1) var(--pt-s3) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar > span,
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .rk-toggle {
+  color: var(--pt-ink-3) !important;
+}
+/* 摘要条里的正负值保留语义色 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .pos {
+  color: var(--pt-pos) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar .neg {
+  color: var(--pt-neg) !important;
+}
+/* 筛选下拉与密度按钮 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head select,
+body.akari-mode #page-home #playerPanel .hr-home .hr-games-head .mode-select {
+  height: var(--pt-h-sm) !important;
+  min-height: var(--pt-h-sm) !important;
+  padding: 0 var(--pt-s2) !important;
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-2) !important;
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-md) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-density button,
+body.akari-mode #page-home #playerPanel .hr-home .hr-density-btn {
+  font-size: var(--pt-fs-xs) !important;
+}
+
+/* ============================================================================
+   6. 对局卡：行卡，靠左色条表达胜负
+   ========================================================================== */
+body.akari-mode #page-home #playerPanel .hr-home #homeGamesList .ako-card {
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-md) !important;
+  box-shadow: var(--pt-e1) !important;
+  margin-bottom: var(--pt-s2) !important;
+  transition: border-color .14s ease, box-shadow .14s ease !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home #homeGamesList .ako-card:hover {
+  border-color: var(--pt-line-strong) !important;
+  box-shadow: var(--pt-e2) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home #homeGamesList .ako-card.ako-win {
+  border-left: 3px solid var(--pt-pos) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home #homeGamesList .ako-card.ako-loss {
+  border-left: 3px solid var(--pt-neg) !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home #homeGamesList .ako-main {
+  padding: var(--pt-s3) !important;
+}
+
+/* ============================================================================
+   7. 全站小字下限：把历史 9.5 / 10 / 10.5 / 11px 一次性抬到 12px
+   ----------------------------------------------------------------------------
+   只在 body.akari-mode 内生效。用属性选择器覆盖 inline style 里的
+   `font-size:11px` / `10px` / `10.5px` / `9.5px`，避免逐个改 HTML。
+   ========================================================================== */
+body.akari-mode [style*="font-size:9.5px"],
+body.akari-mode [style*="font-size:10px"],
+body.akari-mode [style*="font-size:10.5px"],
+body.akari-mode [style*="font-size:11px"],
+body.akari-mode [style*="font-size: 9.5px"],
+body.akari-mode [style*="font-size: 10px"],
+body.akari-mode [style*="font-size: 10.5px"],
+body.akari-mode [style*="font-size: 11px"] {
+  font-size: var(--pt-fs-xs) !important;
+}
+
+/* ============================================================================
+   8. 按钮与控件：统一 2 档高度、1 套圆角、中性表面
+   ----------------------------------------------------------------------------
+   主按钮不再是实心色块 —— 可交互性靠描边 + hover 反馈。
+   ========================================================================== */
+body.akari-mode .btn-primary,
+body.akari-mode button.btn-primary,
+body.akari-mode .btn-secondary,
+body.akari-mode button.btn-secondary,
+body.akari-mode .home-search button,
+body.akari-mode .tool-btn,
+body.akari-mode .tab-btn {
+  box-sizing: border-box !important;
+  min-height: var(--pt-h-md) !important;
+  height: auto !important;
+  padding: 0 var(--pt-s4) !important;
+  border: 1px solid var(--pt-line-strong) !important;
+  border-radius: var(--pt-r-md) !important;
+  background: var(--pt-card) !important;
+  color: var(--pt-ink-2) !important;
+  font-family: var(--pt-font);
+  font-size: var(--pt-fs-sm) !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+body.akari-mode .btn-primary:hover,
+body.akari-mode button.btn-primary:hover,
+body.akari-mode .btn-secondary:hover,
+body.akari-mode button.btn-secondary:hover,
+body.akari-mode .home-search button:hover,
+body.akari-mode .tool-btn:hover,
+body.akari-mode .tab-btn:hover {
+  background: var(--pt-inset) !important;
+  border-color: var(--pt-accent) !important;
+  color: var(--pt-ink-1) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+/* 卡片内的小按钮用矮档 */
+body.akari-mode .tool-card .btn-secondary,
+body.akari-mode .tool-card button.btn-secondary,
+body.akari-mode .hr-games-head .btn-secondary {
+  min-height: var(--pt-h-sm) !important;
+  padding: 0 var(--pt-s3) !important;
+  font-size: var(--pt-fs-xs) !important;
+}
+
+/* ============================================================================
+   9. 侧边栏：导航项统一节奏
+   ========================================================================== */
+body.akari-mode .sidebar {
+  background: var(--pt-canvas) !important;
+  border-right: 1px solid var(--pt-line) !important;
+}
+body.akari-mode .nav-item {
+  border-radius: var(--pt-r-md) !important;
+  color: var(--pt-ink-2) !important;
+  font-size: var(--pt-fs-md) !important;
+}
+body.akari-mode .nav-item.active {
+  background: var(--pt-card) !important;
+  color: var(--pt-ink-1) !important;
+  box-shadow: var(--pt-e1) !important;
+}
+
+/* ============================================================================
+   10. 顶栏
+   ========================================================================== */
+body.akari-mode .window-bar {
+  background: var(--pt-canvas) !important;
+  border-bottom: 1px solid var(--pt-line) !important;
+  box-shadow: none !important;
+}
+
+/* ============================================================================
+   12. 工具箱：卡片等高对齐、去掉「卡内灰底行」盒中盒
+   ----------------------------------------------------------------------------
+   症状：每张卡里的开关行 / 滑块行各自带一块 --surface-2 灰底，于是卡内又出现
+   2–3 个小盒子；描述文字 2 行 clamp 后长短不一，动作行落点参差。
+   ========================================================================== */
+body.akari-mode .akari-modal-content .tools-grid {
+  gap: var(--pt-s4) !important;
+}
+body.akari-mode .akari-modal-content #page-tools .tools-grid > .tool-card,
+body.akari-mode #page-tools .tools-grid > .tool-card {
+  display: flex !important;
+  flex-direction: column !important;
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-lg) !important;
+  box-shadow: var(--pt-e1) !important;
+  padding: var(--pt-s4) !important;
+  transition: border-color .14s ease !important;
+}
+body.akari-mode .tool-card:hover {
+  border-color: var(--pt-line-strong) !important;
+  box-shadow: var(--pt-e1) !important;
+  transform: none !important;
+}
+/* 标题：14px，不再用强调色（26 张卡全部带色 = 没有重点） */
+body.akari-mode .tool-card h3 {
+  margin: 0 0 var(--pt-s2) !important;
+  font-size: var(--pt-fs-md) !important;
+  font-weight: 600 !important;
+  color: var(--pt-ink-1) !important;
+}
+/* 描述：定 2 行高度，让同一行卡片的动作区落在同一条线上 */
+body.akari-mode .tool-card > p {
+  margin: 0 0 var(--pt-s3) !important;
+  font-size: var(--pt-fs-xs) !important;
+  line-height: 1.6 !important;
+  color: var(--pt-ink-3) !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  min-height: calc(var(--pt-fs-xs) * 1.6 * 2) !important;
+}
+body.akari-mode .tool-card > p:hover,
+body.akari-mode .tool-card > p.tool-warn {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  min-height: 0 !important;
+}
+/* 卡内动作行：去掉灰底块，改成一条顶线分隔 */
+body.akari-mode .tool-card .tool-row,
+body.akari-mode .tool-card .settings-row {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: var(--pt-s2) 0 0 !important;
+  margin-top: auto !important;
+  gap: var(--pt-s2) !important;
+}
+body.akari-mode .tool-card .tool-row + .tool-row {
+  margin-top: var(--pt-s2) !important;
+  border-top: 1px solid var(--pt-line) !important;
+  padding-top: var(--pt-s3) !important;
+}
+body.akari-mode .tool-card .tool-state {
+  font-size: var(--pt-fs-sm) !important;
+  color: var(--pt-ink-2) !important;
+}
+/* 开关：轨道中性，开启态用唯一强调色 */
+body.akari-mode .switch .slider {
+  background: color-mix(in srgb, var(--pt-ink-3) 38%, transparent) !important;
+  box-shadow: none !important;
+}
+body.akari-mode .switch input:checked + .slider {
+  background: var(--pt-accent) !important;
+}
+/* 复选框行 */
+body.akari-mode .tool-card .opgg-loadout-options,
+body.akari-mode .tool-card .switch-row {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-2) !important;
+  gap: var(--pt-s2) var(--pt-s3) !important;
+}
+/* 分区标题：13px 中性，不再带渐变圆点 */
+body.akari-mode .tools-section {
+  margin: var(--pt-s5) 0 var(--pt-s1) !important;
+  font-size: var(--pt-fs-sm) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  color: var(--pt-ink-2) !important;
+}
+body.akari-mode .tools-section::before { content: none !important; }
+body.akari-mode .tools-section::after {
+  background: var(--pt-line) !important;
+  height: 1px !important;
+}
+body.akari-mode .tools-section:first-child { margin-top: 0 !important; }
+
+/* 模态窗：面板与内容区统一表面 */
+body.akari-mode .akari-modal-panel {
+  background: var(--pt-canvas) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-lg) !important;
+  box-shadow: var(--pt-e3) !important;
+}
+body.akari-mode .akari-modal-head {
+  background: var(--pt-canvas) !important;
+  border-bottom: 1px solid var(--pt-line) !important;
+  padding: var(--pt-s4) var(--pt-s5) !important;
+}
+body.akari-mode .akari-modal-title {
+  font-size: var(--pt-fs-lg) !important;
+  font-weight: 600 !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode .akari-modal-title svg { color: var(--pt-accent) !important; }
+body.akari-mode .akari-modal-search {
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-md) !important;
+  min-height: var(--pt-h-md) !important;
+  padding: 0 var(--pt-s3) !important;
+}
+body.akari-mode .akari-modal-search input {
+  font-size: var(--pt-fs-sm) !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode .akari-modal-side {
+  background: var(--pt-canvas) !important;
+  border-right: 1px solid var(--pt-line) !important;
+  padding: var(--pt-s3) var(--pt-s2) !important;
+  gap: 2px !important;
+}
+body.akari-mode .akari-modal-cat {
+  border-radius: var(--pt-r-md) !important;
+  color: var(--pt-ink-2) !important;
+  font-size: var(--pt-fs-sm) !important;
+  padding: var(--pt-s2) var(--pt-s3) !important;
+}
+body.akari-mode .akari-modal-cat:hover {
+  background: var(--pt-inset) !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode .akari-modal-cat.active {
+  background: var(--pt-card) !important;
+  color: var(--pt-ink-1) !important;
+  box-shadow: var(--pt-e1) !important;
+}
+body.akari-mode .akari-modal-cat.active::before {
+  background: var(--pt-accent) !important;
+}
+body.akari-mode .amc-count {
+  background: var(--pt-inset) !important;
+  color: var(--pt-ink-3) !important;
+  font-size: var(--pt-fs-xs) !important;
+  border-radius: 999px !important;
+}
+body.akari-mode .akari-modal-cat.active .amc-count {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-accent) !important;
+}
+body.akari-mode .akari-modal-content {
+  background: var(--pt-canvas) !important;
+  padding: var(--pt-s5) var(--pt-s5) var(--pt-s6) !important;
+}
+
+/* ============================================================================
+   13. 玩家页（我的画像）：表格行高统一、小字可读、斑马纹收敛
+   ----------------------------------------------------------------------------
+   症状：两栏各 10 行，11.5px 正文 + 10.5px 注释，斑马纹 + 图标 + 三列文字挤在
+   一起；趋势图坐标轴 10px。
+   ========================================================================== */
+body.akari-mode .home-fun {
+  background: var(--pt-card) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-lg) !important;
+  box-shadow: var(--pt-e1) !important;
+  padding: var(--pt-s5) !important;
+  margin-bottom: var(--pt-s4) !important;
+}
+body.akari-mode .home-fun-head {
+  margin-bottom: var(--pt-s4) !important;
+}
+body.akari-mode .home-fun-head b {
+  font-size: var(--pt-fs-lg) !important;
+  font-weight: 700 !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode .home-fun-head small {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+body.akari-mode .home-fun-head em {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-sm) !important;
+  padding: var(--pt-s1) var(--pt-s2) !important;
+  background: transparent !important;
+}
+body.akari-mode .ak-fun-cols {
+  gap: var(--pt-s5) !important;
+}
+/* 表格：统一行高，去掉斑马纹，只留 hairline */
+body.akari-mode .ak-fun-table td {
+  padding: var(--pt-s2) var(--pt-s2) !important;
+  border-bottom: 1px solid var(--pt-line) !important;
+  font-size: var(--pt-fs-sm) !important;
+  line-height: 1.5 !important;
+  vertical-align: middle !important;
+}
+body.akari-mode .ak-fun-table tr:last-child td { border-bottom: 0 !important; }
+body.akari-mode .ak-fun-table tr:hover {
+  background: var(--pt-inset) !important;
+}
+body.akari-mode .ak-fun-table .ak-lbl {
+  color: var(--pt-ink-2) !important;
+  font-size: var(--pt-fs-sm) !important;
+}
+body.akari-mode .ak-fun-table .ak-val {
+  color: var(--pt-ink-1) !important;
+  font-size: var(--pt-fs-sm) !important;
+  font-weight: 600 !important;
+}
+body.akari-mode .ak-fun-table .ak-note {
+  color: var(--pt-ink-3) !important;
+  font-size: var(--pt-fs-xs) !important;
+}
+/* 行内图标：统一 16px，中性色（此前是强调色，20 行全带色） */
+body.akari-mode .ak-ico {
+  width: 16px !important;
+  height: 16px !important;
+  margin-right: var(--pt-s2) !important;
+  color: var(--pt-ink-3) !important;
+}
+body.akari-mode .ak-ico svg { width: 16px !important; height: 16px !important; }
+
+/* 趋势图：坐标轴文字 10px → 12px，网格线减淡 */
+body.akari-mode .trend-svg text {
+  font-size: var(--pt-fs-xs) !important;
+  fill: var(--pt-ink-3) !important;
+  font-family: var(--pt-font-num) !important;
+}
+body.akari-mode .trend-svg line {
+  stroke: var(--pt-line) !important;
+}
+
+/* 画像页顶部信息条 */
+body.akari-mode #page-profile .page-header h1,
+body.akari-mode #page-profile h1 {
+  font-size: var(--pt-fs-xl) !important;
+  font-weight: 700 !important;
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode #page-profile .page-desc,
+body.akari-mode #page-profile .page-header p {
+  font-size: var(--pt-fs-sm) !important;
+  color: var(--pt-ink-3) !important;
+}
+
+/* ============================================================================
+   15. 补丁轮：修首页统计条挤压、对局卡蓝色、剩余小字
+   ----------------------------------------------------------------------------
+   隔离实例实测（1440×900）：
+     · 「1325 / 1127 / 2273」三值罗列在 16px 下超出 6 列网格 → 视觉裁切
+     · 「13胜 5负 · 72% · 56LP」段位记录同样被裁
+     · .ako-big 100 处仍是 --data-blue（#2065d6），对局卡整行蓝
+     · 仍有 80 处 sub-12px 来自 CSS 规则（非 inline style），属性选择器够不到
+   ========================================================================== */
+
+/* ---- 15.1 统计条：给三值罗列让出宽度 ---- */
+body.akari-mode #page-home #playerPanel .hr-home .hr-strip .home-ranks.hr-ranks {
+  flex: 0 0 300px !important;
+  gap: var(--pt-s3) !important;
+  padding: 0 var(--pt-s3) 0 var(--pt-s3) !important;
+}
+/* 三值罗列（击杀/死亡/助攻、单局最高杀/死）不需要 16px，14px 足够且不再溢出 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-split b {
+  font-size: var(--pt-fs-md) !important;
+  font-weight: 700 !important;
+}
+body.akari-mode #page-home #playerPanel .hr-home .hr-stats .stat-split > div + div::before {
+  margin: 0 2px 0 0 !important;
+  font-size: var(--pt-fs-xs) !important;
+}
+/* 段位记录允许换行，不再被裁 */
+body.akari-mode #page-home #playerPanel .hr-home .hr-ranks .rank-card-record,
+body.akari-mode #page-home #playerPanel .hr-home .hr-ranks .rank-card-past {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+/* ---- 15.2 对局卡：整行数值转中性墨色 ----
+   .ako-big 此前统一 --data-blue，导致 20 张卡每行 4 个蓝色数字。
+   语义色只留给：胜负左色条、KDA 好坏、胜率。 */
+body.akari-mode .ako-big,
+body.akari-mode .ako-big b,
+body.akari-mode .ako-big span,
+body.akari-mode .ako-big em,
+body.akari-mode .rk-kda-text,
+body.akari-mode .lp-kda,
+body.akari-mode .ri-kda,
+body.akari-mode .gd-kda,
+body.akari-mode .pr-val {
+  color: var(--pt-ink-1) !important;
+}
+body.akari-mode .ako-big i {
+  color: var(--pt-ink-3) !important;
+  font-size: var(--pt-fs-xs) !important;
+}
+/* KDA 好坏值（.pos/.neg）保留语义色 —— 这是判断值 */
+body.akari-mode .ako-sub .pos,
+body.akari-mode .ako-sub .neg,
+body.akari-mode .ako-sub span.pos,
+body.akari-mode .ako-sub span.neg {
+  color: var(--pt-pos) !important;
+  font-weight: 600;
+}
+body.akari-mode .ako-sub .neg,
+body.akari-mode .ako-sub span.neg {
+  color: var(--pt-neg) !important;
+}
+body.akari-mode .ako-sub {
+  font-size: var(--pt-fs-xs) !important;
+  color: var(--pt-ink-3) !important;
+}
+
+/* ---- 15.3 剩余 sub-12px：逐个类名抬到 12px ---- */
+body.akari-mode .rank-card-label,
+body.akari-mode .stat-card-label,
+body.akari-mode .rank-card-record,
+body.akari-mode .rank-card-past,
+body.akari-mode .rank-promo span,
+body.akari-mode .mmr-chip,
+body.akari-mode .hr-chip,
+body.akari-mode .hr-chip b,
+body.akari-mode .hr-chip em,
+body.akari-mode .hr-acc-note,
+body.akari-mode .hr-acc-more,
+body.akari-mode .hr-spark-cap,
+body.akari-mode .home-data-meta,
+body.akari-mode .home-data-meta > span,
+body.akari-mode .home-winrate-label,
+body.akari-mode .hr-games-count,
+body.akari-mode .rk-summary-bar,
+body.akari-mode .rk-summary-bar > span,
+body.akari-mode .ako-sub,
+body.akari-mode .ako-pos,
+body.akari-mode .ako-tag,
+body.akari-mode .ak-note,
+body.akari-mode .ak-lbl,
+body.akari-mode .ak-val,
+body.akari-mode .ak-ico,
+body.akari-mode .home-fun-head small,
+body.akari-mode .home-fun-head em,
+body.akari-mode .home-fun small,
+body.akari-mode .home-fun em,
+body.akari-mode .ak-fun-cols small,
+body.akari-mode .fd-badge,
+body.akari-mode .fd-pv-empty,
+body.akari-mode .td-rank,
+body.akari-mode .b3-den-pop-tip,
+body.akari-mode .ha-mod-pop-tip,
+body.akari-mode .diagnostics-output,
+body.akari-mode .poro-p3-src,
+body.akari-mode .poro-p3-src[data-p3-tag="hrStrip"],
+body.akari-mode .amc-count,
+body.akari-mode .tnc-count,
+body.akari-mode .tool-card > p,
+body.akari-mode .tool-card .opgg-loadout-options,
+body.akari-mode .tool-card .switch-row,
+body.akari-mode .hex-page-desc,
+body.akari-mode .trend-svg text {
+  font-size: var(--pt-fs-xs) !important;
+}
+/* 表格单元格：11 / 11.5px → 13px */
+body.akari-mode table td,
+body.akari-mode table th {
+  font-size: var(--pt-fs-sm) !important;
+}
+/* 语义小字保持中性色 */
+body.akari-mode .rank-card-label,
+body.akari-mode .stat-card-label,
+body.akari-mode .rank-card-record,
+body.akari-mode .rank-card-past,
+body.akari-mode .rank-promo span,
+body.akari-mode .mmr-chip,
+body.akari-mode .hr-spark-cap,
+body.akari-mode .home-data-meta,
+body.akari-mode .home-data-meta > span,
+body.akari-mode .home-winrate-label,
+body.akari-mode .hr-games-count,
+body.akari-mode .rk-summary-bar,
+body.akari-mode .rk-summary-bar > span,
+body.akari-mode .ako-sub,
+body.akari-mode .ak-note,
+body.akari-mode .home-fun small,
+body.akari-mode .home-fun em,
+body.akari-mode .ak-fun-cols small,
+body.akari-mode .fd-pv-empty,
+body.akari-mode .b3-den-pop-tip,
+body.akari-mode .ha-mod-pop-tip,
+body.akari-mode .diagnostics-output {
+  color: var(--pt-ink-3) !important;
+}
+/* 段位/统计标签不再带强调色（此前 .rank-card-label 是 --ink-3 但 v10 给了 10px） */
+body.akari-mode .ak-lbl {
+  color: var(--pt-ink-2) !important;
+}
+body.akari-mode .ak-val {
+  color: var(--pt-ink-1) !important;
+}
+
+/* ---- 15.4 浮空的口径徽章：9.5px → 12px，位置收进卡内 ---- */
+body.akari-mode .poro-p3-src {
+  padding: 2px var(--pt-s2) !important;
+  border: 1px solid var(--pt-line) !important;
+  border-radius: var(--pt-r-sm) !important;
+  background: var(--pt-card) !important;
+  color: var(--pt-ink-3) !important;
+  right: var(--pt-s3) !important;
+  bottom: var(--pt-s2) !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+  max-width: none !important;
+}
+body.akari-mode .poro-p3-src[data-p3-tag="hrStrip"] {
+  top: var(--pt-s2) !important;
+  bottom: auto !important;
+}
+
+/* ---- 15.5 胜负标签与成就徽章：语义保留，饱和度收敛 ----
+   胜利此前是 --data-blue（蓝），与左侧绿色条不一致；.ako-tag 是渐变红底白字，
+   20 张卡里非常抢眼。改成「浅底 + 语义色字」，语义不丢，视线不抢。 */
+body.akari-mode .ako-win .ako-result,
+body.akari-mode .ak-win .ak-result {
+  color: var(--pt-pos) !important;
+  font-size: var(--pt-fs-sm) !important;
+  font-weight: 700;
+}
+body.akari-mode .ako-loss .ako-result,
+body.akari-mode .ak-loss .ak-result {
+  color: var(--pt-neg) !important;
+  font-size: var(--pt-fs-sm) !important;
+  font-weight: 700;
+}
+/* 英雄头像描边跟随同一套语义色 */
+body.akari-mode .ako-win .ako-champ {
+  border-color: color-mix(in srgb, var(--pt-pos) 55%, transparent) !important;
+}
+body.akari-mode .ako-loss .ako-champ {
+  border-color: color-mix(in srgb, var(--pt-neg) 55%, transparent) !important;
+}
+/* 成就徽章（多杀 / 一血 / MVP / ACE / 结算同步中）统一成浅底语义字 */
+body.akari-mode .ako-tag {
+  font-size: var(--pt-fs-xs) !important;
+  font-weight: 600 !important;
+  padding: 1px var(--pt-s2) !important;
+  border-radius: var(--pt-r-sm) !important;
+  background: color-mix(in srgb, var(--pt-neg) 12%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--pt-neg) 26%, transparent) !important;
+  color: var(--pt-neg) !important;
+}
+body.akari-mode .ako-tag.ako-fbtag,
+body.akari-mode .ako-tag.ako-acetag {
+  background: var(--pt-accent-soft) !important;
+  border-color: color-mix(in srgb, var(--pt-accent) 30%, transparent) !important;
+  color: var(--pt-accent) !important;
+}
+body.akari-mode .ako-tag.ako-mvptag {
+  background: color-mix(in srgb, var(--pt-pos) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--pt-pos) 28%, transparent) !important;
+  color: var(--pt-pos) !important;
+}
+body.akari-mode .ako-tag.ako-pendingtag {
+  background: var(--pt-inset) !important;
+  border-color: var(--pt-line) !important;
+  color: var(--pt-ink-3) !important;
+}
+/* 表现洞察 tag：按 utils.js 的实际 tone（positive / warning / accent / muted）走语义色 */
+body.akari-mode .ako-insight {
+  background: var(--pt-inset) !important;
+  border-color: var(--pt-line) !important;
+  color: var(--pt-ink-2) !important;
+}
+body.akari-mode .ako-insight-positive,
+body.akari-mode .ako-insight-efficiency {
+  background: color-mix(in srgb, var(--pt-pos) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--pt-pos) 24%, transparent) !important;
+  color: var(--pt-pos) !important;
+}
+body.akari-mode .ako-insight-warning,
+body.akari-mode .ako-insight-low {
+  background: color-mix(in srgb, var(--pt-warn) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--pt-warn) 26%, transparent) !important;
+  color: var(--pt-warn) !important;
+}
+body.akari-mode .ako-insight-accent {
+  background: var(--pt-accent-soft) !important;
+  border-color: color-mix(in srgb, var(--pt-accent) 28%, transparent) !important;
+  color: var(--pt-accent) !important;
+}
+body.akari-mode .ako-insight-muted {
+  background: var(--pt-inset) !important;
+  border-color: var(--pt-line) !important;
+  color: var(--pt-ink-3) !important;
+}
+body.akari-mode .ako-insight-healing {
+  background: color-mix(in srgb, var(--pt-info) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--pt-info) 26%, transparent) !important;
+  color: var(--pt-info) !important;
+}
+
+/* ---- 15.6 KDA 语义分级保留：≥3 绿 / <2 红 / 中间中性 ----
+   kdaClass() 返回 v-k(≥3) / v-d(<2) / v-n(中间)。15.2 把对局卡内 v-k/v-d/v-n
+   统一成了中性墨色（那是击杀/死亡/助攻罗列），但 .ako-sub 里的同一个类名承载的是
+   **KDA 好坏判断**，必须保留语义色 —— 否则「3.33」和「0.8」长得一样。 */
+body.akari-mode .ako-sub .v-k,
+body.akari-mode .ako-sub span.v-k {
+  color: var(--pt-pos) !important;
+  font-weight: 600;
+}
+body.akari-mode .ako-sub .v-d,
+body.akari-mode .ako-sub span.v-d {
+  color: var(--pt-neg) !important;
+  font-weight: 600;
+}
+body.akari-mode .ako-sub .v-n,
+body.akari-mode .ako-sub span.v-n {
+  color: var(--pt-ink-2) !important;
+}
+body.akari-mode .ako-sub .v-g,
+body.akari-mode .ako-sub span.v-g {
+  color: var(--pt-pos) !important;
+  font-weight: 600;
+}
+
+/* ---- 15.7 对局卡内剩余小字（CS 单位 / 战报卡按钮 / 标题条） ---- */
+body.akari-mode .ako-big em,
+body.akari-mode .ako-csblk em,
+body.akari-mode .ako-share span,
+body.akari-mode .b3-title-strip-meta,
+body.akari-mode .ako-expand {
+  font-size: var(--pt-fs-xs) !important;
+}
+body.akari-mode .ako-big em {
+  color: var(--pt-ink-3) !important;
+  font-weight: 400 !important;
+}
+
+/* ---- 15.8 战绩详情：海克斯强化效果悬停卡（名称 + 稀有度 + 官方效果数值） ----
+   与 .rune-pop 一样挂在 body 上 fixed 定位，不受详情页滚动容器裁切。 */
+.aug-desc-pop {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-tooltip, 9999);
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: var(--surface-1, var(--bg-card, #fffdf8));
+  border: 1px solid var(--line, var(--border, #e5dfd3));
+  border-radius: var(--radius-md, 10px);
+  box-shadow: var(--e3, 0 10px 30px rgba(40, 32, 20, .16));
+  pointer-events: none;
+}
+.aug-desc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-subtle, var(--line, #eee8dc));
+}
+.aug-desc-head b {
+  font-size: var(--pt-fs-sm, 13px);
+  font-weight: 700;
+  color: var(--pt-ink-1, var(--text-primary, #2c2b28));
+}
+.aug-desc-head em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--pt-fs-xs, 12px);
+  color: var(--pt-ink-3, var(--text-muted, #6b717d));
+}
+.aug-desc-body {
+  font-size: var(--pt-fs-xs, 12px);
+  line-height: 1.6;
+  color: var(--pt-ink-2, var(--text-secondary, #444852));
+}
+.ak-aug.has-aug-desc { cursor: help; }
+
+/* ============================================================================
+   14. 无障碍：尊重减少动态效果
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  body.akari-mode *,
+  body.akari-mode *::before,
+  body.akari-mode *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

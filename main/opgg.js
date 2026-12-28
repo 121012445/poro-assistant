@@ -306,11 +306,15 @@ function createOpggClient(options) {
     const key = `${m}|${id}|${pos}`;
     const hit = builds.get(key);
     if (hit && now() - hit.t < BUILD_TTL_MS) return hit.value;
-    const raw = await httpGet(HOST, `/api/global/champions/${m}/${id}/${pos}`);
+    // OP.GG 的配装接口不接受 aram_mayhem (实测 HTTP 422 "Mode was invalid"),
+    // 海斗的符文/技能/出装口径与大乱斗一致, 海斗专属的强化数据走 getTiers / 强化模块。
+    const apiMode = m === 'aram_mayhem' ? 'aram' : m;
+    const raw = await httpGet(HOST, `/api/global/champions/${apiMode}/${id}/${pos}`);
     const value = normalizeBuild(raw);
     if (!value || (!value.runes && !value.spells && !value.itemBlocks.length && !value.skills)) throw new Error('OP.GG 暂无该英雄数据');
     value.championId = value.championId || id;
     value.mode = m;
+    value.buildMode = apiMode;
     value.position = pos;
     builds.delete(key);
     builds.set(key, { t: now(), value });

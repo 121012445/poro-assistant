@@ -537,6 +537,7 @@ function createOverlayWindow() {
   overlayWindow.webContents.on('did-finish-load', pushOverlayData);
   overlayWindow.webContents.on('did-fail-load', (e, code, desc) => logErr('[OVERLAY LOAD FAILED] ' + code + ' ' + desc));
   overlayWindow.on('moved', () => { if (!overlayProgrammaticMove) saveOverlayBounds(); });
+  trackIdleWindow(overlayWindow);
   overlayWindow.on('closed', () => {
     overlayWindow = null;
     overlayVisible = false;
@@ -577,13 +578,14 @@ ipcMain.handle('overlay:update', async (e, payload) => {
   const payloadMode = String(p.mode || '').substring(0, 16);
   const want = !!p.visible && payloadMode === 'aram'
     && (lastReportedPhase === 'ChampSelect' || payloadPhase === 'ChampSelect');
-  // 诊断: 每次都记（渲染层已经做了去重, 频率与选人事件同量级）, 这样"为什么没出"也一定留痕
+  // Only log semantic changes. Ignore the two equivalent hidden payload shapes.
   try {
-    logErr('[OVERLAY] want=' + want + ' visible=' + !!p.visible
+    const line = '[OVERLAY] want=' + want + ' visible=' + !!p.visible
       + ' reportPhase=' + lastReportedPhase + ' payloadPhase=' + payloadPhase
       + ' mode=' + payloadMode
       + ' items=' + overlayPayload.items.length
-      + ' win=' + !!(overlayWindow && !overlayWindow.isDestroyed()));
+      + ' win=' + !!(overlayWindow && !overlayWindow.isDestroyed());
+    if (periodicLog.shouldLog('bench-visibility', !p.visible && !want ? 'hidden:' + lastReportedPhase : line)) logErr(line);
   } catch (e) {}
   if (want) {
     const win = createOverlayWindow();
@@ -647,6 +649,19 @@ let bpOverlayVisible = false;
 let bpOverlayDismissed = false;
 let bpOverlayAwaySince = 0;
 const BP_DISMISS_AWAY_MS = 2500;
+let bpDismissTimer = null;
+function syncDismissTimer() {
+  if (!bpOverlayDismissed || !bpOverlayAwaySince) {
+    clearTimeout(bpDismissTimer); bpDismissTimer = null; return;
+  }
+  if (bpDismissTimer) return;
+  const since = bpOverlayAwaySince;
+  bpDismissTimer = setTimeout(() => {
+    bpDismissTimer = null;
+    if (!bpOverlayDismissed || bpOverlayAwaySince !== since) return;
+    bpOverlayDismissed = false; bpOverlayAwaySince = 0;
+  }, Math.max(0, BP_DISMISS_AWAY_MS - (Date.now()-since)));
+}
 const BP_OVERLAY_BOUNDS_FILE = () => path.join(USER_DATA, 'bp-overlay.json');
 const BP_OVERLAY_SIZE = { width: 466, height: 700 };
 const BP_HTML_MAX = 60000;         // 推送的 HTML 上限, 防止渲染层失控时把 IPC 撑爆
@@ -757,6 +772,7 @@ function createBpOverlayWindow() {
   bpOverlayWindow.webContents.on('did-finish-load', pushBpOverlayData);
   bpOverlayWindow.webContents.on('did-fail-load', (e, code, desc) => logErr('[BP-OVERLAY LOAD FAILED] ' + code + ' ' + desc));
   bpOverlayWindow.on('moved', () => { if (!bpProgrammaticMove) saveBpOverlayBounds(); });
+  trackIdleWindow(bpOverlayWindow);
   bpOverlayWindow.on('closed', () => {
     bpOverlayWindow = null;
     bpOverlayVisible = false;
@@ -801,14 +817,16 @@ ipcMain.handle('bp-overlay:update', async (e, payload) => {
     bpOverlayDismissed = false;
     bpOverlayAwaySince = 0;
   }
+  syncDismissTimer();
   const want = candidate && !bpOverlayDismissed;
   try {
-    logErr('[BP-OVERLAY] want=' + want + ' visible=' + !!p.visible
+    const line = '[BP-OVERLAY] want=' + want + ' visible=' + !!p.visible
       + ' reportPhase=' + lastReportedPhase + ' payloadPhase=' + payloadPhase
       + ' inCs=' + (p.inCs === true) + ' csLive=' + csLive
       + ' dismissed=' + bpOverlayDismissed
       + ' html=' + bpOverlayPayload.html.length + ' cnt=' + bpOverlayPayload.cnt.length
-      + ' win=' + !!(bpOverlayWindow && !bpOverlayWindow.isDestroyed()));
+      + ' win=' + !!(bpOverlayWindow && !bpOverlayWindow.isDestroyed());
+    if (periodicLog.shouldLog('bp-visibility', !p.visible && !want ? 'hidden:' + lastReportedPhase : line)) logErr(line);
   } catch (e2) {}
   if (want) {
     const win = createBpOverlayWindow();
@@ -830,6 +848,7 @@ ipcMain.handle('bp-overlay:hide', async (e) => {
   // 1.6.82: 记住"本局已收起", 否则下一次 update 推 want=true 会立刻把窗口 show 回来。
   bpOverlayDismissed = true;
   bpOverlayAwaySince = 0;
+  syncDismissTimer();
   bpOverlayWindow.hide();
   bpOverlayVisible = false;
   try { logErr('[BP-OVERLAY] 用户收起本局浮窗 (dismissed=true)'); } catch (e2) {}
@@ -841,6 +860,7 @@ ipcMain.handle('bp-overlay:reopen', async (e) => {
   if (!mainWindow || mainWindow.isDestroyed() || e.sender.id !== mainWindow.webContents.id) return false;
   bpOverlayDismissed = false;
   bpOverlayAwaySince = 0;
+  syncDismissTimer();
   return true;
 });
 
@@ -1050,6 +1070,7 @@ function createAugmentOverlayWindow() {
     if (augmentOverlayPayload.items.length) showAugmentOverlayWindow(augmentOverlayWindow, 'ready-to-show');
   });
   augmentOverlayWindow.webContents.on('did-fail-load', (e, code, desc) => logErr('[AUGMENT OVERLAY LOAD FAILED] ' + code + ' ' + desc));
+  trackIdleWindow(augmentOverlayWindow);
   augmentOverlayWindow.on('closed', () => { augmentOverlayWindow = null; });
   return augmentOverlayWindow;
 }
@@ -1692,6 +1713,7 @@ function createGameTranslateWindow() {
   });
   // 呼出时窗口可能还在加载: 加载完成补发一次输入状态, 否则输入条拿不到焦点
   gameTranslateWindow.webContents.on('did-finish-load', () => pushGameTranslateInputState());
+  trackIdleWindow(gameTranslateWindow);
   gameTranslateWindow.on('closed', () => { gameTranslateWindow = null; });
   return gameTranslateWindow;
 }
@@ -2409,7 +2431,8 @@ function isReadySummoner(summoner) {
     typeof summoner.puuid === 'string' && summoner.puuid.trim() &&
     (summoner.gameName || summoner.displayName || summoner.name));
 }
-ipcMain.handle('lcu:status', async () => {
+ipcMain.handle('lcu:status', async () => ({ ...(await readLcuStatus()), wsConnected:lcuWs.isConnected() }));
+async function readLcuStatus() {
   const now = Date.now();
   if (lcuStatusCache.data && now - lcuStatusCache.t < 1000) return lcuStatusCache.data;
   if (lcuStatusInFlight) return lcuStatusInFlight;
@@ -2435,7 +2458,7 @@ ipcMain.handle('lcu:status', async () => {
     lcuStatusCache = { t: Date.now(), data };
     return data;
   } finally { lcuStatusInFlight = null; }
-});
+}
 
 ipcMain.handle('lcu:reset', async () => {
   lcuStatusCache = { t: 0, data: null };
@@ -2455,7 +2478,13 @@ function isSafeLcuPath(p) {
 }
 
 ipcMain.handle('lcu:request', async (e, method, urlPath, body) => {
-  if (!isSafeLcuPath(urlPath)) {
+  // The main window uses just two grant operations. Keep the rest of this service unavailable.
+  const deskGrant = e.sender === mainWindow?.webContents && typeof urlPath === 'string' && (
+    (method === 'GET' && urlPath === '/lol-rewards/v1/grants?status=PENDING_SELECTION') ||
+    (method === 'POST' && /^\/lol-rewards\/v1\/grants\/[a-zA-Z0-9_:-]{1,160}\/select$/.test(urlPath) &&
+      body?.grantId === urlPath.split('/')[4] && Array.isArray(body.selections) && body.selections.length > 0 &&
+      body.selections.every(id => typeof id === 'string' && /^[a-zA-Z0-9_:-]{1,160}$/.test(id))));
+  if (!deskGrant && !isSafeLcuPath(urlPath)) {
     return { __error: 'LCU 路径不在白名单内' };
   }
   if (!['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) return { __error: '方法不允许' };
@@ -2522,14 +2551,15 @@ let activeHotkeyActions = new Set();   // 当前阶段真正注册/轮询的动�
 // 动作 → 生效阶段: 对局键只在对局内注册, 分工表只发选人聊天所以只在 ChampSelect 注册。
 // 拆开是为了不在桌面/大厅误触 (Ctrl+Shift+D 在桌面按下去不该弹"只在选人阶段可用")。
 const hotkeyManager = require('./hotkey-manager');
-const HOTKEY_DEFAULTS = Object.freeze({ f6: 'F6', f7: 'F7', f8: 'F8', f9: 'F9', f10: 'Ctrl+F10', f11: 'F11', duty: 'Ctrl+Shift+D' });
+const HOTKEY_DEFAULTS = Object.freeze({ f6: 'F6', f7: 'F7', f8: 'F8', f9: 'F9', f10: 'Ctrl+F10', f11: 'F11', mark: 'Ctrl+Shift+M', duty: 'Ctrl+Shift+D' });
 const HOTKEY_ACTIONS = Object.freeze({
   f6: '强化识别 (海克斯三选一重扫)',
   f7: 'KDA 简报 · 己方',
   f8: 'KDA 简报 · 敌方',
   f9: '对局战报浮窗开关',
   f10: '聊天弹幕 · 打字输入',
-  f11: '技能计时 · 浮窗可点 (点技能开始倒计时)',
+  f11: '战报浮窗交互与布局调整',
+  mark: '标记本局时刻',
   duty: '分工表 · 一键发到选人聊天'
 });
 const HOTKEY_PHASES = Object.freeze({
@@ -2539,6 +2569,7 @@ const HOTKEY_PHASES = Object.freeze({
   f9: ['InProgress'],
   f10: ['InProgress'],
   f11: ['InProgress'],
+  mark: ['InProgress'],
   duty: ['ChampSelect']
 });
 let hotkeyBindings = Object.assign({}, HOTKEY_DEFAULTS);
@@ -2621,9 +2652,7 @@ ipcMain.handle('hotkey:getAll', async (e) => {
 });
 
 ipcMain.on('phase:report', (e, phase) => {
-  if (!phase || phase === lastReportedPhase) return;
-  lastReportedPhase = phase;
-  handlePhaseChange(phase);
+  if (fromMainPage(e)) handlePhaseChange(phase);
 });
 
 function dispatchHotkey(action, source) {
@@ -2652,6 +2681,8 @@ function dispatchHotkey(action, source) {
     // 物理按键各报一次, 切换式会把状态抵消成"按了没反应" (1.5.36 实测)。退出靠 Esc/发送/失焦。
     logErr('[SHORTCUT] Ctrl+F10 fired source=' + source + ' -> ChatTranslateInput');
     setGameTranslateInput(true);
+  } else if (action === 'mark') {
+    sendToWindow('shortcut:moment', true);
   } else if (action === 'f11') {
     // F11: 让对局浮窗短暂可点, 用来点敌方技能开始倒计时 (平时保持穿透)
     logErr('[SHORTCUT] F11 fired source=' + source + ' -> GameLiveCdInteractive');
@@ -2668,33 +2699,95 @@ let gameLivePayload = { players: [], ddragonVersion: '' };
 // 因为两者推送节奏不同: 战绩是选人后一次推送, 这里是每 4 秒刷新一次。
 let gameLiveBoard = null;
 let gameLiveVisible = false;
-const GAME_LIVE_SIZE = { width: 400, height: 560 };
-
-function gameLiveMetrics() {
-  let game = null;
-  try { game = winRect.getLeagueGameRect(); } catch (e) {}
-  let display = null;
-  try { display = game ? electronScreen.getDisplayMatching(game) : electronScreen.getPrimaryDisplay(); } catch (e) {}
-  const area = display?.workArea || { x: 0, y: 0, width: 1280, height: 720 };
-  const heightScale = game?.height ? game.height / 1440 : area.height / 1080;
-  const dpiScale = Math.max(1, Number(display?.scaleFactor) || 1);
-  const scale = Math.max(0.70, Math.min(1.30, heightScale * Math.min(1.12, Math.sqrt(dpiScale))));
-  const width = Math.round(GAME_LIVE_SIZE.width * scale);
-  const height = Math.round(GAME_LIVE_SIZE.height * scale);
-  const padX = 16;
-  const x = game ? game.x + game.width - width - padX : area.x + area.width - width - padX;
-  const y = game ? game.y + Math.max(0, (game.height - height) / 2) : area.y + Math.max(0, (area.height - height) / 2);
-  return { scale, bounds: {
-    x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
-    y: Math.max(area.y, Math.min(y, area.y + area.height - height)),
-    width,
-    height
-  }};
+const studioControls=require('./studio-controls');
+const hudPath=path.join(USER_DATA,'battle-layout.json');
+let hudLayout=studioControls.settings(null);
+try {hudLayout=studioControls.settings(JSON.parse(fs.readFileSync(hudPath,'utf8')));}catch{}
+function saveHudLayout(next) {
+  const clean=studioControls.settings(next);
+  const temp=hudPath+'.tmp';
+  try {
+    fs.writeFileSync(temp,JSON.stringify(clean));
+    fs.renameSync(temp,hudPath);
+    hudLayout=clean;return true;
+  } catch {return false;}
 }
+function gameLiveMetrics() {
+  let game=null, display=null;
+  try {game=winRect.getLeagueGameRect();} catch {}
+  try {display=game?electronScreen.getDisplayMatching(game):electronScreen.getPrimaryDisplay();} catch {}
+  return studioControls.measure(display?.workArea||{x:0,y:0,width:1280,height:720},game,display?.scaleFactor,
+    gameLiveCdInteractive?{...hudLayout,compact:false}:hudLayout);
+}
+let targetBounds=null, hudArea=null;
+function applyHudBounds(win,metrics){
+  targetBounds=metrics.bounds;hudArea=metrics.area;
+  win.setBounds(targetBounds);
+  win.webContents.setZoomFactor(metrics.scale);
+}
+function rememberHudPosition(win){
+  if(win!==gameLiveWindow||!gameLiveCdInteractive||!gameLiveVisible||win.isDestroyed()||!hudArea)return;
+  const b=win.getBounds();
+  if(targetBounds&&Math.abs(targetBounds.x-b.x)<=1&&Math.abs(targetBounds.y-b.y)<=1)return;
+  if(!saveHudLayout(studioControls.moved(hudLayout,hudArea,b))){
+    win.webContents.send('game-live:feedback','位置未能保存');
+  }
+  targetBounds=b;
+}
+function fromActiveHud(e){
+  return gameLiveVisible&&gameLiveCdInteractive&&hotkeyPhase==='InProgress'&&gameLiveWindow&&
+    !gameLiveWindow.isDestroyed()&&gameLiveWindow.webContents===e.sender;
+}
+// Preview state is local to the main window until the user selects Apply.
+ipcMain.handle('game-live:preferences',(e,next,original)=>{
+  if(!fromMainPage(e))return false;
+  if(next==null)return hudLayout;
+  if(!original||JSON.stringify(studioControls.settings(original))!==JSON.stringify(hudLayout))return {changed:true};
+  if(!Number.isFinite(next.zoom)||!Number.isFinite(next.opacity)||
+      ![next.x,next.y].every(v=>v===null||Number.isFinite(v))||typeof next.compact!=='boolean')return false;
+  if(!saveHudLayout(next))return false;
+  if(gameLiveVisible&&gameLiveWindow&&!gameLiveWindow.isDestroyed()){
+    applyHudBounds(gameLiveWindow,gameLiveMetrics());pushGameLiveData();
+  }
+  return hudLayout;
+});
+ipcMain.handle('game-live:follow',(e,slot,scope)=>{
+  if(!fromActiveHud(e)||!Number.isSafeInteger(slot)||!gameLivePayload.scope||
+      gameLivePayload.scope!==scope||slot<0||slot>gameLivePayload.players.length)return false;
+  sendToWindow('game-live:follow',{slot,scope});
+  return true;
+});
+ipcMain.handle('game-live:layout',(e,action)=>{
+  if(!fromActiveHud(e))return false;
+  const change={smaller:{zoom:hudLayout.zoom-5},larger:{zoom:hudLayout.zoom+5},
+    compact:{compact:true},full:{compact:false},
+    dim:{opacity:hudLayout.opacity-5},bright:{opacity:hudLayout.opacity+5},left:{x:.025,y:.5},right:{x:.975,y:.5}};
+  if(action!=='reset'&&!Object.hasOwn(change,action))return false;
+  if(!saveHudLayout(action==='reset'?null:{...hudLayout,...change[action]}))return false;
+  if(action!=='dim'&&action!=='bright')applyHudBounds(gameLiveWindow,gameLiveMetrics());
+  return hudLayout;
+});
+ipcMain.handle('game-live:moment',e=>{
+  if(!fromActiveHud(e))return false;
+  dispatchHotkey('mark','hud');return true;
+});
+ipcMain.handle('game-live:moment-result',(e,msg)=>{
+  if(!fromMainPage(e)||hotkeyPhase!=='InProgress'||typeof msg!=='string')return false;
+  if(gameLiveVisible&&gameLiveWindow&&!gameLiveWindow.isDestroyed())gameLiveWindow.webContents.send('game-live:feedback',msg.slice(0,46));
+  return true;
+});
+let playbackPending=false;
+ipcMain.handle('studio:playback',async(e,cmd,time,length)=>{
+  if(!fromMainPage(e)||playbackPending)return {error:'busy'};
+  playbackPending=true;
+  try{return await studioControls.control(cmd,time,length);}
+  finally{playbackPending=false;}
+});
+
 
 function pushGameLiveData() {
   if (!gameLiveWindow || gameLiveWindow.isDestroyed()) return;
-  try { gameLiveWindow.webContents.send('game-live:data', gameLivePayload); } catch (e) {}
+  try { gameLiveWindow.webContents.send('game-live:data', { ...gameLivePayload, layout:hudLayout, keys: { show:hotkeyBindings.f9, use:hotkeyBindings.f11, mark:hotkeyBindings.mark } }); } catch (e) {}
 }
 
 function pushGameLiveBoard() {
@@ -2718,6 +2811,7 @@ function setGameLiveCdInteractive(on) {
   gameLiveCdInteractive = want;
   if (!gameLiveWindow || gameLiveWindow.isDestroyed()) return;
   try {
+    if(gameLiveVisible&&hudLayout.compact)applyHudBounds(gameLiveWindow,gameLiveMetrics());
     gameLiveWindow.setIgnoreMouseEvents(!want, { forward: !want });
     gameLiveWindow.webContents.send('game-live:cd-interactive', want);
     if (want) gameLiveWindow.moveTop();
@@ -2759,8 +2853,16 @@ function createGameLiveWindow() {
   try { gameLiveWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) {}
   gameLiveWindow.loadFile(path.join(__dirname, '..', 'renderer', 'game-live.html'));
   gameLiveWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  gameLiveWindow.webContents.on('did-finish-load', () => { if (gameLiveVisible) { pushGameLiveData(); pushGameLiveBoard(); pushGameLiveCd(); } });
+  gameLiveWindow.webContents.on('did-finish-load', () => {
+    if (gameLiveVisible) {
+      pushGameLiveData(); pushGameLiveBoard(); pushGameLiveCd();
+      setGameLiveCdInteractive(gameLiveCdInteractive);
+    }
+  });
   gameLiveWindow.webContents.on('did-fail-load', (e, code, desc) => logErr('[GAME LIVE LOAD FAILED] ' + code + ' ' + desc));
+  trackIdleWindow(gameLiveWindow);
+  const hud=gameLiveWindow;
+  hud.on('moved',()=>rememberHudPosition(hud));
   gameLiveWindow.on('closed', () => { gameLiveWindow = null; });
   return gameLiveWindow;
 }
@@ -2769,13 +2871,13 @@ function toggleGameLiveWindow() {
   try {
     if (gameLiveVisible) {
       gameLiveVisible = false;
+      setGameLiveCdInteractive(false);
       if (gameLiveWindow && !gameLiveWindow.isDestroyed() && gameLiveWindow.isVisible()) gameLiveWindow.hide();
       return;
     }
     const metrics = gameLiveMetrics();
     createGameLiveWindow();
-    gameLiveWindow.setBounds(metrics.bounds);
-    try { gameLiveWindow.webContents.setZoomFactor(metrics.scale); } catch (e) {}
+    applyHudBounds(gameLiveWindow,metrics);
     gameLiveWindow.setAlwaysOnTop(true, 'screen-saver', 1);
     gameLiveWindow.setIgnoreMouseEvents(true, { forward: false });
     gameLiveCdInteractive = false;
@@ -2791,14 +2893,49 @@ function toggleGameLiveWindow() {
 
 function hideGameLiveWindow() {
   gameLiveVisible = false;
-  gameLiveCdInteractive = false;
+  setGameLiveCdInteractive(false);
   if (gameLiveWindow && !gameLiveWindow.isDestroyed() && gameLiveWindow.isVisible()) gameLiveWindow.hide();
 }
 
+function boundedCount(n, max=999) {
+  return Number.isFinite(+n) ? Math.min(max, Math.max(0, Math.round(+n))) : 0;
+}
+// A request only asks the main UI for the current player's builds. The overlay
+// cannot choose a game, player, service or client action through this channel.
+let gameBuildRequest = 0, lastBuildRequestAt = 0;
+ipcMain.handle('game-live:build-request', e => {
+  if (!gameLiveVisible || !gameLiveCdInteractive || hotkeyPhase !== 'InProgress' ||
+      !gameLiveWindow || gameLiveWindow.isDestroyed() || e.sender !== gameLiveWindow.webContents ||
+      !mainWindow || mainWindow.isDestroyed() || Date.now()-lastBuildRequestAt < 1200) return false;
+  lastBuildRequestAt = Date.now();
+  sendToWindow('game-live:build-request', ++gameBuildRequest);
+  return true;
+});
+ipcMain.handle('game-live:build-result', (e, id, data) => {
+  if (!mainWindow || mainWindow.isDestroyed() || e.sender !== mainWindow.webContents ||
+      !gameLiveWindow || gameLiveWindow.isDestroyed() || id !== gameBuildRequest || hotkeyPhase !== 'InProgress') return false;
+  const routes = (Array.isArray(data?.routes) ? data.routes : []).slice(0,3).map(route=>({
+    label:String(route?.label || '').slice(0,16), active:!!route?.active,
+    items:(Array.isArray(route?.items) ? route.items : []).slice(0,7).map(it=>({
+      id:boundedCount(it?.id,999999), name:String(it?.name || '').slice(0,24),
+      gold:boundedCount(it?.gold,99999), summary:String(it?.summary || '').slice(0,140)
+    })).filter(it=>it.id>0)
+  })).filter(route=>route.items.length);
+  gameLiveWindow.webContents.send('game-live:build-result', {
+    champion:String(data?.champion || '').slice(0,24), real:!!data?.real,
+    championKey:String(data?.championKey || '').replace(/[^0-9a-z]/ig,'').slice(0,32), routes
+  });
+  return true;
+});
 ipcMain.handle('game-live:push', async (e, payload) => {
   if (!mainWindow || mainWindow.isDestroyed() || e.sender.id !== mainWindow.webContents.id) return false;
   const p = payload || {};
   gameLivePayload = {
+    scope: boundedCount(p.scope,2147483647),
+    follow: boundedCount(p.follow,12),
+    nextItem: String(p.nextItem||'').slice(0,36),
+    routeKey: String(p.routeKey||'').slice(0,32),
+    owned: (Array.isArray(p.owned)?p.owned:[]).slice(0,10).map(id=>boundedCount(id,999999)).filter(Boolean),
     ddragonVersion: String(p.ddragonVersion || '').replace(/[^0-9a-z._-]/gi, '').substring(0, 20),
     updatedAt: Date.now(),
     players: (Array.isArray(p.players) ? p.players : [])
@@ -2817,6 +2954,13 @@ ipcMain.handle('game-live:push', async (e, payload) => {
         flash: String(it.flash || '').substring(0, 8),
         premade: String(it.premade || '').substring(0, 8),
         rank: String(it.rank || '').substring(0, 16),
+        recent: (Array.isArray(it.recent) ? it.recent : []).slice(0,10).map(r => ({
+          key: String(r?.key || '').replace(/[^a-z0-9]/ig, '').slice(0,32),
+          champion: String(r?.champion || '').slice(0,18),
+          mode: String(r?.mode || '').slice(0,14), same: !!r?.same, win: !!r?.win,
+          k: boundedCount(r?.k), d: boundedCount(r?.d), a: boundedCount(r?.a),
+          cs: boundedCount(r?.cs, 5000), dur: boundedCount(r?.dur, 36000)
+        })),
         dataReady: !!it.dataReady
       }))
   };
@@ -3154,49 +3298,55 @@ ipcMain.handle('share-card:save', async (e, dataUrl, opts) => {
 // 图片复制改到渲染层用 Chromium 的 navigator.clipboard.write 完成, 见 battle-card.js copyImage()。
 
 // 主进程阶段联动: Electron 注册为第一通道，Win32 GetAsyncKeyState 为游戏吞键时的第二通道。
-// 1.7.35 (内存治理): 主渲染进程长时间挂机存在累积泄漏, 单靠重启应用才能释放。
-// 定时/对局前主动 reload 主窗口, 不退出应用、不影响托盘和 LCU 连接, 配置已落盘不会丢。
-let _lastMainRendererRecycle = Date.now();
-let _memGuardPhase = 'None';
-
-function recycleMainRenderer(reason) {
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return false;
-  try {
-    logErr('[MEM GUARD] recycle main renderer reason=' + reason);
-    mainWindow.webContents.reload();
-    _lastMainRendererRecycle = Date.now();
-    return true;
-  } catch (e) {
-    logErr('[MEM GUARD] recycle failed: ' + e.message);
-    return false;
+// Only release inactive secondary windows. Never reload the user's active page.
+const idleWindows = new WeakMap();
+const IDLE_PHASES = new Set(['None', 'Lobby', 'EndOfGame']);
+function collectIdleWindows(now = Date.now()) {
+  const quiet = IDLE_PHASES.has(lastReportedPhase);
+  const windows = [overlayWindow, bpOverlayWindow, augmentOverlayWindow, gameLiveWindow, gameTranslateWindow];
+  for (const win of windows) {
+    if (!win || win.isDestroyed()) continue;
+    if (!quiet || win.isVisible() || win.webContents.isLoading()) {
+      idleWindows.delete(win);
+      continue;
+    }
+    if (!idleWindows.has(win)) {
+      idleWindows.set(win, now);
+      continue;
+    }
+    if (now - idleWindows.get(win) >= 10 * 60000) {
+      idleWindows.delete(win);
+      win.destroy();
+    }
   }
+  if (quiet && shareCardWin && !shareCardWin.isDestroyed() && !shareCardWin.webContents.isLoading() &&
+      now - _lastShareCardUse >= 10 * 60000) dropShareCardWin();
 }
-
+function trackIdleWindow(win) {
+  win.on('show', () => idleWindows.delete(win));
+  win.on('hide', () => idleWindows.set(win, Date.now()));
+}
 function startMemoryGuard() {
-  setInterval(() => {
+  let highSamples = 0;
+  const timer = setInterval(() => {
     try {
-      const idleMin = Math.round((Date.now() - _lastMainRendererRecycle) / 60000);
-      // 对局中不 reload, 避免打断实时浮窗/识别; 非对局超过 90 分钟回收一次
-      if (_memGuardPhase !== 'InProgress' && _memGuardPhase !== 'GameStart' && idleMin >= 90) {
-        recycleMainRenderer('idle=' + idleMin + 'min');
-      }
-      // 离屏分享卡窗口常驻复用, 超过 10 分钟没用就销毁, 下次导出按需重建
-      if (shareCardWin && Date.now() - _lastShareCardUse > 10 * 60 * 1000) {
-        logErr('[MEM GUARD] drop idle shareCardWin');
-        dropShareCardWin();
-      }
-    } catch (e) { logErr('[MEM GUARD] tick failed: ' + e.message); }
-  }, 10 * 60 * 1000);
+      collectIdleWindows();
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const rendererPid = mainWindow.webContents.getOSProcessId();
+      const metrics = app.getAppMetrics().find(p => p.pid === rendererPid);
+      const rssMiB = (metrics?.memory?.workingSetSize || 0) / 1024;
+      highSamples = rssMiB >= 512 ? highSamples + 1 : 0;
+      if (highSamples === 3) logErr('[MEM GUARD] sustained renderer RSS ' + Math.round(rssMiB) + ' MiB');
+    } catch (err) { logErr('[MEM GUARD] ' + err.message); }
+  }, 2 * 60000);
+  timer.unref?.();
 }
 
 function handlePhaseChange(phase) {
+  if (typeof phase !== 'string' || !phase || phase === lastReportedPhase) return;
+  lastReportedPhase = phase;
   try {
-    _memGuardPhase = phase;
-    // 对局开始前回收主渲染进程与离屏窗口, 让整局以干净内存起步
-    if (phase === 'InProgress') {
-      if (Date.now() - _lastMainRendererRecycle > 30 * 60 * 1000) recycleMainRenderer('before-game');
-      dropShareCardWin();
-    }
+    if (!IDLE_PHASES.has(phase)) collectIdleWindows();
     if (phase !== 'ChampSelect' && overlayWindow && !overlayWindow.isDestroyed()) {
       overlayVisible = false;
       overlayWindow.hide();
@@ -3223,6 +3373,13 @@ function handlePhaseChange(phase) {
       if (augmentOverlayWindow && !augmentOverlayWindow.isDestroyed()) augmentOverlayWindow.hide();
       hideGameTranslateWindow();
       hideGameLiveWindow();
+      if (!['ChampSelect','GameStart','Reconnect'].includes(phase)) {
+        gameLivePayload = { players: [], ddragonVersion: '' };
+        gameLiveBoard = null;
+        gameLiveCd = { rows: [] };
+        gameBuildRequest++;
+        pushGameLiveData(); pushGameLiveBoard(); pushGameLiveCd();
+      }
     }
   } catch (e) { logErr('[SHORTCUT] ' + e.message); }
 }
@@ -3451,7 +3608,27 @@ ipcMain.handle('sgp:gameDetails', async (e, platformId, gameId) => {
 });
 
 // ---------- 文件读写 (持久化配置, 白名单: 仅 userData 目录) ----------
-const ALLOWED_USER_DATA_FILES = new Set(['poro-config.json', 'poro-config.json.bak', 'jade-calib.json', 'hexdata.json', 'gs_lock.json', 'home-cache-0.json', 'home-cache-1.json']);
+const { createConfigStore, portableStore, readText, atomicWrite, MAX_BACKUP } = require('./config-store');
+const configStore = createConfigStore(USER_DATA);
+function fromMainPage(e) {
+  return !!mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.id === e.sender.id;
+}
+ipcMain.handle('config:load', async e => {
+  if (!fromMainPage(e)) return {status:'frozen',store:{}};
+  try { return await configStore.load(); }
+  catch (_) { logErr('[CONFIG] load failed'); return {status:'frozen',store:{}}; }
+});
+async function persistChanges(e, changes) {
+  if (!fromMainPage(e)) return false;
+  try { return await configStore.save(changes); }
+  catch (err) { logErr('[CONFIG] write failed ' + (err.code || 'validation')); return false; }
+}
+ipcMain.handle('config:save', persistChanges);
+// Only the final dirty page unload waits for the serialized writer. Normal saves are asynchronous.
+ipcMain.on('config:flush-before-unload', (e, changes) => {
+  persistChanges(e, changes).then(ok => { e.returnValue = ok; }, () => { e.returnValue = false; });
+});
+const ALLOWED_USER_DATA_FILES = new Set(['jade-calib.json', 'hexdata.json', 'gs_lock.json', 'home-cache-0.json', 'home-cache-1.json']);
 function isPathAllowed(p) {
   try {
     const resolved = path.resolve(p);
@@ -3520,31 +3697,35 @@ ipcMain.handle('diag:export', async (e, rendererReport) => {
 
 ipcMain.handle('backup:export', async (e, payload) => {
   try {
-    const safe = payload && typeof payload === 'object' ? payload : null;
-    if (!safe) return { __error: '备份数据无效' };
-    const content = JSON.stringify(safe, null, 2);
-    if (Buffer.byteLength(content, 'utf8') > MAX_USER_FILE_BYTES) return { __error: '备份数据过大' };
+    if (!fromMainPage(e) || payload?.kind !== 'poro-backup') return { __error:'备份来源无效' };
+    const {store, skipped, count, encounters} = portableStore(payload.store);
+    const content = JSON.stringify({kind:'poro-backup', version:2, exportedAt:new Date().toISOString(), store});
+    if (Buffer.byteLength(content) > MAX_BACKUP) return { __error:'备份数据过大' };
     const chosen = await dialog.showSaveDialog(mainWindow, {
       title: '导出 Poro 备份', defaultPath: `Poro-backup-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'Poro 备份', extensions: ['json'] }]
     });
     if (chosen.canceled || !chosen.filePath) return { canceled: true };
-    fs.writeFileSync(chosen.filePath, content, 'utf8');
-    return { ok: true, filePath: chosen.filePath };
+    const name = path.resolve(chosen.filePath);
+    const dataRoot = path.resolve(USER_DATA).toLowerCase() + path.sep;
+    if (name.toLowerCase().startsWith(dataRoot)) return { __error:'请选择数据目录以外的备份位置' };
+    await atomicWrite(name, content, MAX_BACKUP);
+    return { ok:true, count, skipped, encounters, filePath:name };
   } catch (err) { return { __error: err.message }; }
 });
 
-ipcMain.handle('backup:import', async () => {
+ipcMain.handle('backup:import', async e => {
+  if (!fromMainPage(e)) return { __error:'备份来源无效' };
   try {
     const chosen = await dialog.showOpenDialog(mainWindow, {
       title: '导入 Poro 备份', properties: ['openFile'], filters: [{ name: 'Poro 备份', extensions: ['json'] }]
     });
     if (chosen.canceled || !chosen.filePaths?.[0]) return { canceled: true };
     const filePath = chosen.filePaths[0];
-    if (fs.statSync(filePath).size > MAX_USER_FILE_BYTES) return { __error: '备份文件过大' };
-    const payload = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!payload || payload.kind !== 'poro-backup' || typeof payload.store !== 'object') return { __error: '不是有效的 Poro 备份文件' };
-    return { ok: true, payload };
+    const payload = JSON.parse(await readText(filePath,MAX_BACKUP));
+    if (payload?.kind !== 'poro-backup' || ![1,2].includes(payload.version)) return { __error:'备份格式或版本不受支持' };
+    const {store, skipped, count, encounters} = portableStore(payload.store);
+    return {ok:true, payload:{store}, count, skipped, encounters};
   } catch (err) { return { __error: '导入失败: ' + err.message }; }
 });
 

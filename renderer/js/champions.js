@@ -274,6 +274,7 @@ async function showChampionDetail(key) {
         <div class="title">${d.title}</div>
         <div class="roles">${roles}</div>
         <div class="champ-stats">${statRows}</div>
+        <button type="button" class="btn-secondary" data-pf-routes="${Number(c.key)||0}">我的玩法</button>
       </div>
     </div>
     <div class="champ-skills"><h3>技能</h3><div class="skill-list">${passive}${spells}</div></div>

@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const asar = require('@electron/asar');
-const { pruneAsarBackups } = require('../main/updater');
+// Preserve rollback history. Cleanup is an explicit maintenance operation.
 
 const root = path.resolve(__dirname, '..');
 const deployMode = process.argv.includes('--deploy');
@@ -16,8 +16,8 @@ const stage = fs.mkdtempSync(path.join(require('os').tmpdir(), 'poro-asar-stage-
 function copyIntoStage(relPath) {
   const src = path.join(root, relPath);
   const dst = path.join(stage, relPath);
-  if (!fs.existsSync(src)) return;
-  fs.cpSync(src, dst, { recursive: true });
+  if (!fs.existsSync(src)) throw new Error('缺少运行依赖 ' + relPath);
+  fs.cpSync(src, dst, { recursive: true, filter: p => !/\.(?:bak.*|orig|tmp)$/i.test(path.basename(p)) });
 }
 
 try {
@@ -35,16 +35,28 @@ try {
   copyIntoStage('node_modules/ws');
   copyIntoStage('node_modules/@koromix');
 
-  const outAsar = path.join(stage, 'app.asar');
+  const outAsar = distAsar;
+  fs.mkdirSync(path.dirname(distAsar), { recursive: true });
   asar.createPackageWithOptions(stage, outAsar, {
-    unpack: '{main/native/**,node_modules/koffi/**,node_modules/@koromix/**}'
+    unpackDir: '{main/native,node_modules/koffi,node_modules/@koromix}'
   }).then(() => {
-    fs.mkdirSync(path.dirname(distAsar), { recursive: true });
-    fs.copyFileSync(outAsar, distAsar);
+    const external = asar.listPackage(outAsar).map(f=>f.slice(1)).filter(f=>{
+      const item = asar.statFile(outAsar,f);
+      return item.unpacked && !item.files;
+    });
+    if (!external.some(f=>f.endsWith('PoroChatOcrWorker.ps1')) || !external.some(f=>f.endsWith('koffi.node'))) {
+      throw new Error('解包依赖不完整，请使用完整安装包。');
+    }
     const sizeMB = (fs.statSync(distAsar).size / 1024 / 1024).toFixed(2);
     console.log(`Built clean app.asar: ${sizeMB} MB -> ${distAsar}`);
     if (targetResources && fs.existsSync(targetResources)) {
       const destAsar = path.join(targetResources, 'app.asar');
+      // An ASAR-only replacement is safe only with matching native files.
+      for (const rel of external) {
+        const oldFile = path.join(destAsar+'.unpacked',rel);
+        if (!fs.existsSync(oldFile) || !fs.readFileSync(oldFile).equals(fs.readFileSync(path.join(outAsar+'.unpacked',rel))))
+          throw new Error('解包依赖不匹配，请改用完整安装包：' + rel);
+      }
       const stageTarget = path.join(targetResources, 'app.asar.new');
       fs.copyFileSync(outAsar, stageTarget);
       try {
@@ -53,9 +65,9 @@ try {
           fs.copyFileSync(destAsar, path.join(targetResources, `app.asar.bak-clean-${stamp}`));
         }
         fs.renameSync(stageTarget, destAsar);
-        const pruned = pruneAsarBackups(targetResources, 2);
-        console.log(`Deployed to ${destAsar}; pruned ${pruned.removed.length} old backup(s).`);
+        console.log('Deployed to ' + destAsar + '. Existing backups retained.');
       } catch (err) {
+        process.exitCode = 1;
         console.warn(`Live app.asar locked (${err.message}); staged clean file at ${stageTarget}`);
       }
     }

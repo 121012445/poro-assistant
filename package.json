@@ -1,12 +1,14 @@
 {
   "name": "poro-assistant",
-  "version": "1.7.38",
+  "version": "1.7.39",
   "description": "Poro - 英雄联盟游戏助手",
   "main": "main/index.js",
   "author": "Agnes",
   "license": "ISC",
   "scripts": {
     "start": "electron .",
+    "test": "node --test scripts/stability.test.js && node test_store_recovery.js && node test_account_scope.js && node test_rank_analysis_features.js && node test_duty_board.js && node test_bp_overlay.js && node test_post_game_refresh.js",
+    "test:stability": "node --test scripts/stability.test.js",
     "dist": "electron-builder --win nsis --x64",
     "build:limited": "electron-builder --config electron-builder.limited.js --win nsis --x64"
   },
@@ -30,11 +32,20 @@
     "files": [
       "main/**",
       "renderer/**",
+      "!**/*.bak*",
+      "!**/*.orig",
+      "!**/*.tmp",
       "package.json"
+    ],
+    "extraResources": [
+      { "from": "build/icon.ico", "to": "app-icon.ico" },
+      { "from": "renderer/assets/icon.png", "to": "app-icon.png" }
     ],
     "asar": true,
     "asarUnpack": [
       "main/native/**",
+      "main/native/PoroChatOcrWorker.ps1",
+      "main/native/PoroRapidOcrWorker.py",
       "node_modules/koffi/**",
       "node_modules/@koromix/**"
     ],
@@ -50,6 +61,7 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
+      "include": "build/installer.nsh",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

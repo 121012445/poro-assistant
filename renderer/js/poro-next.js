@@ -111,6 +111,7 @@
     let flushed = false;
     try { if (typeof flushStoreSave === 'function') flushed = await flushStoreSave(); } catch (e) {}
     log('restored ' + slot.name + ' keys=' + changed + ' flushed=' + flushed);
+    if (!flushed) return {ok:false, msg:'暂未写入磁盘，请核对保存状态并重试。'};
     return { ok: true, name: slot.name, changed, backup: !!backup, flushed };
   }
   function exportSlotFile(id) {

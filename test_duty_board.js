@@ -437,7 +437,8 @@ function recentOf(wr, n, k, d, a) {
   ok(live.includes('refreshDutyPreview();'), '选人渲染后顺手刷预览');
   ok(live.includes('PoroDuty.previewHtml('), '预览复用模块里的纯函数');
   const persistSrc = fs.readFileSync(path.join(__dirname, 'renderer/js/persist.js'), 'utf8');
-  ok(persistSrc.includes("'dutyLabels'"), '备份导入白名单含 dutyLabels');
+  const labels = JSON.stringify(['队长','辅助']);
+  ok(require('./main/config-store').portableStore({dutyLabels:labels}).store.dutyLabels === labels, '备份可迁移 dutyLabels');
   ok(persistSrc.includes('initDutyLabels()'), '启动时恢复自定义名字');
   ok(css.includes('.fd-pv-row') && css.includes('.duty-label-input'), '预览与输入框样式已落地');
   ok(String(pkg.scripts.test).includes('test_duty_board.js'), 'npm test 里登记了本测试');

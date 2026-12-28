@@ -52,7 +52,7 @@ const phases = {};
 for (const m of phasesBlock[1].matchAll(/(\w+):\s*\[([^\]]*)\]/g)) {
   phases[m[1]] = m[2].split(',').map(s => s.trim().replace(/'/g, '')).filter(Boolean);
 }
-for (const act of ['f6', 'f7', 'f8', 'f9', 'f10', 'f11']) {
+for (const act of ['f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'mark']) {
   assert.deepStrictEqual(phases[act], ['InProgress'], act + ' 只在对局内生效');
 }
 assert.deepStrictEqual(phases.duty, ['ChampSelect'], '分工表只发选人聊天, 只能在 ChampSelect 生效');
@@ -90,8 +90,11 @@ const hotkeyCtx = {
 };
 vm.createContext(hotkeyCtx);
 vm.runInContext(read('renderer/js/hotkeys.js'), hotkeyCtx, { filename: 'hotkeys.js' });
-assert.deepStrictEqual(Array.from(hotkeyCtx.hkActionList()), ['f6', 'f7', 'f8', 'f9', 'f10', 'duty'],
+assert.deepStrictEqual(Array.from(hotkeyCtx.hkActionList()), ['f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'mark', 'duty'],
   '工具箱热键列表要含 duty');
+for(const key of ['mark','f11'])assert.strictEqual(hotkeyCtx.hkCurrentCombo(key),defaults[key]);
+assert.strictEqual(defaults.mark,'Ctrl+Shift+M');
+assert.ok(preloadSrc.includes("ipcRenderer.on('shortcut:moment'"));
 assert.strictEqual(hotkeyCtx.hkCurrentCombo('duty'), 'Ctrl+Shift+D', '未改键时显示默认组合');
 
 // index.html: 要有这一行 (按钮 + 文案 id 与 hkStartRecord 的参数对齐)

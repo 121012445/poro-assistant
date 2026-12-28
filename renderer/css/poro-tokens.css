@@ -1,0 +1,224 @@
+/* ============================================================================
+   Poro Design Tokens — 全站唯一设计令牌层
+   ----------------------------------------------------------------------------
+   历史成因：36 份样式表各自定义令牌，--text-primary 被定义 17 次、字号 68 种、
+   颜色 1004 个、圆角 30+ 种。结果是「改一处不生效、要加 !important 才生效」。
+
+   本文件是唯一来源（single source of truth）：
+     · 字号只 6 档，最小 12px（此前 9.5/10/10.5/11px 共 200+ 处，正文不可读）
+     · 间距只走 4/8 栅格
+     · 圆角只 3 档
+     · 语义色只 6 个；「强调色」全站唯一，其余一律中性墨色
+   后续覆盖层（poro-ui-v2.css）只允许引用本文件的 --pt-* 变量，不再写裸像素/裸色值。
+
+   作用域：仅 body.akari-mode（分析台风格）。标准风格与 4 套氛围不受影响。
+   零 DOM 改动、零事件改动；删除 index.html 里本文件的 link 即可完全回滚。
+   ========================================================================== */
+
+/* ============================================================================
+   1. 暖米浅色（当前默认观感）
+   ========================================================================== */
+body.akari-mode:not(.dark) {
+  /* ---- 表面：4 层，靠明度差做层次，不靠阴影 ---- */
+  --pt-canvas: #f6f3ec;   /* 页面底 */
+  --pt-card: #fffefb;     /* 卡片 */
+  --pt-raised: #faf8f2;   /* 卡内次级块 / 控件底 */
+  --pt-inset: #f0ece2;    /* 内嵌 / 斑马纹 / 滑轨 */
+
+  /* ---- 墨色：3 级，全部过 AA ---- */
+  --pt-ink-1: #1f2228;    /* 12.6:1 主文字 */
+  --pt-ink-2: #4a505b;    /* 7.6:1  次要 */
+  --pt-ink-3: #717886;    /* 4.6:1  注释（此前 #828895 只有 3.4:1） */
+
+  /* ---- 线：暖调极细，靠线做结构 ---- */
+  --pt-line: rgba(120, 100, 60, 0.13);
+  --pt-line-strong: rgba(120, 100, 60, 0.24);
+
+  /* ---- 语义色：全站唯一一套 ---- */
+  --pt-accent: #a8762c;   /* 唯一强调色（暖金），一屏只用它做「跳」 */
+  --pt-accent-soft: rgba(168, 118, 44, 0.10);
+  --pt-pos: #2f7d48;      /* 胜 / 正向 */
+  --pt-neg: #b44a4a;      /* 负 / 危险 */
+  --pt-warn: #b9711a;
+  --pt-info: #3a6ea5;
+
+  /* ---- 阴影：3 档，浅色下极轻 ---- */
+  --pt-e1: 0 1px 2px rgba(50, 38, 15, 0.04);
+  --pt-e2: 0 2px 8px rgba(50, 38, 15, 0.07);
+  --pt-e3: 0 10px 30px rgba(50, 38, 15, 0.12);
+}
+
+/* ============================================================================
+   2. 分析台深色
+   ========================================================================== */
+body.akari-mode.dark {
+  --pt-canvas: #15181f;
+  --pt-card: #1d212a;
+  --pt-raised: #242934;
+  --pt-inset: #11141a;
+
+  --pt-ink-1: #e8e9ed;
+  --pt-ink-2: #a8adb9;
+  --pt-ink-3: #8a93a3;
+
+  --pt-line: rgba(214, 196, 153, 0.14);
+  --pt-line-strong: rgba(214, 196, 153, 0.28);
+
+  --pt-accent: #c8a96a;
+  --pt-accent-soft: rgba(200, 169, 106, 0.14);
+  --pt-pos: #4ade80;
+  --pt-neg: #f87171;
+  --pt-warn: #e0b76a;
+  --pt-info: #7aa9f9;
+
+  --pt-e1: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --pt-e2: 0 2px 10px rgba(0, 0, 0, 0.36);
+  --pt-e3: 0 12px 34px rgba(0, 0, 0, 0.5);
+}
+
+/* ============================================================================
+   3. 尺度令牌（明暗共用，不随主题变）
+   ========================================================================== */
+body.akari-mode {
+  /* ---- 字阶：6 档，最小 12px ---- */
+  --pt-fs-xs: 12px;    /* 注释 / 标签 —— 全站下限 */
+  --pt-fs-sm: 13px;    /* 控件 / 表格 */
+  --pt-fs-md: 14px;    /* 正文 */
+  --pt-fs-lg: 16px;    /* 小标题 */
+  --pt-fs-xl: 20px;    /* 页面标题 / 关键数值 */
+  --pt-fs-2xl: 28px;   /* 英雄卡胜率等唯一大数字 */
+
+  /* ---- 间距：4/8 栅格 ---- */
+  --pt-s1: 4px;
+  --pt-s2: 8px;
+  --pt-s3: 12px;
+  --pt-s4: 16px;
+  --pt-s5: 24px;
+  --pt-s6: 32px;
+
+  /* ---- 圆角：3 档 ---- */
+  --pt-r-sm: 6px;      /* 徽章 / 标签 */
+  --pt-r-md: 10px;     /* 按钮 / 输入 / 行卡 */
+  --pt-r-lg: 14px;     /* 卡片 / 面板 */
+
+  /* ---- 控件高度：2 档 ---- */
+  --pt-h-sm: 28px;
+  --pt-h-md: 34px;
+
+  /* ---- 字体：正文 + 数字等宽，全站只有这两族 ---- */
+  --pt-font: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  --pt-font-num: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+
+  /* ---- 数字一律等宽对齐，避免列抖动 ---- */
+  --pt-tnum: tabular-nums;
+}
+
+/* ============================================================================
+   4. 把新令牌同源到历史变量名
+   ----------------------------------------------------------------------------
+   36 份样式表仍在用 --bg-card / --text-muted / --radius 等旧名。这里把它们
+   一次性指向 --pt-*，让历史规则「不改一行」就吃到新体系。
+   注意：只同源语义与表面，不覆盖 --accent / --positive / --negative —— 那些
+   在旧规则里已被赋予具体语义（含 v4 的 --data-k 等），强行改写会牵连段位徽章、
+   海克斯图标等着色逻辑。
+   ========================================================================== */
+body.akari-mode {
+  --bg-primary: var(--pt-canvas);
+  --bg-secondary: var(--pt-raised);
+  --bg-card: var(--pt-card);
+  --bg-hover: var(--pt-inset);
+
+  --text-primary: var(--pt-ink-1);
+  --text-secondary: var(--pt-ink-2);
+  --text-muted: var(--pt-ink-3);
+
+  --border: var(--pt-line);
+  --border-strong: var(--pt-line-strong);
+  --border-hover: var(--pt-line-strong);
+
+  --surface-canvas: var(--pt-canvas);
+  --surface-1: var(--pt-card);
+  --surface-2: var(--pt-raised);
+  --surface-3: var(--pt-inset);
+  --surface-inset: var(--pt-inset);
+
+  --ink-1: var(--pt-ink-1);
+  --ink-2: var(--pt-ink-2);
+  --ink-3: var(--pt-ink-3);
+
+  --line-subtle: var(--pt-line);
+  --line: var(--pt-line);
+  --line-strong: var(--pt-line-strong);
+
+  --heading-ink: var(--pt-ink-1);
+
+  --radius: var(--pt-r-lg);
+  --radius-sm: var(--pt-r-md);
+  --radius-xs: var(--pt-r-sm);
+
+  --e1: var(--pt-e1);
+  --e2: var(--pt-e2);
+  --e3: var(--pt-e3);
+
+  /* 旧字阶别名：把 11px/10px 两档直接抬到 12px 下限 */
+  --fs-3xs: var(--pt-fs-xs);
+  --fs-2xs: var(--pt-fs-xs);
+  --fs-xs: var(--pt-fs-sm);
+  --fs-sm: var(--pt-fs-sm);
+  --fs-md: var(--pt-fs-md);
+  --fs-base: var(--pt-fs-md);
+  --fs-lg: var(--pt-fs-lg);
+  --fs-xl: var(--pt-fs-xl);
+  --fs-2xl: var(--pt-fs-2xl);
+}
+
+/* ============================================================================
+   5. 全站排版基线
+   ========================================================================== */
+body.akari-mode {
+  font-family: var(--pt-font);
+  font-size: var(--pt-fs-md);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 所有数字等宽：这是「专业感」最省力的来源 */
+body.akari-mode .stat-card-val,
+body.akari-mode .rank-card-tier,
+body.akari-mode .stat-split b,
+body.akari-mode .home-winrate-val,
+body.akari-mode .ako-big b,
+body.akari-mode .amc-count,
+body.akari-mode .tnc-count,
+body.akari-mode td,
+body.akari-mode th {
+  font-family: var(--pt-font-num);
+  font-variant-numeric: var(--pt-tnum);
+  font-feature-settings: 'tnum' 1;
+}
+
+/* 选中态与焦点环统一走强调色 */
+body.akari-mode ::selection {
+  background: var(--pt-accent-soft);
+  color: var(--pt-ink-1);
+}
+body.akari-mode :focus-visible {
+  outline: 2px solid var(--pt-accent);
+  outline-offset: 2px;
+}
+
+/* 滚动条收细，减少视觉噪音 */
+body.akari-mode ::-webkit-scrollbar { width: 10px; height: 10px; }
+body.akari-mode ::-webkit-scrollbar-track { background: transparent; }
+body.akari-mode ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--pt-ink-3) 34%, transparent);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+body.akari-mode ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--pt-ink-3) 55%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}

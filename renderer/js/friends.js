@@ -25,6 +25,7 @@ function initFriendAssist() {
   if (lolAPI.onLcuEvent) {
     lolAPI.onLcuEvent(({ uri, data }) => {
       if (uri === '/lol-chat/v1/friends' && Array.isArray(data)) handleFriendEvent(data);
+      else if (/^\/lol-chat\/v1\/friends\/[^/]+$/.test(uri) && data?.availability) handleFriendEvent([data]);
     });
   }
   refreshDuoChips();
@@ -37,7 +38,7 @@ function parseFriendNotifyList(raw) {
 function friendWatchMatch(f) {
   if (!friendNotifyList.length) return true;
   const names = [f.name, f.gameName, f.riotIdGameName].map(v => String(v || '').toLowerCase()).filter(Boolean);
-  return friendNotifyList.some(n => names.some(nm => nm.includes(n)));
+  return friendNotifyList.some(n => names.some(nm => nm.includes(n.toLowerCase())));
 }
 
 function handleFriendEvent(friends) {
@@ -49,7 +50,7 @@ function handleFriendEvent(friends) {
     if (!friendNotifyEnabled) continue;
     // 上线判定: 离线/隐身/手机在线 -> 任意 PC 在线形态; 游戏中(inGame)与手机登录不提醒
     const wasOffline = prev === 'offline' || prev === 'invisible' || prev === 'mobile';
-    const nowOnline = avail && !['offline', 'invisible', 'inGame', 'mobile'].includes(avail);
+    const nowOnline = avail && String(f.lol?.gameStatus||f.gameStatus||'').toLowerCase()!=='ingame' && !['offline', 'invisible', 'ingame', 'mobile'].includes(avail);
     if (wasOffline && nowOnline && friendWatchMatch(f)) {
       const name = f.name || f.gameName || f.riotIdGameName || '好友';
       const status = f.gameStatus && f.gameStatus !== 'none' ? ' (' + f.gameStatus + ')' : '';
@@ -76,9 +77,14 @@ function saveFriendNotifyList() {
 
 // ========== 一键邀请常一起玩的好友 (数据由 home.js 挂到 window._poroDuoList) ==========
 function refreshDuoChips() {
+  // 首页模板生成后才会更新战绩和所属账号，等本次渲染完成再取数。
+  queueMicrotask(renderDuoChips);
+}
+
+function renderDuoChips() {
   const box = document.getElementById('duoInviteChips');
   if (!box) return;
-  const list = window._poroDuoList || [];
+  const list = friendDuoList();
   if (!list.length) {
     box.innerHTML = '<span class="tool-state">首页战绩加载后, 这里显示常一起玩的好友</span>';
     return;
@@ -86,39 +92,54 @@ function refreshDuoChips() {
   box.innerHTML = list.map(([puuid, f]) => {
     const tag = f.tagLine || '';
     const name = f.name + (tag ? '#' + tag : '');
-    return `<button class="duo-chip" onclick="inviteDuo(${inlineArg(puuid)}, ${inlineArg(name)})" title="邀请 ${escapeHtml(name)} 进入当前房间">${escapeHtml(f.name)}<i>${f.count}场</i></button>`;
+    let profileIconId = window.PoroFriends?.knownIcon(puuid);
+    if (profileIconId == null && puuid && typeof homeGamesData !== 'undefined' && Array.isArray(homeGamesData)) {
+      for (const g of homeGamesData) {
+        if (!Array.isArray(g?.participants)) continue;
+        const player = g.participants.find(p => p?.puuid === puuid);
+        // 战绩会把缺失的头像记为 0，继续找同一名玩家的有效记录。
+        const id = window.PoroFriends?.profileId(player);
+        if (id > 0) { profileIconId = id; break; }
+      }
+    }
+    const face = window.PoroFriends?.portrait({name:f.name, profileIconId}) || '';
+    return `<button class="duo-chip" onclick="inviteDuo(${inlineArg(puuid)}, ${inlineArg(name)})" title="邀请 ${escapeHtml(name)} 进入当前房间">${face}${escapeHtml(f.name)}<i>${f.count}场</i></button>`;
   }).join('');
 }
 
-async function inviteDuo(puuid, name) {
-  if (typeof guardWrite === 'function' && !guardWrite('邀请好友')) return;
-  try {
-    const lobby = await lolAPI.lcuRequest('GET', '/lol-lobby/v2/lobby');
-    if (!lobby || lobby.__error || !lobby.roomId) return showToast('请先创建一个房间, 再邀请好友', 'negative');
-    const friends = await lolAPI.lcuRequest('GET', '/lol-chat/v1/friends');
-    const f = (Array.isArray(friends) ? friends : []).find(x => x && x.id === puuid);
-    if (!f || !f.summonerId) return showToast('好友列表里找不到 ' + name + ' (需要互为好友)', 'negative');
-    const r = await lolAPI.lcuRequest('POST', '/lol-lobby/v2/lobby/invitations', [{ summonerId: f.summonerId }]);
-    if (r && r.__error) return showToast('邀请失败: ' + r.__error, 'negative');
-    showToast('已向 ' + name + ' 发送房间邀请', 'positive');
-  } catch (e) { showToast('邀请失败: ' + (e?.message || e), 'negative'); }
+function friendDuoList() {
+  const me=window.poroSession?.snapshot?.().accountPuuid||window._myPuuid;
+  if(!me || typeof homeGamesOwner==='undefined'||homeGamesOwner!==me)return [];
+  return window._poroDuoList||[];
 }
-
-async function inviteAllDuos() {
-  const list = window._poroDuoList || [];
-  if (!list.length) return showToast('还没有常一起玩的数据', 'negative');
-  if (typeof guardWrite === 'function' && !guardWrite('批量邀请好友')) return;
-  let sent = 0, failed = 0;
-  for (const [puuid] of list) {
-    try {
-      const friends = await lolAPI.lcuRequest('GET', '/lol-chat/v1/friends');
-      const f = (Array.isArray(friends) ? friends : []).find(x => x && x.id === puuid);
-      if (f && f.summonerId) {
-        const r = await lolAPI.lcuRequest('POST', '/lol-lobby/v2/lobby/invitations', [{ summonerId: f.summonerId }]);
-        if (r && !r.__error) { sent++; } else { failed++; }
-      } else { failed++; }
-      await new Promise(resolve => setTimeout(resolve, 350));   // 避免请求过密
-    } catch (e) { failed++; }
-  }
-  showToast(`已发送 ${sent} 个邀请` + (failed ? ` (失败 ${failed})` : '') + (sent + failed ? '' : ' (请先创建房间)'), sent ? 'positive' : 'negative');
+async function inviteDuo(puuid) {return inviteKnownDuos(String(puuid));}
+async function inviteAllDuos() {return inviteKnownDuos(null);}
+let friendInvitationBusy=false;
+async function inviteKnownDuos(one){
+  if(friendInvitationBusy)return;
+  if(typeof guardWrite!=='function'||!guardWrite('邀请好友'))return;
+  const scope=window.poroSession?.snapshot?.();
+  if(!scope?.accountPuuid||!scope.platformId)return showToast('请先登录并载入自己的战绩','negative');
+  const active=()=>{
+    const now=window.poroSession.snapshot();
+    return now.accountPuuid===scope.accountPuuid&&now.platformId===scope.platformId&&now.generation===scope.generation;
+  };
+  const svc=window.PoroDeskService.create({api:lolAPI,scope:{me:scope.accountPuuid},active,allowed:()=>!complianceOn});
+  friendInvitationBusy=true;
+  let sent=0;
+  try{
+    const ids=new Set(friendDuoList().map(([id])=>String(id)).filter(id=>!one||id===one));
+    if(!ids.size)return showToast('请先加载本人的首页战绩','negative');
+    const data=await svc.friendData();
+    const friends=window.PoroDeskModel.friends(data.list,[],[],new Map(),new Map(),new Map())
+      .filter(f=>ids.has(f.key)&&f.fid&&f.state==='在线'&&f.canIdentify);
+    if(!friends.length)return showToast('当前没有可邀请的在线好友','negative');
+    if(!window.confirm('邀请以下 '+friends.length+' 位好友加入当前房间？\n'+friends.map(f=>f.label).join('、')))return;
+    for(const f of friends){
+      if(sent)await new Promise(r=>setTimeout(r,350));
+      await svc.invite(f);sent++;
+    }
+    showToast('已提交 '+sent+' 个邀请','positive');
+  }catch(e){showToast('已提交 '+sent+' 个邀请。'+(/^[一-龥]/.test(e?.message)?e.message:'请检查房间与好友状态。'),'negative');}
+  finally{friendInvitationBusy=false;}
 }

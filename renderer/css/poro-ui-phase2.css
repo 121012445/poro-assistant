@@ -1,0 +1,74 @@
+/* Poro UI Phase 2 · 只在已启用的升级布局下显示。 */
+body.poro-ui-phase1 .poro-ui-phase2-focus {
+  display: grid;
+}
+
+.poro-ui-phase2-focus {
+  display: none;
+  grid-template-columns: 4px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--line, var(--border));
+  border-radius: var(--radius, 10px);
+  background: var(--surface-1, var(--bg-card));
+}
+.pu2-focus-mark {
+  align-self: stretch;
+  min-height: 34px;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--accent, var(--brand));
+}
+.pu2-focus-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pu2-focus-kicker {
+  color: var(--text-muted, var(--ink-3));
+  font-size: var(--fs-xs, 11px);
+  letter-spacing: .04em;
+}
+.pu2-focus-title {
+  color: var(--text-primary, var(--ink-1));
+  font-size: var(--fs-md, 14px);
+  line-height: 1.35;
+}
+.pu2-focus-detail {
+  overflow: hidden;
+  color: var(--text-secondary, var(--ink-2));
+  font-size: var(--fs-sm, 12px);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pu2-focus-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.pu2-focus-toggle,
+.pu2-focus-link {
+  min-height: 29px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong, var(--border-strong));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-1, var(--bg-card));
+  color: var(--text-secondary, var(--ink-2));
+  font-size: var(--fs-sm, 12px);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pu2-focus-toggle:hover,
+.pu2-focus-link:hover {
+  border-color: var(--accent, var(--brand));
+  background: var(--accent-soft, var(--surface-3));
+  color: var(--accent-deep, var(--brand-deep));
+}
+.pu2-focus-link { border-color: var(--accent, var(--brand)); color: var(--accent-deep, var(--brand-deep)); }
+.pu2-focus-toggle:focus-visible,
+.pu2-focus-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.poro-ui-phase2-focus.is-active .pu2-focus-mark { background: var(--positive, var(--success)); }
+.poro-ui-phase2-focus.is-collapsed { padding-block: 8px; }
+.poro-ui-phase2-focus.is-collapsed .pu2-focus-detail { display: none; }
+@media (max-width: 680px) {
+  .poro-ui-phase2-focus { grid-template-columns: 4px minmax(0, 1fr); }
+  .pu2-focus-actions { grid-column: 2; justify-content: flex-start; }
+  .pu2-focus-detail { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pu2-focus-toggle, .pu2-focus-link { transition: none; }
+}

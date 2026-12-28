@@ -988,9 +988,9 @@ function homeSearchMarkup(placeholderText) {
         onblur="setTimeout(hideHomeSearchCards,120)" onkeydown="homeSearchKeydown(event)">
       <div class="home-search-card-popover" id="homeSearchCardPopover"></div>
     </div>
-    <button onclick="homeSearch()">查询</button>
-    <button class="btn-secondary" onclick="openWeeklyReport()" title="统计最近 7 天的对局数据" style="font-size:12px;">生成周报</button>
-    <button class="btn-secondary" onclick="PoroProfilePoster.open()" title="按模式生成一张可分享的生涯长图" style="font-size:12px;min-width:0;padding:8px 14px;">生涯海报</button>
+    <button data-visual-role="query" onclick="homeSearch()">查询</button>
+    <button class="btn-secondary" data-visual-role="week" onclick="openWeeklyReport()" title="统计最近 7 天的对局数据" style="font-size:12px;">生成周报</button>
+    <button class="btn-secondary" data-visual-role="poster" onclick="PoroProfilePoster.open()" title="按模式生成一张可分享的生涯长图" style="font-size:12px;min-width:0;padding:8px 14px;">生涯海报</button>
     <span class="home-search-msg" id="homeSearchMsg"></span>
   </div>`;
 }
@@ -1946,6 +1946,13 @@ function perkPageFields(p) {
 }
 
 function normalizeGame(g, isSgp) {
+  // Preserve missing-value information for comparisons without changing legacy display defaults.
+  function compareFields(s) {
+    const raw = { k:s?.kills, d:s?.deaths, a:s?.assists, dmg:s?.totalDamageDealtToChampions,
+      dmgTaken:s?.totalDamageTaken, gold:s?.goldEarned, cs:s?.totalMinionsKilled };
+    return { compareMissing: Object.keys(raw).filter(k => raw[k] == null || !Number.isFinite(Number(raw[k]))),
+      wasRemake: !!s?.gameEndedInEarlySurrender };
+  }
   if (isSgp) {
     const teamsObj = {};
     for (const t of (g.teams || [])) {
@@ -1965,6 +1972,7 @@ function normalizeGame(g, isSgp) {
         name: p.riotIdGameName || p.summonerName || p.riotId || p.summonerNameLocal || p.player?.summonerName || p.player?.riotIdGameName || "",
         tagLine: p.riotIdTagline || p.player?.riotIdTagline || "",
         championId: normalizeChampId(p.championId),
+        participantId: p.participantId, ...compareFields(p),
         progressDataComplete: [p.deaths, p.totalDamageDealtToChampions, p.goldEarned].every(v => v != null && Number.isFinite(Number(v))),
         championName: p.championName || '',
         k: p.kills || 0, d: p.deaths || 0, a: p.assists || 0,
@@ -2034,6 +2042,7 @@ function normalizeGame(g, isSgp) {
       return {
         puuid: ident?.player?.puuid || "", name: ident?.player?.gameName || ident?.player?.summonerName || "",
         partyId: p.partyId ?? p.premadeId ?? p.partyIdHash ?? p.playerPartyId ?? ident?.player?.partyId ?? '',
+        participantId: p.participantId, ...compareFields(p.stats),
         progressDataComplete: [p.stats?.deaths, p.stats?.totalDamageDealtToChampions, p.stats?.goldEarned].every(v => v != null && Number.isFinite(Number(v))),
         championId: normalizeChampId(p.championId), championName: p.championName || p.stats?.championName || '', k: p.stats?.kills || 0, d: p.stats?.deaths || 0, a: p.stats?.assists || 0,
         win: p.stats?.win === true || p.stats?.wins === true, teamId: p.teamId,
@@ -2535,10 +2544,10 @@ function buildHomeGameCard(g, s) {
   const teamK = myTeam.reduce((sum, x) => sum + x.k, 0);
   const teamDmg = myTeam.reduce((sum, x) => sum + (x.dmg || 0), 0);
   const kp = soloOnly ? null : (teamK ? Math.round((p.k + p.a) / teamK * 100) : null);
-  const dmgShare = soloOnly ? null : (teamDmg ? Math.round((p.dmg || 0) / teamDmg * 100) : null);
+  const dmgShare = soloOnly ? null : (teamDmg && p.dmg!=null ? Math.round(p.dmg / teamDmg * 100) : null);
   // 承伤占比: 全队承伤分摊; 伤害转化率: 对英雄伤害 / 金币 (每金币打出的伤害)
   const teamTaken = myTeam.reduce((sum, x) => sum + (x.dmgTaken || 0), 0);
-  const takenShare = soloOnly ? null : (teamTaken ? Math.round((p.dmgTaken || 0) / teamTaken * 100) : null);
+  const takenShare = soloOnly ? null : (teamTaken && p.dmgTaken!=null ? Math.round(p.dmgTaken / teamTaken * 100) : null);
   const goldRate = p.gold ? Math.round((p.dmg || 0) / p.gold * 100) : 0;
   const mins = g.dur > 0 ? g.dur / 60 : 1;
   const csMin = ((p.cs || 0) / mins).toFixed(1);
@@ -2577,7 +2586,8 @@ function buildHomeGameCard(g, s) {
       const bundled = (typeof window !== 'undefined' && window.PORO_AUG_META && window.PORO_AUG_META[id]) || null;
       const localSrc = m.local || (bundled && bundled.local) || '';
       const augSrc = localSrc || m.icon;
-      cells.push(`<img class="ako-aug" style="${bg}" src="${augSrc}" data-aug-id="${id}" data-cdn="${m.icon || ''}" title="${escapeHtml(m.name)}" alt="" onerror="augFallback(this)" loading="eager" decoding="sync">`);
+      const augDesc = (m && m.desc) || (window.PORO_AUG_DESC && window.PORO_AUG_DESC[id]) || '';
+      cells.push(`<img class="ako-aug" style="${bg}" src="${augSrc}" data-aug-id="${id}" data-cdn="${m.icon || ''}" title="${escapeHtml(augDesc ? m.name + '：' + augDesc : m.name)}" alt="" onerror="augFallback(this)" loading="eager" decoding="sync">`);
     }
     if (missing && !window.__poroAugDiag) {
       // 一次性诊断 (只写一行到 crash.log): 强化资料没就绪时能立刻看出是哪一环
@@ -2631,14 +2641,14 @@ function buildHomeGameCard(g, s) {
               <div class="ako-big"><span class="v-k">${p.k}</span> <i>/</i> <b class="v-d">${p.d}</b> <i>/</i> <span class="v-n">${p.a}</span></div>
               <div class="ako-sub">${p.d === 0 && (p.k > 0 || p.a > 0) ? '<span class="v-g">完美</span>' : `<span class="${kdaClass(kda)}">${kda}</span>`} (${kp == null ? '<span class="ako-na"' + shareTip + '>—</span>' : kp + '%'})</div>
             </div>
-            <div class="ako-stat">
-              <div class="ako-big">${shareText(dmgShare)}</div>
-              <div class="ako-sub">${fmtNumLocal(p.dmg)} 伤害</div>
+            <div class="ako-stat pf-damage" title="${p.dmg==null?'—':fmtNumLocal(p.dmg)} 伤害">
+              <div class="ako-big">${p.dmg==null?'—':fmtNumLocal(p.dmg)}</div>
+              <div class="ako-sub">伤害 ${shareText(dmgShare)}</div>
               ${typeof damageCompositionBar === 'function' ? damageCompositionBar(p.dmg, p.physDmg, p.magicDmg, p.trueDmg) : ''}
             </div>
-            <div class="ako-stat ako-stat-sm">
-              <div class="ako-big">${shareText(takenShare)}</div>
-              <div class="ako-sub">${fmtNumLocal(p.dmgTaken)} 承伤</div>
+            <div class="ako-stat pf-taken" title="${p.dmgTaken==null?'—':fmtNumLocal(p.dmgTaken)} 承伤">
+              <div class="ako-big">${p.dmgTaken==null?'—':fmtNumLocal(p.dmgTaken)}</div>
+              <div class="ako-sub">承伤 ${shareText(takenShare)}</div>
             </div>
             <div class="ako-stat ako-stat-sm">
               <div class="ako-big">${goldRate}%</div>
@@ -2666,8 +2676,9 @@ function buildHomeGameCard(g, s) {
           ${tids[1] ? `<div class="ako-teamcol">${rosterCol(tids[1])}</div>` : ''}
         </div>
         <div class="ako-side">
-          <button class="ako-share" type="button" title="生成本局战报卡（可复制或保存图片）"
+          <button class="ako-share" type="button" title="生成本局战报卡（可复制或保存图片）" aria-label="生成本局战报卡"
             onclick="event.stopPropagation();shareHomeGameCard(${inlineArg(g.gid)})"><span>卡</span></button>
+          ${!g.pendingSettlement && /^\d+$/.test(String(g.gid)) ? '<button class="mt-entry" type="button" title="对局复盘与录像下载" aria-label="对局复盘与录像下载">复盘</button>' : ''}
           <div class="ako-expand">‹</div>
         </div>
         <div class="og-game-detail" style="display:none"></div>
@@ -2786,16 +2797,19 @@ function renderHomeGameList() {
   try { homeEnsureAugMeta(); } catch (e) {}
   const el = document.getElementById('homeGamesList');
   if (!el || !homeGamesData) return;
-  const list = homeModeFilter === 'all' ? homeGamesData : homeGamesData.filter(g => g.mode === homeModeFilter);
-  if (!list.length) { el.innerHTML = '<div class="meta-loading">该模式下暂无对局</div>'; return; }
-  const visible = list.slice(0, homeGameVisible);
-  const canLoadRemote = !!(homeGameRemoteState && !homeGameRemoteState.exhausted && homeGamesData.length < 100);
+  const all = homeModeFilter === 'all' ? homeGamesData : homeGamesData.filter(g => g.mode === homeModeFilter);
+  const filter = globalThis.PoroMoments?.filterList?.(el,all);
+  const list = filter || all;
+  if (!list.length) { el.innerHTML = '<div class="meta-loading">'+(filter?'本模式暂无标记，试试切换模式或取消筛选':'该模式下暂无对局')+'</div>'; return; }
+  const visible = filter ? list : list.slice(0, homeGameVisible);
+  const canLoadRemote = !filter && !!(homeGameRemoteState && !homeGameRemoteState.exhausted && homeGamesData.length < 100);
   const canLoadMore = list.length > visible.length || canLoadRemote;
   const totalHint = canLoadRemote ? 100 : list.length;
   const more = canLoadMore
     ? `<button class="btn-secondary" style="width:100%;margin:8px 0;" onclick="loadMoreHomeGames()" ${homeGameRemoteState?.loading ? 'disabled' : ''}>${homeGameRemoteState?.loading ? '正在加载更多战绩...' : `继续加载 (${visible.length}/${totalHint})`}</button>`
     : '';
   el.innerHTML = visible.map(g => buildHomeGameCard(g, { puuid: homeGamesOwner })).join('') + more;
+  globalThis.PoroMoments?.decorate?.();
   // 用户主动筛选/加载更多也可能移除原展开节点；此时不能让延迟刷新永久挂起。
   resumeDeferredHomeRefresh();
 }

@@ -21,7 +21,9 @@
     return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
 
+  let lastSignature = '';
   function render() {
+    if (document.hidden) return;
     const chips = document.getElementById('toolsOverviewChips');
     const summary = document.getElementById('toolsOverviewSummary');
     const dot = document.getElementById('toolsOverviewDot');
@@ -30,10 +32,13 @@
     const effectiveIds = new Set((window.getEffectiveAutomationFeatures?.() || []).map(feature => feature.id));
     const active = checked.filter(({ input }) => !window.automationModeAllows || effectiveIds.has(input.id));
     const compliance = document.getElementById('complianceToggle')?.checked;
+    const mode = window.getAutomationModeContext?.();
+    const signature = JSON.stringify([checked.length, active.map(x=>x.input.id), compliance, mode?.known, mode?.label]);
+    if (signature === lastSignature && chips.childElementCount) return;
+    lastSignature = signature;
     chips.innerHTML = active.length
       ? active.map(({ label }) => '<span class="tools-overview-chip">' + escapeText(label) + '</span>').join('')
       : '<span class="tools-overview-empty">暂无自动化运行</span>';
-    const mode = window.getAutomationModeContext?.();
     summary.textContent = compliance
       ? '合规模式已开启，写入类功能已停用'
       : `${active.length} 项在${mode?.known ? mode.label : '当前模式'}运行${checked.length > active.length ? `，${checked.length - active.length} 项按模式暂停` : ''}`;
@@ -57,6 +62,9 @@
     // DOMContentLoaded callback, so render again once startup restoration has settled.
     setTimeout(render, 0);
     setTimeout(render, 250);
-    setInterval(render, 1000);
+    document.addEventListener('visibilitychange', render);
+    window.addEventListener('focus', render);
+    // Programmatic checkbox updates do not always dispatch change.
+    setInterval(() => { if (!document.hidden && document.querySelector('#page-tools.active')) render(); }, 10000);
   });
 })();

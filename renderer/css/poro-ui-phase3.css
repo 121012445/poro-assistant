@@ -1,0 +1,555 @@
+/* Poro UI Phase 3 · 视觉规范与适配增量层
+ * 门控：body.poro-ui-phase1（与 Phase 1/2 共用同一个「升级布局」开关 poroUiPhase1V1）
+ * 只引用语义令牌与新增 --pu3-* 规范色，不新增独立色板、不改 DOM 结构、不增加外部请求。
+ */
+body.poro-ui-phase1 {
+  --pu3-nav: #141E32;
+  --pu3-action: #465BD8;
+  --pu3-win: #087C67;
+  --pu3-loss: #BD425D;
+  --pu3-fs-body: 14px;
+  --pu3-fs-aux: 12px;
+  --pu3-gap: 14px;
+  --pu3-row: 78px;
+  --pu3-focus: 0 0 0 2px color-mix(in srgb, var(--pu3-action) 35%, transparent);
+}
+body.poro-ui-phase1.dark,
+body.poro-ui-phase1.akari-mode.dark {
+  --pu3-nav: #0E1728;
+  --pu3-action: #A9B7FF;
+  --pu3-win: #57D9B9;
+  --pu3-loss: #FF8E9F;
+}
+body.poro-ui-phase1.poro-ui-compact {
+  --pu3-gap: 10px;
+  --pu3-row: 61px;
+}
+
+/* ---- 1. 导航色：浅色/深色共用同一套语义定义 ----
+   v8-akari.css 用 !important 锁死了 .sidebar 背景，这里仅在升级布局下按同优先级覆盖。 */
+body.poro-ui-phase1 .sidebar,
+body.poro-ui-phase1 .window-bar {
+  background: var(--pu3-nav) !important;
+  color: #E7EDF9;
+}
+body.poro-ui-phase1 .sidebar .nav-item,
+body.poro-ui-phase1 .sidebar .nav-item span,
+body.poro-ui-phase1 .sidebar .nav-item svg,
+body.poro-ui-phase1 .sidebar-footer,
+body.poro-ui-phase1 .sidebar-status-toggle,
+body.poro-ui-phase1 .sidebar-status-row,
+body.poro-ui-phase1 .sidebar-status-row b,
+body.poro-ui-phase1 .sidebar-status-title,
+body.poro-ui-phase1 .sidebar-status-next,
+body.poro-ui-phase1 .window-title,
+body.poro-ui-phase1 .win-btn,
+body.poro-ui-phase1 .nav-toggle {
+  color: #DCE5F5 !important;
+}
+body.poro-ui-phase1 .sidebar .nav-item:hover,
+body.poro-ui-phase1 .sidebar .nav-item:hover span,
+body.poro-ui-phase1 .sidebar .nav-item.active,
+body.poro-ui-phase1 .sidebar .nav-item.active span {
+  color: #FFFFFF !important;
+  background: color-mix(in srgb, var(--pu3-action) 26%, transparent);
+}
+body.poro-ui-phase1 .sidebar .nav-item.active {
+  background: color-mix(in srgb, var(--pu3-action) 42%, transparent) !important;
+  color: #FFFFFF !important;
+  border-left-color: var(--pu3-action);
+}
+
+/* ---- 2. 操作色：主按钮与聚焦入口统一 ---- */
+body.poro-ui-phase1 .pu1-action.is-primary,
+body.poro-ui-phase1 .pu2-focus-link {
+  background: var(--pu3-action);
+  border-color: var(--pu3-action);
+  color: #FFFFFF;
+}
+body.poro-ui-phase1.dark .pu1-action.is-primary,
+body.poro-ui-phase1.dark .pu2-focus-link,
+body.poro-ui-phase1.akari-mode.dark .pu1-action.is-primary,
+body.poro-ui-phase1.akari-mode.dark .pu2-focus-link {
+  color: #101622;
+}
+body.poro-ui-phase1 .pu1-action:hover,
+body.poro-ui-phase1 .pu2-focus-toggle:hover,
+body.poro-ui-phase1 .pu2-focus-link:hover {
+  border-color: var(--pu3-action);
+}
+
+/* ---- 3. 胜负同时使用文字与色条 ---- */
+body.poro-ui-phase1 #homeGamesList .ako-card.win,
+body.poro-ui-phase1 #homeGamesList .ako-card.is-win {
+  border-left: 3px solid var(--pu3-win);
+}
+body.poro-ui-phase1 #homeGamesList .ako-card.loss,
+body.poro-ui-phase1 #homeGamesList .ako-card.is-loss {
+  border-left: 3px solid var(--pu3-loss);
+}
+body.poro-ui-phase1 .win-text,
+body.poro-ui-phase1 .ako-result.win,
+body.poro-ui-phase1 #homeGamesList .ako-card.win .ako-res,
+body.poro-ui-phase1 #homeGamesList .ako-card.is-win .ako-res {
+  color: var(--pu3-win);
+}
+body.poro-ui-phase1 .loss-text,
+body.poro-ui-phase1 .ako-result.loss,
+body.poro-ui-phase1 #homeGamesList .ako-card.loss .ako-res,
+body.poro-ui-phase1 #homeGamesList .ako-card.is-loss .ako-res {
+  color: var(--pu3-loss);
+}
+body.poro-ui-phase1 #homeGamesList .ako-card {
+  min-height: var(--pu3-row);
+}
+
+/* ---- 4. 排版与间距基线：正文 14px，辅助 12px ---- */
+body.poro-ui-phase1 .pu1-rail-title,
+body.poro-ui-phase1 .pu2-focus-title,
+body.poro-ui-phase1 .pu1-tools-title {
+  font-size: var(--pu3-fs-body);
+}
+body.poro-ui-phase1 .pu1-rail-detail,
+body.poro-ui-phase1 .pu1-rail-meta,
+body.poro-ui-phase1 .pu2-focus-detail,
+body.poro-ui-phase1 .pu1-tools-detail,
+body.poro-ui-phase1 .pu3-meta,
+body.poro-ui-phase1 .pu3-state-chip {
+  font-size: var(--pu3-fs-aux);
+}
+body.poro-ui-phase1 .poro-ui-phase1-rail,
+body.poro-ui-phase1 .poro-ui-phase2-focus,
+body.poro-ui-phase1 .poro-ui-phase1-tools-rail {
+  gap: var(--pu3-gap);
+}
+body.poro-ui-phase1.poro-ui-compact .poro-ui-phase1-rail,
+body.poro-ui-phase1.poro-ui-compact .poro-ui-phase2-focus,
+body.poro-ui-phase1.poro-ui-compact .poro-ui-phase1-tools-rail {
+  padding-block: 8px;
+  margin-bottom: 9px;
+}
+
+/* ---- 5. 键盘焦点始终清晰可见 ---- */
+body.poro-ui-phase1 :focus-visible,
+body.poro-ui-phase1 button:focus-visible,
+body.poro-ui-phase1 input:focus-visible,
+body.poro-ui-phase1 select:focus-visible,
+body.poro-ui-phase1 a:focus-visible {
+  outline: 2px solid var(--pu3-action);
+  outline-offset: 2px;
+  box-shadow: var(--pu3-focus);
+}
+
+/* ---- 6. 首页首屏摘要（单行紧凑，真实数据按账号与对局 ID 更新） ---- */
+body.poro-ui-phase1 .pu3-summary {
+  display: flex;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--line, var(--border));
+  border-radius: var(--radius, 10px);
+  background: var(--surface-1, var(--bg-card));
+  box-shadow: var(--shadow-sm, 0 4px 16px rgba(20, 30, 50, .05));
+}
+.pu3-summary-inner {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pu3-summary-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 8px;
+  border-right: 1px solid var(--line, var(--border));
+  white-space: nowrap;
+}
+.pu3-summary-cell:last-child { border-right: none; }
+.pu3-summary-label {
+  flex: 0 0 auto;
+  color: var(--text-muted, var(--ink-3));
+  font-size: 11px;
+  line-height: 1.25;
+}
+.pu3-summary-val {
+  flex: 0 0 auto;
+  margin-top: 0;
+  color: var(--text-primary, var(--ink-1));
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.pu3-summary-val.is-win { color: var(--pu3-win); }
+.pu3-summary-val.is-loss { color: var(--pu3-loss); }
+.pu3-summary-sub {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--text-muted, var(--ink-3));
+  font-size: 11px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+.pu3-trend {
+  display: block;
+  flex: 0 1 68px;
+  width: 68px;
+  max-width: 100%;
+  height: 18px;
+  margin-top: 0;
+}
+/* ---- 6b. 首页：两块独立顶部卡不再占行；玩家资料区保持原版观感 ---- */
+body.poro-ui-phase1 #page-home > #poroUiHomeRail,
+body.poro-ui-phase1 #page-home #pu3HomeSummary { display: none !important; }
+
+/* 搜索行保持第一行；头像、名字、段位芯片、称号、段位卡、统计条全部恢复原版尺寸 */
+body.poro-ui-phase1 #page-home #playerPanel .hr-home.pu3-home-opt .home-search {
+  order: -1 !important;
+  margin-bottom: 10px !important;
+}
+/* 五项摘要作为玩家卡右端补充，不挤占身份信息 */
+body.poro-ui-phase1 .pu3-hero-stats {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  margin-left: auto;
+  max-width: 46%;
+  min-width: 0;
+}
+.pu3-hero-stat { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.pu3-hero-stat i { color: var(--text-muted, var(--ink-3)); font-size: 11px; font-style: normal; }
+.pu3-hero-stat b { color: var(--text-primary, var(--ink-1)); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pu3-hero-stat b.is-win { color: var(--pu3-win); }
+.pu3-hero-stat b.is-loss { color: var(--pu3-loss); }
+.pu3-hero-trend { display: inline-flex; align-items: center; min-width: 48px; }
+.pu3-hero-trend .pu3-trend { width: 64px; height: 16px; }
+.pu3-wl-dots { display: inline-flex; gap: 2px; align-items: center; }
+.pu3-wl-dots i { width: 4px; height: 12px; border-radius: 2px; background: var(--pu3-loss); }
+.pu3-wl-dots i.is-win { background: var(--pu3-win); }
+.pu3-live-entry {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px !important;
+  padding: 2px 9px !important;
+  border: 1px solid var(--pu3-action);
+  border-radius: 6px !important;
+  background: var(--pu3-action);
+  color: #fff;
+  font-size: 11px !important;
+  font-weight: 600;
+  line-height: 1.2 !important;
+  cursor: pointer;
+}
+.pu3-live-entry[hidden] { display: none !important; }
+
+/* 更多数据：原统计条明细移入折叠区，不丢总时长 / 最高击杀 / 统计口径 */
+.pu3-extra-stats {
+  padding: 6px 0;
+  color: var(--text-muted, var(--ink-3));
+  font-size: var(--pu3-fs-aux);
+  line-height: 1.5;
+}
+
+/* 对局记录：默认不重复横卡的胜负与 KDA 统计；筛选激活时显示筛选汇总 */
+body.poro-ui-phase1 #page-home #playerPanel .hr-home .hr-games-head .rk-summary-bar { display: none !important; }
+body.poro-ui-phase1 #page-home #playerPanel .hr-home .hr-matches[data-ha-filter="1"] .hr-games-head .rk-summary-bar { display: flex !important; }
+
+/* ---- 7. 实时对局断线 / 重连横幅（保留已显示内容，只追加提示） ---- */
+.pu3-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+  border: 1px solid color-mix(in srgb, var(--pu3-loss) 35%, var(--line, var(--border)));
+  border-radius: var(--radius-sm, 8px);
+  background: color-mix(in srgb, var(--pu3-loss) 8%, var(--surface-1, var(--bg-card)));
+  color: var(--text-primary, var(--ink-1));
+  font-size: var(--pu3-fs-aux);
+}
+.pu3-live-banner[hidden] { display: none; }
+.pu3-live-banner b { color: var(--pu3-loss); }
+
+/* ---- 8. 强化资料筛选状态条（组合筛选 + 样本量 + 胜率 + 不可用原因） ---- */
+.pu3-hex-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+  border: 1px solid var(--line, var(--border));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, var(--bg-secondary));
+  font-size: var(--pu3-fs-aux);
+  color: var(--text-secondary, var(--ink-2));
+}
+.pu3-hex-bar[hidden] { display: none; }
+.pu3-hex-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pu3-state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong, var(--border-strong));
+  border-radius: 999px;
+  background: var(--surface-1, var(--bg-card));
+  color: var(--text-secondary, var(--ink-2));
+}
+.pu3-hex-reason { color: var(--text-muted, var(--ink-3)); }
+
+/* ---- 9. 工具箱三态徽标与导入确认 / 原位置重试 ---- */
+.pu3-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  margin: 0 0 10px;
+  border: 1px solid var(--line, var(--border));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, var(--bg-secondary));
+  font-size: var(--pu3-fs-aux);
+}
+.pu3-tool-group[hidden] { display: none; }
+.pu3-tool-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, var(--border-strong));
+  background: var(--surface-1, var(--bg-card));
+  color: var(--text-secondary, var(--ink-2));
+  font-size: var(--pu3-fs-aux);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pu3-tool-badge.is-on { color: var(--pu3-action); border-color: color-mix(in srgb, var(--pu3-action) 35%, transparent); }
+.pu3-tool-badge.is-effective { color: var(--pu3-win); border-color: color-mix(in srgb, var(--pu3-win) 35%, transparent); }
+.pu3-tool-badge.is-paused { color: var(--text-muted, var(--ink-3)); }
+.pu3-tool-badge.is-error { color: var(--pu3-loss); border-color: color-mix(in srgb, var(--pu3-loss) 35%, transparent); }
+.pu3-tool-badge[hidden] { display: none; }
+#configSaveStatus.pu3-error {
+  color: var(--pu3-loss) !important;
+  font-weight: 600;
+}
+#configSaveRetry:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--pu3-loss);
+  border-radius: var(--radius-sm, 8px);
+  background: color-mix(in srgb, var(--pu3-loss) 8%, var(--surface-1, var(--bg-card)));
+  color: var(--pu3-loss);
+  font-size: var(--pu3-fs-aux);
+  font-weight: 650;
+  cursor: pointer;
+}
+.pu3-density-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 9px;
+  border: 1px solid var(--line, var(--border));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, var(--bg-secondary));
+  color: var(--text-secondary, var(--ink-2));
+  font-size: var(--pu3-fs-aux);
+  cursor: pointer;
+}
+.pu3-density-btn[aria-pressed="true"] strong { color: var(--pu3-win); }
+
+/* ---- 9b. 实时对局：三块合一为 34 高单行栏 + 靠右本局情报浮层 ---- */
+body.poro-ui-phase1 #page-live > .poro-ui-phase1-rail,
+body.poro-ui-phase1 #page-live > .poro-ui-phase2-focus,
+body.poro-ui-phase1 #page-live > .pu3-live-banner,
+body.poro-ui-phase1 #page-live > .poro-p2-alert,
+body.poro-ui-phase1 #page-live .sr-card,
+body.poro-ui-phase1 #page-live .champ-intel { display: none !important; }
+
+body.poro-ui-phase1 .pu3-live-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin: 0 0 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--line, var(--border));
+  border-radius: 8px;
+  background: var(--surface-1, var(--bg-card));
+  font-size: 12px;
+}
+.pu3-live-phase { flex: 0 0 auto; color: var(--pu3-action); font-weight: 700; }
+.pu3-live-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary, var(--ink-2));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pu3-live-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+.pu3-live-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px !important;
+  padding: 2px 9px !important;
+  border: 1px solid var(--line-strong, var(--border-strong));
+  border-radius: 6px !important;
+  background: var(--surface-2, var(--bg-secondary));
+  color: var(--text-secondary, var(--ink-2));
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pu3-live-btn:hover { border-color: var(--pu3-action); }
+.pu3-live-bar[data-state="offline"] .pu3-live-phase,
+.pu3-live-bar[data-state="reconnecting"] .pu3-live-phase { color: var(--pu3-loss); }
+.pu3-live-bar[data-state="offline"] .pu3-live-detail,
+.pu3-live-bar[data-state="reconnecting"] .pu3-live-detail { opacity: .72; }
+
+.pu3-intel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  background: rgba(10, 16, 28, .32);
+}
+.pu3-intel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  width: min(380px, 90vw);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line, var(--border));
+  background: var(--surface-1, var(--bg-card));
+  box-shadow: -8px 0 28px rgba(10, 16, 28, .14);
+}
+.pu3-intel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line, var(--border));
+  font-size: 14px;
+}
+.pu3-intel-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong, var(--border-strong));
+  border-radius: 6px;
+  background: var(--surface-2, var(--bg-secondary));
+  cursor: pointer;
+}
+.pu3-intel-body { flex: 1 1 auto; overflow: auto; padding: 12px 16px; }
+.pu3-intel-body section { padding: 10px 0; border-bottom: 1px solid var(--line, var(--border)); font-size: 12px; line-height: 1.55; }
+.pu3-intel-body h4 { margin: 0 0 4px; font-size: 12px; color: var(--text-primary, var(--ink-1)); }
+.pu3-intel-body p { margin: 0; color: var(--text-secondary, var(--ink-2)); }
+.pu3-intel-body .is-risk h4, .pu3-intel-body .is-risk p { color: var(--pu3-loss); }
+.pu3-intel-body .pu3-intel-sub { margin-top: 4px; color: var(--text-muted, var(--ink-3)); }
+.pu3-intel-body .pu3-intel-actions button {
+  min-height: 28px !important;
+  padding: 4px 10px !important;
+  border: 1px solid var(--line-strong, var(--border-strong));
+  border-radius: 6px !important;
+  background: var(--surface-2, var(--bg-secondary));
+  color: var(--text-secondary, var(--ink-2));
+  font-size: 12px !important;
+  cursor: pointer;
+}
+
+/* 主内容上下留白: 28 / 40 -> 14 / 14，把纵向空间让给十人战绩 */
+body.poro-ui-phase1 .main-content { padding-top: 14px; padding-bottom: 14px; }
+
+/* ---- 10. 响应式：1440 双栏 / <1050 侧栏图标 / <890 辅助栏下移 ---- */
+@media (max-width: 1050px) {
+  body.poro-ui-phase1:not(.nav-collapsed) {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  body.poro-ui-phase1 .sidebar {
+    width: 56px;
+    min-width: 56px;
+  }
+  body.poro-ui-phase1 .sidebar .nav-item span,
+  body.poro-ui-phase1 .sidebar .window-title,
+  body.poro-ui-phase1 .sidebar .sidebar-status-row,
+  body.poro-ui-phase1 .sidebar .sidebar-status-title,
+  body.poro-ui-phase1 .sidebar .sidebar-status-next {
+    display: none;
+  }
+  body.poro-ui-phase1 .sidebar .nav-item {
+    justify-content: center;
+    padding: 10px 0;
+  }
+}
+@media (max-width: 890px) {
+  body.poro-ui-phase1 .pu3-summary { flex-wrap: wrap; }
+  body.poro-ui-phase1 .pu3-summary-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 6px;
+  }
+  body.poro-ui-phase1 .pu3-summary-cell:nth-child(odd) { border-right: 1px solid var(--line, var(--border)); }
+  body.poro-ui-phase1 .pu3-summary-cell:nth-child(even) { border-right: none; }
+  body.poro-ui-phase1 .pu3-summary-sub { display: none; }
+  body.poro-ui-phase1 .pu3-side-stack,
+  body.poro-ui-phase1 #page-home .hr-grid,
+  body.poro-ui-phase1 #page-tools .tools-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.poro-ui-phase1 .pu3-side-stack > :last-child { margin-top: 8px; }
+}
+@media (max-height: 720px) {
+  body.poro-ui-phase1 .main-content { padding-top: 10px; padding-bottom: 10px; }
+  body.poro-ui-phase1 .pu3-live-bar { min-height: 32px; margin-bottom: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.poro-ui-phase1 .pu3-density-btn { transition: none; }
+}
+
+/* ---- 11. 一键关闭收口：关闭「升级布局」后所有 Phase 3 注入节点彻底隐藏 ---- */
+.pu3-hero-stats,
+.pu3-live-entry,
+.pu3-extra-stats,
+.pu3-wl-dots,
+.pu3-summary,
+.pu3-live-bar,
+.pu3-live-banner,
+.pu3-intel-backdrop,
+.pu3-intel,
+.pu3-hex-bar,
+.pu3-tool-group,
+.pu3-density-btn,
+.pu3-tool-badge { display: none !important; }
+body.poro-ui-phase1 .pu3-summary:not([hidden]) { display: flex !important; }
+body.poro-ui-phase1 .pu3-live-bar:not([hidden]) { display: flex !important; }
+body.poro-ui-phase1 .pu3-hero-stats { display: flex !important; }
+body.poro-ui-phase1 .pu3-live-entry:not([hidden]) { display: inline-flex !important; }
+body.poro-ui-phase1 .pu3-extra-stats { display: block !important; }
+body.poro-ui-phase1 .pu3-wl-dots { display: inline-flex !important; }
+body.poro-ui-phase1 .pu3-live-banner:not([hidden]) { display: flex !important; }
+body.poro-ui-phase1.pu3-intel-open #pu3LiveIntel:not([hidden]) { display: flex !important; }
+body.poro-ui-phase1.pu3-intel-open #pu3LiveIntelBackdrop:not([hidden]) { display: block !important; }
+body.poro-ui-phase1 .pu3-hex-bar:not([hidden]) { display: flex !important; }
+body.poro-ui-phase1 .pu3-tool-group:not([hidden]) { display: flex !important; }
+body.poro-ui-phase1 .pu3-density-btn { display: inline-flex !important; }
+body.poro-ui-phase1 .pu3-tool-badge:not([hidden]) { display: inline-flex !important; }

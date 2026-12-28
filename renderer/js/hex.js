@@ -12,7 +12,15 @@ if (typeof poroIcon !== 'function') { globalThis.poroIcon = () => '<svg class="p
     // 不用等 CommunityDragon —— 统计卡片的强化行以前在"还没拉完/拉失败"时是空的。
     let hexAugMeta = (typeof window !== 'undefined' && window.PORO_AUG_META)
       ? Object.assign({}, window.PORO_AUG_META)
-      : {};    // id -> { name, icon, rarity, key }
+      : {};    // id -> { name, icon, rarity, key, desc }
+// 离线效果描述表 (assets/augment-desc-zh.js, CommunityDragon 官方中文 + 数值):
+// cherry-augments.json 只有名称/图标/稀有度, 没有效果说明; 内置这份表让战绩详情
+// 离线也看得到"获得20%攻击力"这类具体数值, 不必等外网拉取。
+const BUNDLED_AUG_DESC = (typeof window !== 'undefined' && window.PORO_AUG_DESC) || {};
+for (const _aid of Object.keys(BUNDLED_AUG_DESC)) {
+  if (!hexAugMeta[_aid]) hexAugMeta[_aid] = {};
+  if (!hexAugMeta[_aid].desc) hexAugMeta[_aid].desc = BUNDLED_AUG_DESC[_aid];
+}
 // v2 同时保留全局统计与按英雄统计。champSeen 与 seen 分开，旧库再次读到历史对局时
 // 只补英雄维度，不会把已有的全局统计重复计算。
 let hexDB = { version: 2, seen: [], champSeen: [], aug: {}, champs: {} };
@@ -29,7 +37,7 @@ let hexWinStats = { championId: 0, scope: 'all', loading: false, data: null, err
 function setHexDataScope(scope) {
   hexDataScope = scope === 'high' ? 'high' : 'all';
   storeSet('hexDataScope', hexDataScope);
-  const id = +hexRecommendContext.champId || 0;
+  const id = hexBrowseChampion();
   hexWinStats = { championId: 0, scope: hexDataScope, loading: false, data: null, error: '', requestId: hexWinStats.requestId + 1 };
   if (id) loadHexWinStats(id, true);
   renderHexList();
@@ -45,7 +53,7 @@ function setHexBrowseStage(stage) {
 function setHexManualChampion(id) {
   hexManualChampId = Math.max(0, Number(id) || 0);
   try { storeSet('hexManualChamp', hexManualChampId ? String(hexManualChampId) : ''); } catch (e) {}
-  if (hexManualChampId) loadHexWinStats(hexManualChampId);
+  if (hexManualChampId && !hexRecommendContext.isHex) loadHexWinStats(hexManualChampId);
   renderHexList();
 }
 function clearHexManualChampion() { setHexManualChampion(0); }
@@ -199,6 +207,7 @@ function mergeAugMeta(extra) {
   // 前端就只能退回外网地址 (弱网 -> 空色块)。这里保留本地字段, 只覆盖同名键。
   for (const id of Object.keys(extra || {})) {
     out[id] = Object.assign({}, base[id] || {}, extra[id] || {});
+    if (!out[id].desc && BUNDLED_AUG_DESC[id]) out[id].desc = BUNDLED_AUG_DESC[id];
   }
   return out;
 }
@@ -241,8 +250,9 @@ async function loadHexAugments(force = false) {
             name: a.nameTRA || a.augmentNameId || String(a.id),
             icon: small ? 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/' + small : '',
             rarity: HEX_RARITY_CN[a.rarity] || '',
-            // 生涯海报的强化卡片要显示一句说明；去掉 HTML 标签在渲染层做，这里留原文
-            desc: a.descTRA || a.desc || a.tooltipTRA || '',
+            // 生涯海报/战绩详情的强化卡片要显示效果数值；cherry-augments.json 不含描述，
+            // 留空会覆盖掉内置描述表，这里回退到同一条目的已有 desc。
+            desc: a.descTRA || a.desc || a.tooltipTRA || (hexAugMeta[a.id] && hexAugMeta[a.id].desc) || '',
             key: a.augmentNameId || ''
           };
         }
@@ -369,7 +379,10 @@ function hexAugList(championId = 0, stage = 'all') {
     : stageAugments;
   const ids = new Set([...Object.keys(hexAugMeta), ...Object.keys(hexDB.aug), ...Object.keys(champ?.aug || {}), ...Object.keys(publicAugments)]);
   const rows = [...ids].map(id => {
-    const meta = hexAugMeta[id] || { name: '未知 #' + id, icon: '', rarity: '' };
+    // The bundled description table may contain newer IDs without a name.
+    const meta = hexAugMeta[id] || {};
+    const name = typeof meta.name === 'string' && meta.name.trim() ? meta.name : '未知 #' + id;
+    const localIcon = /^assets\/aug\/\d+\.png$/.test(meta.local || '') ? meta.local : '';
     const s = hexDB.aug[id] || {};
     const globalGames = +s.g || 0;
     const own = champ?.aug?.[id];
@@ -377,7 +390,7 @@ function hexAugList(championId = 0, stage = 'all') {
     const heroWins = +own?.w || 0;
     const published = publicAugments[id] || null;
     return {
-      id: +id, name: meta.name, icon: meta.icon, rarity: meta.rarity,
+      id: +id, name, icon: localIcon || meta.icon || '', rarity: meta.rarity || '',
       key: meta.key || '', games: globalGames, heroGames, heroWins,
       winRate: published && Number.isFinite(+published.winRate) ? +published.winRate : null,
       publicGames: published ? (+published.games || 0) : 0,
@@ -765,6 +778,7 @@ function hideAugmentRecommendation() {
   _augmentOcrMemory.clear();
   _augmentVisionMemory.clear();
   _augmentLastPayload = null;
+  window.PoroPlay?.setOffer(null);
   _augmentShownSelectedCount = null;
   if (window.lolAPI?.augmentOverlayUpdate) {
     lolAPI.augmentOverlayUpdate({ visible: false, items: [] }).catch(() => {});
@@ -994,6 +1008,8 @@ async function scanCurrentAugmentOffers(manual = false, chain = 0) {
       items: rows
     };
     _augmentLastPayload = overlayPayload;
+    window.PoroPlay?.setOffer({champ: championId, stage, gear: liveState?.itemIds || [],
+      selectedBefore: liveState?.selectedIds || [], choices: rows.map(r=>({slot:r.slot,name:r.name}))});
     _augmentOverlayHeartbeatAt = Date.now();
     const overlayResult = await lolAPI.augmentOverlayUpdate(overlayPayload);
     // 卡片显示期间每 0.5 秒都会推一次同样的浮窗。原先每轮还额外查一次状态 (主进程要枚举全部顶层窗口
@@ -1169,13 +1185,17 @@ function renderHexGuides(published) {
     <div class="hex-guide-card hex-guide-wide"><h4>高胜率强化组合</h4>${combos}</div>`;
 }
 
-function renderHexList(filter = "") {
+function hexBrowseChampion() {
+  return (hexRecommendContext.isHex && +hexRecommendContext.champId) || hexManualChampId;
+}
+function renderHexList(filter) {
+  if (filter == null) filter = document.getElementById('hexSearch')?.value || '';
   const el = document.getElementById('hexList');
   if (!el) return;
   const context = document.getElementById('hexContext');
   const isHex = !!hexRecommendContext.isHex;
   // 手动选英雄优先: 不在游戏中也能查适配海克斯。游戏中自动识别时, 自动结果优先。
-  const championId = isHex ? (+hexRecommendContext.champId || hexManualChampId) : hexManualChampId;
+  const championId = hexBrowseChampion();
   const manualMode = !isHex && hexManualChampId > 0;
   // 没有英雄就没有数据：把统计条、数据筛选、搜索行收起来，别让一页控件
   // 围着一个空列表转。浮窗设置保留（不进游戏时正是调它的时机）。
@@ -1207,6 +1227,7 @@ function renderHexList(filter = "") {
   }
   const all = hexAugList(championId, hexBrowseStage);
   renderHexGuides(championId ? published : null);
+  window.PoroPlay?.refreshHex();
   const stats = document.getElementById('hexStats');
   if (stats) {
     const tg = all.reduce((s, a) => s + a.games, 0);
@@ -1218,6 +1239,7 @@ function renderHexList(filter = "") {
       : (hexWinStats.loading ? '正在加载真实对局胜率…' : `个人总使用 ${tg} 次`);
   }
   if (!isHex && !championId) {
+    el._poroMarkup = undefined;
     el.innerHTML = '<div class="poro-empty"><div class="poro-empty-icon" aria-hidden="true">' +
       '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M7 3h10M7 21h10M8 3v3.6a4 4 0 0 0 1.2 2.8L12 12l2.8-2.6A4 4 0 0 0 16 6.6V3M8 21v-3.6a4 4 0 0 1 1.2-2.8L12 12l2.8 2.6A4 4 0 0 1 16 17.4V21"></path>' +
@@ -1225,6 +1247,7 @@ function renderHexList(filter = "") {
     return;
   }
   if (!championId) {
+    el._poroMarkup = undefined;
     el.innerHTML = '<div class="poro-empty"><div class="poro-empty-icon" aria-hidden="true">' +
       '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"></path><circle cx="12" cy="12" r="3.2"></circle>' +
@@ -1233,12 +1256,15 @@ function renderHexList(filter = "") {
   }
   const f = filter.trim().toLowerCase();
   let list = all;
-  if (hexAugMeta && Object.keys(hexAugMeta).length) list = list.filter(a => a.name.toLowerCase().includes(f));
+  if (f) list = list.filter(a => a.name.toLowerCase().includes(f));
   if (!list.length) {
-    el.innerHTML = '<div class="meta-loading">没有匹配的强化</div>';
+    if (el._poroMarkup !== null || !el.childElementCount) {
+      el.innerHTML = '<div class="meta-loading">没有匹配的强化</div>';
+      el._poroMarkup = null;
+    }
     return;
   }
-  el.innerHTML = list.map((a, index) => {
+  const hexMarkup = list.map((a, index) => {
     const heroLabel = a.heroGames ? `该英雄用过 ${a.heroGames} 次` : '该英雄未记录';
     const hasWinRate = Number.isFinite(a.winRate);
     const winLabel = hasWinRate ? (a.winRate * 100).toFixed(2) + '%' : '--';
@@ -1246,13 +1272,19 @@ function renderHexList(filter = "") {
     const sampleLabel = a.publicGames ? `${hexCompactNumber(a.publicGames)}场 · 选取 ${(a.pickRate * 100).toFixed(2)}%` : heroLabel;
     return `<div class="hex-row" title="${escapeHtml(a.name)} · ${escapeHtml(heroLabel)}">
       <div class="hex-rank">${index + 1}</div>
-      <img class="hex-icon" src="${escapeHtml(a.icon)}" onerror="retryImg(this)">
+      ${a.icon ? `<img class="hex-icon" src="${escapeHtml(a.icon)}" alt="" onerror="retryImg(this)">` : '<span class="hex-icon" aria-hidden="true"></span>'}
       <div class="hex-name">${escapeHtml(a.name)}<span class="hex-rarity">${escapeHtml(a.rarity)}</span><span class="hex-fit">${escapeHtml(adjustedLabel)}</span></div>
       <div class="hex-tier t-${escapeHtml(a.tier || '')}">${escapeHtml(a.tier || '--')}</div>
       <div class="hex-wr${hasWinRate ? '' : ' unavailable'}">${escapeHtml(winLabel)}<small>胜率</small></div>
       <div class="hex-sample">${escapeHtml(sampleLabel)}</div>
     </div>`;
   }).join('');
+  if (el._poroMarkup !== hexMarkup || !el.querySelector?.('.hex-row')) {
+    const pos = el.scrollTop;
+    el.innerHTML = hexMarkup;
+    el._poroMarkup = hexMarkup;
+    el.scrollTop = pos;
+  }
 }
 function filterHexList() { renderHexList(document.getElementById('hexSearch')?.value || ''); }
 
@@ -1459,7 +1491,11 @@ function renderOpggGameDetail(norm, container, options) {
       const name = (m && m.name) || '强化加载中…';
       const icon = (m && m.icon) ? `<img src="${m.icon}" alt="" onerror="this.style.visibility='hidden'">` : '';
       const rar = (m && m.rarity) || '';
-      return `<div class="ak-aug"${rar ? ` data-r="${escapeHtml(String(rar))}"` : ''}>${icon}<span>${escapeHtml(name)}</span></div>`;
+      const desc = (m && m.desc) || (BUNDLED_AUG_DESC && BUNDLED_AUG_DESC[id]) || '';
+      const tip = desc ? `${name}：${desc}` : name;
+      return `<div class="ak-aug${desc ? ' has-aug-desc' : ''}"${rar ? ` data-r="${escapeHtml(String(rar))}"` : ''}`
+        + ` data-aug-name="${escapeHtml(name)}" data-aug-desc="${escapeHtml(desc)}" title="${escapeHtml(tip)}">`
+        + `${icon}<span>${escapeHtml(name)}</span></div>`;
     }).join('');
   };
   // 参考图式数据条: 一行 = 标签 | 数值 | 占全队比, 下面一条整宽细条。六项纵向排成一列。

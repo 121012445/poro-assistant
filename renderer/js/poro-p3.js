@@ -12,7 +12,7 @@
   const buildCache = new Map();
   const MODE_LABELS = { ranked: '峡谷', aram: '大乱斗', aram_mayhem: '海斗', urf: '无限火力' };
   const POS_LABELS = { auto: '自动', top: '上单', jungle: '打野', mid: '中单', adc: '下路', support: '辅助', none: '不分路' };
-  const SPELL_NAMES = { 1: '净化', 2: '传送', 3: '引燃', 4: '闪现', 6: '幽灵疾步', 7: '虚弱', 11: '治疗术', 12: '传送', 13: '护盾', 14: '雪球', 21: '屏障', 30: '标记' };
+  const SPELL_NAMES = { 1: '净化', 3: '虚弱', 4: '闪现', 6: '幽灵疾步', 7: '治疗术', 11: '惩戒', 12: '传送', 13: '清晰术', 14: '引燃', 21: '屏障', 32: '标记（雪球）' };
   const STYLE_NAMES = { 8000: '精密', 8100: '主宰', 8200: '坚决', 8300: '启迪', 8400: '巫术' };
 
   function log(msg) {
@@ -442,7 +442,8 @@
     const samples = Math.max(Number(data.runes && data.runes.games) || 0, Number(data.skills && data.skills.games) || 0);
     const ver = data.version || opggVersion() || gameVersion();
     const prov = 'OP.GG · ' + modeText + (posText && posText !== '自动' && posText !== '不分路' ? ' · ' + posText : '') +
-      (ver ? ' · v' + esc(ver) : '') + (samples ? ' · 样本 ' + samples.toLocaleString() + ' 场' : '');
+      (ver ? ' · v' + esc(ver) : '') + (samples ? ' · 样本 ' + samples.toLocaleString() + ' 场' : '') +
+      (data.buildMode === 'aram' && data.mode === 'aram_mayhem' ? ' · 大乱斗口径（海斗暂无专属配装）' : '');
 
     const blocks = Array.isArray(data.itemBlocks) ? data.itemBlocks : [];
     const starter = blocks.find(b => b.title === '出门装');

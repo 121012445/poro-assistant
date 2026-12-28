@@ -143,12 +143,29 @@ function loadModule(file, extra) {
     assert.ok(html.includes('老人') && html.includes('新人') && html.includes('在线的'));
     assert.ok(html.includes('旁观'), '可旁观的人要有按钮');
     assert.strictEqual((html.match(/旁观<\/button>/g) || []).length, 2, '只有 2 个有密钥的人能旁观');
+    // 回归: 旁观按钮的 onclick 必须是可执行的调用表达式, 不能把生成器函数本身拼进属性
+    assert.ok(html.includes('onclick="spectateFriendByPuuid(\'a\')"'), '旁观按钮要带 puuid 调用');
+    assert.ok(html.includes('onclick="spectateFriendByPuuid(\'b\')"'), '两个可旁观的人都带 puuid');
+    assert.ok(!html.includes('onclick="id =>'), '不能把函数源码写进 onclick');
     assert.ok(html.includes('fr-ingame'), '游戏中的行要有单独样式钩子');
     assert.ok(html.includes('共 3 人'), '要给出总数');
     assert.ok(f.html([]).includes('好友列表是空的'));
     // 注入防护
     const evil = f.html([{ puuid: 'x', name: '<img onerror=1>', bucket: 'online', tagLine: '', queue: '', since: null, championId: 0, canSpectate: false }], {});
     assert.ok(!evil.includes('<img onerror'), '名字必须转义');
+
+    // 好友 ID 可点击跳转到对应玩家战绩主页
+    const profileHtml = f.html(rows, { profile: (puuid, label) => 'PoroFriends.openProfile(this, ' + escapeHtml(JSON.stringify(puuid)) + ', ' + escapeHtml(JSON.stringify(label)) + ')' });
+    assert.ok(profileHtml.includes('fr-name-link'), '可点 ID 要有链接样式钩子');
+    assert.ok(profileHtml.includes('onclick="PoroFriends.openProfile(this, &quot;a&quot;, &quot;新人&quot;)"'), '点击 ID 要带 puuid 与 Riot ID');
+    assert.ok(!profileHtml.includes('onclick="(puuid'), '不能把生成器函数源码写进 onclick');
+    const evilLink = f.html([{ puuid: 'x" onmouseover=1', name: 'A"B', bucket: 'online', tagLine: '#123', queue: '', since: null, championId: 0, canSpectate: false }], { profile: (p, l) => 'PoroFriends.openProfile(this, ' + escapeHtml(JSON.stringify(p)) + ', ' + escapeHtml(JSON.stringify(l)) + ')' });
+    assert.ok(evilLink.includes('onmouseover=1&quot;'), '引号必须做 HTML 属性编码');
+    assert.ok(!evilLink.includes('onmouseover=1"'), '不能逃逸出 onclick 属性');
+    const opened = [];
+    const mod2 = loadModule('renderer/js/friends-panel.js', { searchPlayerByPuuid: (...args) => opened.push(args) });
+    assert.strictEqual(mod2.win.PoroFriends.openProfile(null, 'p1', '老人#123').ok, true);
+    assert.deepStrictEqual(opened[0], ['p1', '老人#123'], 'openProfile 复用 searchPlayerByPuuid 切到该玩家战绩主页');
 
     // ============ 背景原画 ============
     const { win: sw, sandbox: sc, body } = loadModule('renderer/js/home-splash.js');

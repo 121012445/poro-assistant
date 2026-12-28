@@ -5,10 +5,10 @@ let _hkRecording = null;   // 正在录制的 action
 // 与 main/index.js 的 HOTKEY_ACTIONS / HOTKEY_DEFAULTS 一一对应
 // duty = 分工表一键发送, 只在选人阶段生效 (对局内没有选人聊天房间)
 const HK_DEFAULTS = Object.freeze({
-  f6: 'F6', f7: 'F7', f8: 'F8', f9: 'F9', f10: 'Ctrl+F10', duty: 'Ctrl+Shift+D'
+  f6: 'F6', f7: 'F7', f8: 'F8', f9: 'F9', f10: 'Ctrl+F10', f11:'F11', mark:'Ctrl+Shift+M', duty: 'Ctrl+Shift+D'
 });
 
-function hkActionList() { return ['f6', 'f7', 'f8', 'f9', 'f10', 'duty']; }
+function hkActionList() { return ['f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'mark', 'duty']; }
 
 function hkCurrentCombo(action) {
   const stored = storeGet('hotkey_' + action);

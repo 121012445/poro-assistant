@@ -657,6 +657,11 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
   // 那一轮会跌进全量路径, 把已填好的战绩重绘成「加载中」骨架再异步补回,
   // 表现为整页闪一下、每张卡的战绩数量跳变 (1.5.144 修复的闪屏根因)。
   if (livePlayersCache.key === key && livePlayersCache.data) {
+    // Reuse match history, never stale purchased items.
+    for(const old of livePlayersCache.data){
+      const now=players.find(p=>p.puuid&&p.puuid===old.puuid&&+p.championId===+old.championId);
+      if(Array.isArray(now?.items))old.items=now.items;
+    }
     // 定时刷新命中阵容缓存时也必须重建共同历史分组。旧实现只带 challengeId
     // 临时结果重绘，导致后台刚显示的“组1/组2”在下一轮刷新时立刻消失。
     const cachedProfiles = livePlayersCache.data.map(player => ({ teamGames: player.premadeTeamGames || [] }));
@@ -968,7 +973,7 @@ function renderLiveBuildPlans(plans, opts) {
 
   // 来源与备注: 真实数据要标明出处和分路, 本地推算要标明"这是推的", 不能让用户以为一样可靠
   const notes = (plans.notes || []).filter(Boolean);
-  const srcText = plans.real
+  const srcText = plans.custom ? '我的玩法 · 本机根据所选路线和本局阵容推算' : plans.real
     ? `数据来源：OP.GG ${plans.version || ''}${LIVE_OPGG_POS_CN[plans.position] ? ' · ' + LIVE_OPGG_POS_CN[plans.position] : ''} · 按真实对局选取率排序`
     : 'OP.GG 数据未取到，以下按敌方阵容本地推算';
   const foot = `<p class="ld-builds-src${plans.real ? '' : ' local'}">${escapeHtml(srcText)}</p>`
@@ -1199,7 +1204,11 @@ async function openLiveBuildPop() {
     const own = ctx.data.filter(p => p && Number(p.team) === Number(self.team));
     const enemy = ctx.data.filter(p => p && Number(p.team) !== Number(self.team));
 
-    let plans = await liveRealBuildPlans(self);
+    let plans = window.PoroRoutes?.preferred(self,own,enemy);
+    if (!plans) {
+      const remote = await liveRealBuildPlans(self);
+      plans = window.PoroRoutes?.preferred(self,own,enemy) || remote;
+    }
     if (el.hidden) return;   // 等待期间用户已经关掉了
     if (!plans) plans = liveBuildPlans(self, own, enemy);   // 兜底: 本地推算
 
@@ -1476,6 +1485,7 @@ function renderLivePlayerDrawer(player) {
   body.innerHTML = `<header class="lpd-head">
       <img src="${currentChamp ? champImg(currentChamp.id) : placeholder('?')}" ${currentChamp ? champIconAttrs(currentChamp.id, currentChamp.name) : ''}>
       <div><h2 id="livePlayerDrawerTitle">${escapeHtml(player.name || '未知玩家')}</h2><p>${escapeHtml(player.rank || '无段位')} · ${escapeHtml(currentChamp?.name || '英雄未识别')}</p></div>
+      <button type="button" id="pf-pin" hidden>关注到浮窗</button>
       ${player.puuid ? `<button type="button" class="btn-secondary" onclick="searchPlayerByPuuid(${inlineArg(player.puuid)},${inlineArg(player.name || '')},null,{platformId:${inlineArg(player.platformId || '')}})">打开主页</button>` : ''}
     </header>
     <div class="lpd-stats"><span><b>${recent.length ? Math.round(wins / recent.length * 100) + '%' : '--'}</b><small>筛选胜率</small></span><span><b>${kda}</b><small>KDA</small></span><span><b>${recent.length}</b><small>有效样本</small></span><span><b>${player.flashPreference?.preferred || '--'}</b><small>闪现位置</small></span></div>
@@ -1490,6 +1500,7 @@ function renderLivePlayerDrawer(player) {
     </div>
     <section class="lpd-section"><h3>习惯（近 ${allRecent.length} 场）</h3>${habitDrawerHtml(player)}</section>
     <section class="lpd-section"><h3>英雄与位置倾向</h3><p>${escapeHtml(jungleText)}</p></section>`;
+  window.PoroRoutes?.drawer(player);
 }
 
 // 抽屉里的习惯清单: 用同一份 player-habits 判定, 但把全部结论列出来 (带 tip 证据)
@@ -2168,7 +2179,7 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
   // 出装浮窗的上下文在这里无条件落地: 这里的 data/selfPuuid 就是刚渲染出按钮的那一份,
   // 不依赖 buildLiveDecisionPanel —— 那个函数在数据不全时会提前 return, 快照就是空的,
   // 而空快照正是"点按钮毫无反应"的来源。
-  window._poroLiveCtx = { data, selfPuuid };
+  window._poroLiveCtx = { data, selfPuuid, premadeGroups };
   const pageHtml = `
     ${typeof PoroScout !== 'undefined' ? PoroScout.html(PoroScout.build(data, { selfPuuid, champName: id => champNameOf(id) }), { collapsed: (typeof storeGet === 'function' && storeGet('scoutCollapsed') === '1') }) : ''}
     ${enemyIntelHtml(data, selfPuuid)}
@@ -2396,7 +2407,7 @@ function pushGameCdRows(data) {
         return full ? Object.assign({}, c, { champion: full }) : c;
       }
     });
-    const key = JSON.stringify(rows.map(r => [r.key, r.champKey, r.spells.map(s => s.name + ':' + s.cd).join('|'), r.ult.cd]));
+    const key = String(window.poroSession?.snapshot?.().generation) + JSON.stringify(rows.map(r => [r.key, r.champKey, r.spells.map(s => s.name + ':' + s.cd).join('|'), r.ult.cd]));
     if (key === _gameCdKey) return;
     _gameCdKey = key;
     lolAPI.gameLivePushCd({ rows });
@@ -2437,6 +2448,11 @@ function pushGameLiveBoard(data, premadeGroups) {
         isSelf: !!(p.puuid && p.puuid === (window._myPuuid || '')),
         isBot: !!p.isBot,
         games: p.recent.length,
+        recent: p.recent.slice(0,10).map(r=>{
+          const champ=champOfLive(r.champId);
+          return {key:champ?.id,champion:champ?.name,mode:r.mode,same:!!r.champId && +r.champId===+p.championId,
+            win:r.win===true || r.win==='Win', k:r.k,d:r.d,a:r.a,cs:r.cs,dur:r.dur};
+        }),
         wins,
         k: p.recent.reduce((s, r) => s + r.k, 0),
         d: p.recent.reduce((s, r) => s + r.d, 0),
@@ -2445,11 +2461,46 @@ function pushGameLiveBoard(data, premadeGroups) {
         premade: p.puuid && groupLabel[premadeGroups && premadeGroups[p.puuid]] || ''
       };
     });
-    const key = players.map(p => [p.name, p.champKey, p.games, p.wins, p.premade].join(':')).join('|');
+    let extra={};
+    try{extra=window.PoroRoutes?.snapshot(data,premadeGroups)||{}}catch(e){console.warn('战报附加信息不可用',e?.message)}
+    const key = JSON.stringify([window.poroSession?.snapshot?.().generation,players,extra,typeof version !== 'undefined' ? version : '']);
     if (key === _gameLiveBoardKey) return;   // 数据没变不重复推
     _gameLiveBoardKey = key;
-    lolAPI.gameLivePush({ players, ddragonVersion: (typeof version !== 'undefined' && version) || '' });
+    lolAPI.gameLivePush({ players, ...extra, ddragonVersion: (typeof version !== 'undefined' && version) || '' });
   } catch (e) { try { lolAPI.debugLog('[GAME LIVE] push error: ' + (e?.message || e)); } catch (e2) {} }
+}
+
+// Build advice is fetched only after a click. Reuse the same recommendation
+// paths, including compliance settings, as the main live page.
+async function answerHudBuild(id) {
+  const token=window.poroSession?.token?.();
+  const ctx=liveBuildContext();
+  const self=ctx?.data?.find(p=>p.puuid && p.puuid===(ctx.selfPuuid || window._myPuuid));
+  const send=data=>window.lolAPI.sendLiveBuild(id,data);
+  if (!self?.championId || window._gameflowPhase!=='InProgress')return send(null);
+  const own=ctx.data.filter(p=>+p.team===+self.team);
+  const enemy=ctx.data.filter(p=>+p.team!==+self.team);
+  let plans=window.PoroRoutes?.preferred(self,own,enemy);
+  if(!plans){
+    const remote=await liveRealBuildPlans(self);
+    plans=window.PoroRoutes?.preferred(self,own,enemy) || remote || liveBuildPlans(self,own,enemy);
+  }
+  if ((token && !window.poroSession.isCurrent(token)) || window._gameflowPhase!=='InProgress')return;
+  if (!plans || (plans.real && typeof complianceOn!=='undefined' && complianceOn))return send(null);
+  const routes=['aggressive','balanced','defensive'].map((key,i)=>({
+    label:plans.labels?.[key] || ['进攻','均衡','防守'][i],
+    active:key===(plans.activeKey||'balanced'),
+    items:(plans.builds[key]?.items||[]).map(it=>{
+      const item=typeof allItems!=='undefined' && allItems[it.id];
+      const summary=String(item?.plaintext || item?.description || '').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,140);
+      return {id:it.id,name:it.name || item?.name,gold:item?.gold?.total || it.cost,summary};
+    })
+  })).filter(r=>r.items.length);
+  const champ=champOfLive(self.championId);
+  return send({champion:champ?.name || plans.champion,championKey:champ?.id,real:!!plans.real,routes});
+}
+if (typeof window !== 'undefined' && typeof window.lolAPI?.onLiveBuildRequest==='function') {
+  window.lolAPI.onLiveBuildRequest(id=>answerHudBuild(id).catch(()=>window.lolAPI.sendLiveBuild(id,null)));
 }
 
 // ---------- 选人克制提醒: 我的锁定英雄 vs 敌方已锁定英雄 ----------

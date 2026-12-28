@@ -96,7 +96,29 @@
     ];
     cmds.forEach(([title, cat, action]) => index.push({ title, cat, group: '快捷操作', action }));
     // 功能设置
-    buildSettingIndex().forEach(x => index.push(x));
+    buildSettingIndex().forEach(x => {
+      if (!['领取中心','战利品'].includes(x.title)) index.push(x);
+    });
+    const destinations = [
+      ['好友工具','玩家 · 玩家记忆','social','好友助手 好友列表 好友动态'],
+      ['管理好友','好友工具 · 备注与同队','friends','好友管理 私人备注 好友保护 最近同队'],
+      ['打完提醒','好友工具 · 对局中','waiting','打完叫我 结束提醒'],
+      ['上线提醒','好友工具 · 通知','notify','好友上线 好友通知'],
+      ['常玩邀请','好友工具 · 一起玩','duo','双排 组队邀请'],
+      ['战利品','宝箱与引擎 · 查看库存','boxes','开箱 宝箱 开宝箱 钥匙 法球 引擎'],
+      ['英雄碎片','战利品 · 查看库存','shards','分解 精萃'],
+      ['领取中心','任务与通行证','rewards','领奖 领取奖励 任务奖励'],
+      ['领取记录','领取中心 · 已提交','records','领取历史'],
+      ['浮窗试摆','工具 · 对局战报','preview','战报布局 速览 透明度 缩放 F9 F11'],
+      ['精确标记','玩家 · 成长','library','标记 书签 精彩时刻'],
+      ['战绩复盘','战绩 · 已载入的对局','history','回看 回放 录像下载 时间线 阵亡回顾'],
+      ['我的玩法','英雄 · 出装偏好','routes','推荐装备 出装路线 英雄玩法'],
+      ['自定义热键','工具 · 按键设置','keys','快捷键 改键 按键']
+    ];
+    for (const [title,cat,dest,alias] of destinations) {
+      index.push({title,cat,alias,group:'快捷操作',action:'go:'+dest});
+    }
+    for (const item of window.PoroMoments?.search?.() || []) index.push(item);
     // 英雄（按中文名去重；allChampions 与 champNumMap 常有重叠）
     try {
       const seenName = new Set();
@@ -127,10 +149,10 @@
       (Array.isArray(homeGamesData) ? homeGamesData : []).slice(0, 20).forEach(g => {
         (g.participants || []).forEach(p => {
           if (!p || !p.puuid || p.puuid === owner || seen.has(p.puuid)) return;
-          const name = p.riotIdGameName || p.gameName || p.summonerName || '';
+          const name = p.riotIdGameName || p.gameName || p.summonerName || p.name || '';
           if (!name) return;
           seen.add(p.puuid);
-          index.push({ title: name, cat: p.riotIdTagLine || p.tagLine || '玩家', group: '最近玩家', action: 'player:' + p.puuid });
+          index.push({ title: name, alias:'@'+name, cat: p.riotIdTagLine || p.tagLine || '玩家', group: '最近玩家', action: 'player:' + p.puuid });
         });
       });
     } catch (e) {}
@@ -161,6 +183,7 @@
     const input = $('#poroSearchInput');
     input.addEventListener('input', () => { activeHit = 0; renderSearchResults(); });
     input.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') { closeSearch(); e.stopPropagation(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
@@ -180,10 +203,43 @@
     });
   }
 
+  function navigate(dest) {
+    if (['friends','waiting','boxes','shards','rewards','records'].includes(dest)) return window.PoroDesk.open(dest);
+    if (['social','notify','duo'].includes(dest)) {
+      window._pmTab='friends';
+      window.switchPage('blacklist');
+      const hub=$('#friendHub');
+      const node=dest==='social'?hub:$(dest==='notify'?'#friendNotifyList':'#duoInviteChips')?.closest('details');
+      if (node?.tagName==='DETAILS') node.open=true;
+      node?.scrollIntoView({block:'center'});
+      return;
+    }
+    if (dest==='preview') return window.PoroBattle.open();
+    if (dest==='routes') return window.PoroRoutes.open();
+    if (dest==='keys') return window.poroNavigateTo('tools','hkLabel_f9');
+    if (dest==='library') {
+      window.switchPage('growth');
+      window.PoroMoments.render();
+      const lib=$('#momentLibrary');
+      if (lib && !lib.hidden) {lib.open=true;lib.scrollIntoView({block:'center'});}
+      else window.showToast?.('还没有精确标记。可在复盘中点「标记此刻」。');
+    }
+    if (dest==='history') {
+      window.switchPage('home');
+      const first=$('#homeGamesList .mt-entry');
+      if (first) {first.scrollIntoView({block:'center'});first.focus({preventScroll:true});}
+      else window.showToast?.('暂无可复盘的战绩，请先载入对局。');
+    }
+  }
   function runCommand(hit) {
+    if (!hit) return;
+    if (searchOwner !== currentOwner()) {closeSearch();openSearch();return;}
+    closeSearch();
     const a = hit.action || '';
     try {
-      if (a.startsWith('page:')) window.switchPage(a.slice(5));
+      if (a==='moment') window.PoroMoments.play(hit.gid,hit.server,hit.sec);
+      else if (a.startsWith('go:')) navigate(a.slice(3));
+      else if (a.startsWith('page:')) window.switchPage(a.slice(5));
       else if (a.startsWith('nav:')) window.poroNavigateTo('tools', a.slice(4));
       else if (a.startsWith('champ:')) {
         const key = a.slice(6);
@@ -242,8 +298,7 @@
       } else if (a === 'cmd:provenance') {
         if (typeof window.poroOpenProvenance === 'function') window.poroOpenProvenance();
       }
-    } catch (e) {}
-    closeSearch();
+    } catch (e) { window.showToast?.('暂时无法打开该功能，请稍后重试。','negative'); }
   }
 
   function renderSearchResults() {
@@ -251,26 +306,34 @@
     const box = $('#poroSearchResults');
     if (!box) return;
     if (!searchIndex.length) refreshIndex();
-    const groups = ['页面导航', '快捷操作', '功能设置', '英雄', '强化', '最近玩家'];
+    const groups = ['对局标记','页面导航', '快捷操作', '功能设置', '英雄', '强化', '最近玩家'];
     let hits;
     if (!q) {
       // 空查询展示常用入口（页面 + 快捷操作 + 前 4 个设置），像命令面板而不是空白提示
-      hits = searchIndex.filter(x => x.group === '页面导航' || x.group === '快捷操作').slice(0, 16)
-        .concat(searchIndex.filter(x => x.group === '功能设置').slice(0, 4));
+      hits = searchIndex.filter(x=>x.group==='页面导航').concat(
+        searchIndex.filter(x=>['go:friends','go:waiting','go:boxes','go:rewards','go:preview','go:routes','go:library','go:history'].includes(x.action)),
+        searchIndex.filter(x=>x.group==='功能设置').slice(0,4));
     } else {
-      hits = searchIndex.filter(x => (x.title + ' ' + (x.cat || '') + ' ' + (x.group || '')).toLowerCase().includes(q));
+      hits = searchIndex.filter(x => [x.title,x.alias,x.cat,x.group].join(' ').toLowerCase().includes(q));
       // 精确标题优先
-      hits.sort((a, b) => (b.title.toLowerCase().startsWith(q) ? 1 : 0) - (a.title.toLowerCase().startsWith(q) ? 1 : 0));
-      hits = hits.slice(0, 30);
+      const score=x=>x.title.toLowerCase()===q?4:x.title.toLowerCase().startsWith(q)?3:
+        (x.alias||'').toLowerCase().split(' ').includes(q)?2:x.title.toLowerCase().includes(q)?1:0;
+      hits.sort((a,b)=>score(b)-score(a));
+      // Respect an exact result even when a less relevant group also matches.
+      if (hits.length && !['复盘','标记','精确标记'].includes(q) && score(hits[0])>=2) {
+        const first=groups.indexOf(hits[0].group);
+        if (first>0) groups.unshift(...groups.splice(first,1));
+      }
+      let count=0;
+      hits=hits.filter(x=>x.group!=='对局标记'||++count<=12).slice(0,30);
     }
-    visibleHits = hits;
-    if (activeHit >= hits.length) activeHit = 0;
-    if (!hits.length) { box.innerHTML = '<div class="poro-search-hint">没有匹配的命令或内容</div>'; return; }
+    const sections=groups.map(g=>[g,hits.filter(x=>x.group===g)]).filter(([,items])=>items.length);
+    visibleHits = sections.flatMap(([,items])=>items);
+    if (activeHit >= visibleHits.length) activeHit = 0;
+    if (!visibleHits.length) { box.innerHTML = '<div class="poro-search-hint">没有匹配结果，可搜索好友、标记、开箱或浮窗</div>'; return; }
     let html = '';
     let idx = 0;
-    groups.forEach(g => {
-      const items = hits.filter(x => x.group === g);
-      if (!items.length) return;
+    sections.forEach(([g,items]) => {
       html += '<div class="poro-search-group">' + escapeHtml(g) + '</div>';
       items.forEach(x => {
         const on = idx === activeHit;
@@ -287,18 +350,35 @@
     });
   }
 
+  const currentOwner=()=>{const s=window.poroSession?.snapshot?.()||{};return [s.accountPuuid||window._myPuuid,s.platformId,s.generation].join('/')};
+  let searchOwner='', previous=null;
   function openSearch() {
+    if (document.querySelector('dialog[open]')) return;
     ensureSearchUI();
+    const again=searchOwner===currentOwner()?previous:null;
+    searchOwner=currentOwner();
     refreshIndex();
-    activeHit = 0;
+    activeHit = again?.idx||0;
     const modal = $('#poroSearchModal');
     modal.classList.add('is-open');
     const input = $('#poroSearchInput');
-    input.value = '';
+    input.value = again?.query||'';
     renderSearchResults();
-    setTimeout(() => input.focus(), 30);
+    if(again&&identityOf(visibleHits[activeHit])!==again.identity){
+      activeHit=Math.max(0,visibleHits.findIndex(x=>identityOf(x)===again.identity));renderSearchResults();
+    }
+    $('#poroSearchResults').scrollTop=again?.scroll||0;
+    input.focus();input.select();
   }
-  function closeSearch() { $('#poroSearchModal')?.classList.remove('is-open'); }
+  const identityOf=x=>x?JSON.stringify([x.action,x.title,x.cat,x.gid,x.sec,x.server]):'';
+  function closeSearch() {
+    const modal=$('#poroSearchModal');
+    if(!modal?.classList.contains('is-open'))return;
+    previous={query:$('#poroSearchInput').value,idx:activeHit,scroll:$('#poroSearchResults').scrollTop,identity:identityOf(visibleHits[activeHit])};
+    modal.classList.remove('is-open');
+    searchIndex=[];visibleHits=[];$('#poroSearchResults').replaceChildren();
+  }
+  window.addEventListener('poro:scope-changed',()=>{closeSearch();previous=null;});
   window.poroOpenSearch = openSearch;
 
   document.addEventListener('keydown', (e) => {

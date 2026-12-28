@@ -16,6 +16,8 @@
   // 常规模式可用的召唤师技能模式; 魄罗大乱斗(KINGPORO)/翡翠(JADE)等专属技能在峡谷与大乱斗会被客户端拒绝
   const COMMON_MODES = new Set(['CLASSIC', 'ARAM', 'KIWI', 'URF']);
   const COMMON_PAIR = [4, 14]; // 闪现 + 引燃
+  // ddragon 官方字典里大乱斗/海斗的雪球叫「标记」(32), 名字不直观; 仅改显示名, 不改技能 ID
+  const DISPLAY_ALIAS = { 32: '标记（雪球）' };
 
   function sget(k) {
     if (typeof storeGet === 'function') return storeGet(k);
@@ -164,6 +166,8 @@
     return Object.values(spells).find(x => Number(x && x.key) === Number(id)) || null;
   }
   function spellName(id) {
+    const n = Number(id);
+    if (DISPLAY_ALIAS[n]) return DISPLAY_ALIAS[n];
     const e = entryOf(id);
     return (e && e.name) || ('技能' + id);
   }
@@ -195,7 +199,7 @@
       const id = Number(s && s.key);
       if (!Number.isInteger(id) || id <= 0 || !s.name) continue;
       if (!isCommonSpell(s)) continue;
-      out.push({ id, name: String(s.name) });
+      out.push({ id, name: DISPLAY_ALIAS[id] || String(s.name) });
     }
     return out.sort((x, y) => x.id - y.id);
   }

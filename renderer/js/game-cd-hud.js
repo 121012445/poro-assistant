@@ -49,7 +49,20 @@
       + '<i>' + esc(label) + '</i><b>' + esc(txt) + '</b></button>';
   }
 
+  function updateBrief(){
+    const out=document.getElementById('brief-cd');if(!out)return;
+    const active=[];
+    for(const row of rows)for(const k of ['D','F','R']){
+      const mark=marks[row.key]?.[k];if(!mark)continue;
+      const st=Cd.stateOf(mark,cdOfSlot(row,k),Date.now());
+      if(!st.ready)active.push({name:row.champName||row.name,skill:k==='R'?'R':row.spells?.find(s=>s.slot===k)?.name||k,...st});
+    }
+    const first=active.sort((a,b)=>a.remaining-b.remaining)[0];
+    const value=first?first.name+' · '+first.skill+'  '+first.text+(active.length>1?'　+'+(active.length-1):''):'暂无计时';
+    if(out.textContent!==value)out.textContent=value;
+  }
   function render(force) {
+    updateBrief();
     if (!listEl) return;
     if (!force && !dirty) return;
     dirty = false;
@@ -71,6 +84,7 @@
   // 每 500ms 只更新"正在冷却"的那些格子的文字, 不重建 DOM (点了不会闪)
   function tickOnce() {
     if (!rows.length) return;
+    updateBrief();
     const now = Date.now();
     listEl.querySelectorAll('button.cd-slot').forEach(btn => {
       const key = btn.dataset.key, slot = btn.dataset.slot;
@@ -88,11 +102,13 @@
 
   function setIdle() {
     if (!interactive) return;
+    clearTimeout(idleTimer);
     idleTimer = setTimeout(() => goInteractive(false, true), 12000);
   }
 
   function goInteractive(on, notifyMain) {
     interactive = !!on;
+    window.PoroGameHub?.setInteractive(interactive);
     clearTimeout(idleTimer);
     if (cdBoxEl) cdBoxEl.classList.toggle('armed', interactive);
     if (listEl) listEl.classList.toggle('armed', interactive);
@@ -172,6 +188,8 @@
     });
   }
 
+  document.getElementById('hub-pass')?.addEventListener('click', () => goInteractive(false, true));
+  for (const event of ['pointerdown','wheel']) document.addEventListener(event, setIdle, {capture:true,passive:true});
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && interactive) goInteractive(false, true);
   });
@@ -180,6 +198,8 @@
     if (window.lolAPI.onGameLiveCd) {
       window.lolAPI.onGameLiveCd(d => {
         rows = (d && Array.isArray(d.rows)) ? d.rows : [];
+        const keys = new Set(rows.map(r=>r.key));
+        for (const key of Object.keys(marks)) if (!keys.has(key)) delete marks[key];
         dirty = true;
         render(true);
       });

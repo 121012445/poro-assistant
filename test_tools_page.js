@@ -84,8 +84,17 @@ assert.match(premiumCss, /body\.dark [^{]*\.tools-nav-chip\s*\{[^}]*border-color
 assert.match(premiumCss, /#page-tools \.tools-nav \.tools-nav-chip\s*\{[^}]*min-height:\s*0;/s, '标签要显式清掉全局按钮的最小高度');
 
 // ---- 结构重排不能丢控件 ----
+const memory=html.slice(end,html.indexOf('id="playerMemoryModal"',end));
+for (const id of ['friendNotifyToggle','friendNotifyList','duoInviteChips','pmTabFriends','friendsPanel','friendHub']){
+  assert.strictEqual(html.split('id="'+id+'"').length,2,id+' 必须只出现一次');
+  assert.ok(memory.includes('id="'+id+'"'),id+' 应在玩家记忆内');
+}
+assert.ok(!page.includes('data-desk-open="friends"')&&memory.includes('data-desk-open="friends"'));
+assert.ok(!memory.includes('data-desk-open="rewards"')&&page.includes('data-desk-open="rewards"'));
+assert.ok(!memory.includes('data-desk-open="boxes"')&&page.includes('data-desk-open="boxes"'));
+assert.ok(!fs.readFileSync('renderer/js/desk.js','utf8').includes('id="dk-nav"'));
 for (const id of ['autoAcceptToggle', 'autoBPToggle', 'autoRuneToggle', 'autoHonorToggle', 'autoReconnectToggle',
-  'benchAlertToggle', 'pickGuardToggle', 'gameTranslateToggle', 'friendNotifyToggle',
+  'benchAlertToggle', 'pickGuardToggle', 'gameTranslateToggle',
   'translateSendInput', 'voiceVolume', 'liveTipsState', 'pickGuardLock']) {
   assert.ok(page.includes(`id="${id}"`), `控件 ${id} 不能丢失`);
 }

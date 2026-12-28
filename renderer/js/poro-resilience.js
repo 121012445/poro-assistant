@@ -417,6 +417,7 @@
       '<p class="poro-res-sub">开关与设置保持单一真源，这里只做集中查看与快捷切换，不影响热键、支付与下单。</p>' +
       '<div class="poro-res-list">' + rows + '</div>' +
       '<div class="poro-res-foot">' +
+      '<button type="button" class="poro-res-btn" data-pf-preview>浮窗试摆</button>' +
       '<button type="button" class="poro-res-btn" data-hub-act="reset">强化浮窗复位</button>' +
       '<button type="button" class="poro-res-btn" data-hub-act="audit">运行界面体检</button>' +
       '</div></div>';

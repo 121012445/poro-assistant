@@ -16,7 +16,9 @@
     EndOfGame: { next: '等待结算数据写入', action: '查看首页战绩', page: 'home' },
     WaitingForStats: { next: '结算数据生成后会自动补刷首页', action: '查看首页战绩', page: 'home' }
   };
+  let lastSignature = '';
   function render() {
+    if (document.hidden) return;
     const client = document.getElementById('homeStatusClient');
     const phase = document.getElementById('homeStatusPhase');
     const automation = document.getElementById('homeStatusAutomation');
@@ -34,9 +36,13 @@
     const active = typeof window.getActiveAutomationCount === 'function'
       ? window.getActiveAutomationCount()
       : 0;
+    const modeContext = window.getAutomationModeContext?.();
+    const sig = JSON.stringify([clientText,currentPhase,active,modeContext?.known,modeContext?.label,
+      typeof complianceOn !== 'undefined' && complianceOn,window._poroCurrentDecision]);
+    if (sig === lastSignature && client.textContent) return;
+    lastSignature = sig;
     client.textContent = connected ? '已连接' : (clientText.includes('检测中') ? '检测中…' : '未连接');
     phase.textContent = phaseText[currentPhase] || (currentPhase || '未进入对局');
-    const modeContext = window.getAutomationModeContext?.();
     automation.textContent = active ? `${active} 项运行中 · ${modeContext?.known ? modeContext.label : '当前模式'}` : '未开启';
     mode.textContent = typeof complianceOn !== 'undefined' && complianceOn ? '合规只读' : '标准模式';
     const step = workflow[currentPhase] || workflow.None;
@@ -58,6 +64,7 @@
     if (!panel || !toggle) return;
     const open = typeof force === 'boolean' ? force : panel.hidden;
     panel.hidden = !open;
+    if (open) render();
     toggle.setAttribute('aria-expanded', String(open));
     toggle.classList.toggle('is-open', open);
     syncPanelPlacement();
@@ -91,7 +98,11 @@
     const panel = document.getElementById('sidebarStatusPanel');
     panelOriginalParent = panel?.parentElement || null;
     render();
-    setInterval(render, 1000);
+    const label = document.getElementById('lcuStatusText');
+    if (label) new MutationObserver(render).observe(label,{childList:true,characterData:true,subtree:true});
+    document.addEventListener('visibilitychange', render);
+    window.addEventListener('focus', render);
+    setInterval(() => { if (panel && !panel.hidden && !document.hidden) render(); }, 4000);
     (window.getTrackedAutomationIds?.() || []).forEach(id => document.getElementById(id)?.addEventListener('change', render));
     window.addEventListener('resize', syncPanelPlacement);
     new MutationObserver(syncPanelPlacement).observe(document.body, { attributes: true, attributeFilter: ['class'] });

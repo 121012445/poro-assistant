@@ -18,37 +18,51 @@
   --ov-shadow: 0 16px 44px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
 }
 
-/* 全局基调 */
+/* 全局基调：保持 body 透明由外层容器承载圆角与磨砂，避免双重裁切 */
 html, body {
+  background: transparent !important;
   color: var(--ov-ink);
   font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 body {
-  background: var(--ov-bg) !important;
-  backdrop-filter: blur(18px) saturate(1.25);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  border-radius: var(--ov-radius);
-  box-shadow: var(--ov-shadow);
+  border-radius: 0;
+  box-shadow: none;
 }
 
-/* 面板与卡片 */
-.panel, .gt-wrap, .board, .tb, .fl-panel {
-  background: linear-gradient(180deg, rgba(63, 208, 212, 0.045), transparent 42%), var(--ov-bg-solid) !important;
+/* 外层窗口壳 */
+.panel, body > .gt-wrap, .fl-panel {
+  background: var(--ov-bg-solid) !important;
   border: 1px solid var(--ov-line) !important;
-  border-radius: var(--ov-radius) !important;
+  border-radius: 10px !important;
   box-shadow: var(--ov-shadow);
   overflow: hidden;
 }
 
-/* 标题栏 / 拖拽条：统一高度与字重 */
+/* 内部看板区块：小圆角、扁平边界、无悬浮重影 */
+.board, .cd, .sec {
+  background: var(--ov-card) !important;
+  border: 1px solid var(--ov-line) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+/* 顶部标题栏 / 拖拽条 */
+.tb {
+  min-height: 28px;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ov-line) !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+}
 .head, .title, .tb-title, .bar, .gt-dragbar, .b-top, .cd-head {
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.3px;
   color: var(--ov-ink);
   border-bottom: 1px solid var(--ov-line);
 }
-.head, .title, .bar, .gt-dragbar, .cd-head { min-height: 34px; }
+.head, .title, .bar, .gt-dragbar, .cd-head { min-height: 32px; }
 
 /* 行项：统一 hover 与分隔线 */
 .list > *, .cd-list > *, .empty, .fl-row {

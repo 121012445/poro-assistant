@@ -126,6 +126,29 @@ function make(store) {
   eq(JSON.stringify(opts.map(x => x.id)), '[4,14]', '按 id 升序');
 }
 
+// ---- 5b. 大乱斗/海斗雪球(32)在下拉里显示为「标记（雪球）」, 实际 ID 不变 ----
+{
+  const sandbox = {
+    console, window: {}, Date, storeGet: () => null, storeSet: () => {}, showToast: () => {},
+    allSpells: {
+      Flash: { key: '4', name: '闪现', modes: ['CLASSIC', 'ARAM'] },
+      Mark: { key: '32', name: '标记', modes: ['KIWI', 'KIWI_JADE', 'ARAM', 'FIRSTBLOOD'] },
+      Snowurf: { key: '39', name: '标记', modes: ['SNOWURF'] }
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(SRC, 'utf8'), sandbox);
+  const M = sandbox.window.PoroSpellLock;
+  const opts = M.spellOptions();
+  eq(opts.length, 2, '仅峡谷/大乱斗可用技能入选');
+  eq(opts[1].id, 32, '雪球 ID 保持 32 不变');
+  eq(opts[1].name, '标记（雪球）', '下拉显示名带雪球提示');
+  eq(M.spellName(32), '标记（雪球）', 'toast/日志也显示同一名字');
+  eq(M.spellName(4), '闪现', '其他技能名不受影响');
+  ok(M.html().includes('<option value="32">标记（雪球）</option>'), '工具箱下拉渲染出改名后的选项');
+  eq(M.usableInCommonModes([4, 32]).ok, true, '闪现 + 雪球组合仍可用');
+}
+
 // ---- 6. 接线检查: 避免只写了模块却没接上 ----
 {
   const idx = fs.readFileSync(path.join(__dirname, 'renderer/index.html'), 'utf8');

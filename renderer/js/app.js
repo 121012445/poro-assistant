@@ -275,6 +275,7 @@ function switchPage(page) {
   if (page === "growth" && typeof renderGrowthPage === "function") renderGrowthPage();
   if (page === "growth" && typeof renderGrowthExtras === "function") renderGrowthExtras();
   if (page === "tools") {
+    window.refreshToolsOverview?.();
     populateBgChampionList();
     // 提权提示要在打开工具箱时就显示，不能等用户点"刷新诊断"才出现
     refreshElevationNotice();
@@ -421,6 +422,7 @@ async function init() {
         await loadPerkIcons(version);
         // 1.6.24: 符文悬停卡片的事件委托 (首页战绩卡与对局详情共用, 幂等)
         if (typeof runeHoverBind === 'function') runeHoverBind();
+        if (typeof augDescHoverBind === 'function') augDescHoverBind();
         // 1.6.24: 符文名称 + 一句话描述 + 本局结算模板。ddragon 的 runesReforged 只有
         // 名称和图标, 所以描述从客户端自己的 perks.json 取; 客户端没开时静默失败,
         // 卡片退化成"图标 + 名称"。缓存命中时这一步几乎是瞬时的。
@@ -552,9 +554,9 @@ async function renderRankBenchPanel() {
   }
 }
 
-// 玩家记忆页的两个标签: 人工档案 / 全部遭遇过的人
+// 玩家记忆页的档案、遭遇库和好友工具
 function switchPlayerMemoryTab(tab) {
-  // 1.6.32: 第三个页签「好友」—— 只读好友列表, 游戏中的那行给旁观按钮
+  // 好友工具和好友动态共享同一页签。
   window._pmTab = tab === 'recent' ? 'recent' : (tab === 'friends' ? 'friends' : 'memory');
   const cur = window._pmTab;
   const recent = cur === 'recent';
@@ -571,6 +573,9 @@ function switchPlayerMemoryTab(tab) {
   if (addRow) addRow.hidden = !plain;
   if (rp) rp.hidden = !recent;
   if (fp) fp.hidden = !friends;
+  const hub = document.getElementById('friendHub');
+  if (hub) hub.hidden = !friends;
+  if (friends && typeof refreshDuoChips === 'function') refreshDuoChips();
   if (tabA) tabA.classList.toggle('active', plain);
   if (tabB) tabB.classList.toggle('active', recent);
   if (tabC) tabC.classList.toggle('active', friends);

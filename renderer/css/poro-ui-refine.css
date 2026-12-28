@@ -1,0 +1,156 @@
+/* ============================================================================
+   Poro UI Refine — 视觉精修层（全站最后加载）
+   原则：不动 DOM 结构、不动功能与事件、不删改历史样式文件；删除本文件 link 即可回滚。
+   目标：弱化背景插画干扰、统一卡片与字阶、提升灰字对比度、收纳首页工具行、统一工具箱卡片。
+   ========================================================================== */
+
+/* ---------- 1. 背景原画：弱化到不干扰正文，并停用持续平移动画 ---------- */
+body.splash-on.splash-page::before {
+  opacity: 0.11 !important;
+  filter: saturate(0.7) contrast(1) !important;
+  animation: none !important;
+  transform: scale(1.02) !important;
+}
+body.dark.splash-on.splash-page::before { opacity: 0.10 !important; }
+
+/* ---------- 2. 暖米主题：字色对比度与表面层次 ---------- */
+body.akari-mode:not(.dark) {
+  --text-primary: #1f2228;
+  --ink-1: #1f2228;
+  --text-secondary: #4a505b;
+  --ink-2: #4a505b;
+  --text-muted: #6b717d;
+  --ink-3: #6b717d;
+  --bg-card: #fdfcf8;
+  --bg-secondary: #f3f0e8;
+  --surface-1: #fdfcf8;
+  --surface-2: #f3f0e8;
+  --surface-3: #ebe7dc;
+  --line-subtle: rgba(120, 100, 60, 0.14);
+  --border: rgba(120, 100, 60, 0.14);
+}
+
+/* ---------- 3. 首页：统一卡片规格、去盒中盒 ---------- */
+body.akari-mode:not(.dark) .home-search {
+  background: var(--surface-1);
+  border: 1px solid var(--line-subtle);
+  border-radius: 10px;
+  padding: 8px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 2px rgba(50, 38, 15, 0.03);
+}
+body.akari-mode:not(.dark) .home-header.hr-hero,
+body.akari-mode:not(.dark) .hr-strip,
+body.akari-mode:not(.dark) .home-fun {
+  background: var(--surface-1);
+  border: 1px solid var(--line-subtle);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(50, 38, 15, 0.03);
+}
+
+/* 统计条内部不再 8 个小白卡，改为统一分格 */
+body.akari-mode:not(.dark) .hr-strip { padding: 10px 14px; }
+body.akari-mode:not(.dark) .hr-strip .rank-card,
+body.akari-mode:not(.dark) .hr-strip .stat-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 4px 10px !important;
+}
+body.akari-mode:not(.dark) .hr-strip .rank-card + .rank-card,
+body.akari-mode:not(.dark) .hr-strip .stat-card + .stat-card {
+  border-left: 1px solid rgba(120, 100, 60, 0.22) !important;
+}
+body.akari-mode:not(.dark) .stat-card-val { font-size: 18px !important; font-weight: 700; letter-spacing: -0.2px; }
+body.akari-mode:not(.dark) .stat-card-label,
+body.akari-mode:not(.dark) .rank-card-label { font-size: 11px !important; color: var(--text-muted); line-height: 1.45; }
+body.akari-mode:not(.dark) .rank-card-record { font-size: 11px !important; color: var(--text-muted); }
+
+/* ---------- 4. 首页工具行收纳 ---------- */
+body.akari-mode:not(.dark) .hr-games-head {
+  background: var(--surface-1);
+  border: 1px solid var(--line-subtle);
+  border-radius: 10px;
+  padding: 8px 12px !important;
+  min-height: 44px;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px 10px !important;
+  margin-bottom: 10px;
+}
+body.akari-mode:not(.dark) .hr-games-head h2 { font-size: 14px; font-weight: 700; margin: 0; }
+body.akari-mode:not(.dark) .hr-games-count { font-size: 11.5px; color: var(--text-muted); }
+body.akari-mode:not(.dark) .hr-games-head .rk-summary-bar {
+  color: var(--text-secondary) !important;
+  font-size: 11.5px !important;
+  opacity: 0.95;
+}
+body.akari-mode:not(.dark) .hr-games-head .ha-filters {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+body.akari-mode:not(.dark) .hr-games-head select {
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 8px !important;
+  background: var(--surface-2) !important;
+  color: var(--ink-2) !important;
+  font-size: 12px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 8px !important;
+}
+body.akari-mode:not(.dark) .hr-density button,
+body.akari-mode:not(.dark) .hr-density-btn {
+  font-size: 12px !important;
+}
+
+/* 对局卡片：边界清晰但不厚重 */
+body.akari-mode:not(.dark) .ako-card {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 1px 2px rgba(50, 38, 15, 0.03) !important;
+  margin-bottom: 8px !important;
+}
+body.akari-mode:not(.dark) .ako-card.ako-win { border-left: 3px solid rgba(47, 125, 72, 0.65) !important; }
+body.akari-mode:not(.dark) .ako-card.ako-loss { border-left: 3px solid rgba(180, 74, 74, 0.55) !important; }
+
+/* ---------- 5. 其他页卡片统一 + 小字可读性 ---------- */
+body.akari-mode:not(.dark) .home-fun { padding: 14px 16px; }
+body.akari-mode:not(.dark) .home-fun-card,
+body.akari-mode:not(.dark) .ak-fun-cols .fun-row {
+  background: transparent;
+}
+/* 趣味档案里的小灰注释：提高字号下限与对比度 */
+body.akari-mode:not(.dark) .home-fun small,
+body.akari-mode:not(.dark) .home-fun em,
+body.akari-mode:not(.dark) .ak-fun-cols small {
+  color: var(--text-muted) !important;
+  font-size: 11.5px !important;
+}
+
+/* 工具箱：只作用于功能卡片，不碰分组标题 */
+body.akari-mode:not(.dark) .akari-modal-content .tools-grid > .tool-card {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 12px !important;
+  padding: 14px 16px !important;
+  box-shadow: 0 1px 2px rgba(50, 38, 15, 0.03) !important;
+}
+body.akari-mode:not(.dark) .akari-modal-content .tools-grid > .tools-section {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 8px 2px 0 !important;
+  color: var(--ink-2) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+body.akari-mode:not(.dark) .akari-modal-panel,
+body.akari-mode:not(.dark) .akari-modal-content {
+  background: var(--surface-canvas);
+}

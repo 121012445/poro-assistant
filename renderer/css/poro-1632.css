@@ -80,6 +80,8 @@ body.dark .chg-badge { background: var(--surface-3); border-color: var(--line-st
 .fr-body { min-width: 0; flex: 1 1 auto; }
 .fr-name { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-name > i { font-style: normal; color: var(--text-muted); font-size: 10.5px; }
+.fr-name-link { cursor: pointer; width: fit-content; max-width: 100%; }
+.fr-name-link:hover, .fr-name-link:hover > i { color: var(--brand-deep); text-decoration: underline; text-underline-offset: 2px; }
 .fr-meta { color: var(--text-muted); font-size: 10.5px; }
 
 .fr-btn {

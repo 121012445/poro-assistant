@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src https://ddragon.leagueoflegends.com data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src https://ddragon.leagueoflegends.com data:">
 <title>Poro 对局战报</title>
 <style>
   html, body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent; color:#e8eef4; font-family:"Segoe UI Variable Text","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif; user-select:none; }
@@ -78,10 +78,35 @@
   .cd-empty { font-size:10px; color:#6f8090; text-align:center; padding:6px 0; }
 </style>
 <link rel="stylesheet" href="css/overlay-v6.css?v=2026121105">
+<link rel="stylesheet" href="css/game-hub.css?v=1">
 </head>
 <body>
   <div class="panel">
-    <div class="head"><span class="poro">P</span><span class="title">对局战报</span><span class="tip">F9 显示/隐藏</span></div>
+    <div class="head"><span class="poro">P</span><span class="title">对局战报</span>
+      <span class="tip" id="hub-hint">F9 隐藏 · F11 交互</span>
+      <button type="button" id="hub-mark" hidden>标记</button>
+      <button type="button" id="hub-layout" aria-expanded="false" hidden>布局</button>
+      <button type="button" id="hub-pass" hidden>穿透</button>
+    </div>
+    <div class="hub-settings" hidden>
+      <div><strong>战报布局</strong><button data-layout="done">完成</button></div>
+      <div><span>穿透时</span><button data-layout="compact">速览</button><button data-layout="full">完整</button></div>
+      <div><span>缩放</span><button data-layout="smaller" aria-label="缩小">−</button><b id="hub-zoom"></b><button data-layout="larger" aria-label="放大">＋</button></div>
+      <div><span>背景不透明度</span><button data-layout="dim" aria-label="更透明">−</button><b id="hub-opacity"></b><button data-layout="bright" aria-label="更清晰">＋</button></div>
+      <div><button data-layout="left">靠左</button><button data-layout="right">靠右</button><button data-layout="reset">恢复默认</button></div>
+      <small>拖动标题栏调整位置，改动保存在本机。</small>
+      <small id="hub-markkey"></small>
+    </div>
+    <div class="hub-feedback" role="status" hidden></div>
+    <div id="hub-brief" hidden>
+      <div><span>本局关注</span><b id="brief-player"></b></div>
+      <div><span>手动计时</span><b id="brief-cd">暂无计时</b></div>
+      <div><span>下一件</span><b id="brief-item"></b></div>
+    </div>
+    <nav id="hub-tabs" aria-label="战报分页">
+      <button data-view="teams">阵容</button><button data-view="player">战绩</button>
+      <button data-view="build">出装</button><button data-view="clock">技能计时</button>
+    </nav>
     <div class="board" id="board" hidden>
       <div class="b-top">
         <span class="b-time" id="bTime">00:00</span>
@@ -92,6 +117,7 @@
       <div class="b-sub" id="bSub"></div>
     </div>
     <div class="teams" id="teams"><div class="state">正在读取本局数据…<br>(实时对局页拉到战绩后自动更新)</div></div>
+    <div id="hub-detail" hidden></div>
     <div class="cd" id="cd">
       <div class="cd-head"><b>技能计时</b><span id="cdTip">F11 可点</span><button type="button" class="cd-clear" id="cdClear" title="清空全部倒计时">清空</button></div>
       <div class="cd-toast" id="cdToast" hidden></div>
@@ -100,6 +126,7 @@
   </div>
   <script src="js/game-cd.js"></script>
   <script src="js/game-live.js"></script>
+  <script src="js/game-hub.js"></script>
   <script src="js/game-cd-hud.js"></script>
 </body>
 </html>

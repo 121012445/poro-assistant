@@ -1,0 +1,149 @@
+/* A single native dialog above the tools modal. Nothing in the match grid is restyled. */
+body :is(#poro-desk,#poro-desk-confirm){
+ --dkbg:var(--prx-card);--dkfg:var(--prx-text);--dkl:var(--prx-line);--dka:var(--prx-a);
+ --dks:var(--prx-sub);--dki:var(--prx-panel);--dksoft:color-mix(in srgb,var(--dka) 11%,var(--dkbg));
+ --dkgold:var(--pg-gold,#975e11);--dkred:var(--pg-loss,#b12d4c);--dkgreen:var(--pg-win,#087758);
+ position:fixed;inset:0;margin:auto;max-width:none;max-height:calc(100vh - 28px);overflow:hidden;
+ width:min(962px,calc(100vw - 40px));border:1px solid var(--dkl);border-radius:16px;
+ padding:0;background:var(--dkbg);color:var(--dkfg);text-align:left;letter-spacing:0;
+ box-shadow:0 26px 85px #020b1c52;font:13px/1.52 "Segoe UI","Microsoft YaHei UI",sans-serif;
+ font-variant-numeric:tabular-nums;-webkit-app-region:no-drag
+}
+body.dark :is(#poro-desk,#poro-desk-confirm){--dkgold:#f1c775;--dkred:#ff99b0;--dkgreen:#59d7b5}
+:is(#poro-desk,#poro-desk-confirm)::backdrop{background:#030b1ab0}
+:is(#poro-desk,#poro-desk-confirm) *{box-sizing:border-box;-webkit-app-region:no-drag}
+#poro-desk .dk-frame{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;height:min(670px,calc(100vh - 38px))}
+:is(#poro-desk,#poro-desk-confirm) :is(.dk-head,.dk-row,.dk-group,.dk-person,.dk-item,.dk-actions,.dk-review-line,#dk-bottom,#dk-scopes,label){display:flex;align-items:center;gap:8px;min-width:0}
+:is(#poro-desk,#poro-desk-confirm) .dk-head{border-bottom:1px solid var(--dkl);padding:14px 20px;gap:10px;background:color-mix(in srgb,var(--dki) 43%,var(--dkbg))}
+#poro-desk .dk-head strong{font-size:16px;margin-right:10px}
+#poro-desk #dk-who{margin-left:auto;max-width:235px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dks);font-size:12px}
+#poro-desk :is(#dk-scopes,.dk-group){gap:5px;flex-wrap:wrap}
+#poro-desk :is(.dk-row,.dk-item,#dk-bottom){justify-content:space-between;flex-wrap:wrap}
+#poro-desk #dk-intro{padding:15px 20px 13px;display:grid;gap:11px}
+#poro-desk #dk-intro:empty{padding:0}
+:is(#poro-desk,#poro-desk-confirm) :is(button,select,input:not([type=checkbox],[type=radio])){
+ font:500 12px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:0;
+ padding:6px 11px;min-height:31px;min-width:0;max-width:100%;color:var(--dkfg);border-radius:8px;
+ border:1px solid var(--dkl);background:var(--dkbg);box-shadow:none;cursor:pointer;margin:0;white-space:nowrap
+}
+:is(#poro-desk,#poro-desk-confirm) button{display:inline-flex;justify-content:center;align-items:center;width:auto}
+:is(#poro-desk,#poro-desk-confirm) button.quiet{border-color:transparent;background:transparent;color:var(--dks)}
+:is(#poro-desk,#poro-desk-confirm) button:is(.on,.soft){background:var(--dksoft);color:var(--dka);border-color:transparent}
+:is(#poro-desk,#poro-desk-confirm) button.on{font-weight:700;border-color:color-mix(in srgb,var(--dka) 26%,transparent)}
+:is(#poro-desk,#poro-desk-confirm) button.primary{color:var(--pg-on,#fff);background:var(--dka);border-color:transparent;font-weight:650;padding-inline:16px}
+body.dark :is(#poro-desk,#poro-desk-confirm) button.primary{color:var(--pg-on,#0d263c)}
+:is(#poro-desk,#poro-desk-confirm) button.danger{background:#b72849;color:#fff;border-color:transparent;font-weight:650}
+:is(#poro-desk,#poro-desk-confirm) button:not(:disabled):hover{border-color:var(--dka);filter:brightness(1.09)}
+:is(#poro-desk,#poro-desk-confirm) button:disabled{opacity:.55;cursor:default}
+:is(#poro-desk,#poro-desk-confirm) button.link{justify-content:flex-start;text-align:left;background:transparent;border:0;min-height:0;font-weight:600;color:var(--dka);padding:0;overflow-wrap:anywhere;white-space:normal}
+:is(#poro-desk,#poro-desk-confirm) button.link:hover{text-decoration:underline}
+:is(#poro-desk,#poro-desk-confirm) :focus-visible{outline:2px solid var(--dka);outline-offset:2px}
+:is(#poro-desk,#poro-desk-confirm) input:is([type=search],[type=text],[type=number]){width:222px;background:color-mix(in srgb,var(--dki) 58%,var(--dkbg));cursor:text}
+#poro-desk input.dk-qty{width:66px;text-align:center;padding-inline:4px}
+:is(#poro-desk,#poro-desk-confirm) label{font-size:12px;cursor:pointer;gap:6px}
+:is(#poro-desk,#poro-desk-confirm) input:is([type=checkbox],[type=radio]){width:15px;height:15px;flex:none;appearance:auto;accent-color:var(--dka);margin:0;cursor:pointer}
+#poro-desk #dk-list{margin:0 20px;border:1px solid var(--dkl);border-radius:11px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#poro-desk .dk-empty{height:100%;display:grid;align-content:center;text-align:center;color:var(--dks);padding:24px}
+#poro-desk .dk-fr{padding:10px 13px;display:grid;align-items:center;gap:9px;grid-template-columns:minmax(152px,1.55fr) 1fr 1.15fr 1fr 154px;font-size:12px}
+#poro-desk .dk-fr>.dk-group{justify-content:flex-end}
+#poro-desk .dk-fr>div{min-width:0}
+#poro-desk .dk-cap{position:sticky;top:0;z-index:2;background:var(--dki);font-size:12px;color:var(--dks);padding-block:8px}
+#poro-desk .dk-cap span:last-child{text-align:right}
+#poro-desk .dk-item{padding:14px 16px;gap:12px}
+#poro-desk .dk-item .dk-person{flex:1 1 245px}
+#poro-desk :is(.dk-fr,.dk-item)+:is(.dk-fr,.dk-item){border-top:1px solid var(--dkl)}
+#poro-desk :is(.dk-fr:not(.dk-cap),.dk-item):hover{background:color-mix(in srgb,var(--dka) 4%,var(--dkbg))}
+#poro-desk .dk-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;background:var(--dksoft);color:var(--dka);border-radius:11px;font-style:normal;font-weight:650;font-size:14px}
+#poro-desk .dk-fr .dk-icon{border-radius:50%;width:30px;height:30px}
+:is(#poro-desk,#poro-desk-confirm) .dk-info{min-width:0;overflow-wrap:anywhere}
+:is(#poro-desk,#poro-desk-confirm) :is(.dk-info b,.dk-info button){font-size:13px}
+:is(#poro-desk,#poro-desk-confirm) :is(small,.dk-dim){display:block;font-size:12px;color:var(--dks);margin:2px 0 0}
+#poro-desk .dk-fr small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+:is(#poro-desk,#poro-desk-confirm) .dk-tag{font-size:12px;border-radius:6px;padding:4px 8px;color:var(--dka);background:color-mix(in srgb,currentColor 10%,var(--dkbg));white-space:nowrap}
+:is(#poro-desk,#poro-desk-confirm) .green{color:var(--dkgreen)}
+:is(#poro-desk,#poro-desk-confirm) .gold,#poro-desk button.link.gold{color:var(--dkgold)}
+#poro-desk #dk-bottom{padding:13px 20px 8px;min-height:50px}
+#poro-desk #dk-bottom .dk-dim{display:inline}
+#poro-desk #dk-status{margin:0 20px 13px;font-size:12px;line-height:1.5;color:var(--dks);overflow-wrap:anywhere;max-height:54px;overflow:auto}
+body #poro-desk-confirm[open]{width:min(495px,calc(100vw - 40px));max-height:min(680px,calc(100vh - 50px));display:flex;flex-direction:column}
+#poro-desk-confirm .dk-head{justify-content:space-between}
+#poro-desk-confirm h2{font-size:16px;margin:0;color:var(--dkfg)}
+#poro-desk-confirm .dk-review{padding:8px 20px;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+#poro-desk-confirm .dk-review-line{justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--dkl)}
+#poro-desk-confirm .dk-review-line>span,#poro-desk-confirm .dk-review-line>b{flex:none}
+#poro-desk-confirm p{font-size:13px;line-height:1.7;color:var(--dks);margin:10px 0}
+#poro-desk-confirm label{margin:11px 0;justify-content:flex-start}
+#poro-desk-confirm .dk-actions{border-top:1px solid var(--dkl);padding:14px 20px;justify-content:flex-end}
+#poro-desk-confirm input#dk-note{width:100%}
+#poro-desk .warn,#poro-desk-confirm .warn,#poro-desk #dk-status.warn{color:var(--dkred)}
+.nav-item[data-page=tools] .dk-dot{display:inline-block;padding:0 5px;margin-left:6px;border-radius:6px;font:600 11px/17px "Segoe UI";background:var(--prx-a);color:var(--pg-on,#fff)}
+@media(max-width:840px){
+ #poro-desk .dk-fr{grid-template-columns:minmax(130px,1.2fr) 85px 103px 86px 137px;gap:5px;padding-inline:9px}
+ #poro-desk #dk-who{max-width:132px}
+ #poro-desk .dk-head{gap:4px}
+ #poro-desk .dk-fr .dk-icon{display:none}
+ #poro-desk button{padding-inline:8px}
+}
+@media(max-width:680px){
+ #poro-desk .dk-head{flex-wrap:wrap}
+ #poro-desk .dk-cap{display:none}
+ #poro-desk .dk-fr:not(.dk-cap){grid-template-columns:minmax(132px,1fr) minmax(92px,1fr) minmax(96px,1fr)}
+ #poro-desk .dk-fr .dk-group{grid-column:2/4}
+ #poro-desk .dk-fr>div:nth-child(4):before{content:"成为好友 ";color:var(--dks)}
+ #poro-desk #dk-intro .dk-row>div{display:flex;flex-wrap:wrap;gap:3px}
+}
+
+#friendHub[hidden],#friendsPanel[hidden]{display:none!important}
+#friendHub{display:grid;gap:12px;color:var(--prx-text);font-size:13px;min-width:0;margin:12px 0 22px}
+#friendHub .fh-main,#friendHub details{border:1px solid var(--prx-line);border-radius:12px;background:var(--prx-card);min-width:0}
+#friendHub .fh-main,#friendHub .fh-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#friendHub .fh-main{padding:14px 16px;background:color-mix(in srgb,var(--prx-a) 6%,var(--prx-card))}
+#friendHub .fh-intro{display:grid;gap:4px}
+#friendHub .fh-intro b{font-size:15px}
+#friendHub :is(.fh-intro span,summary span,.fh-line span:not(.slider)){color:var(--prx-sub);font-weight:400;font-size:12px}
+#friendHub .fh-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#friendHub summary{cursor:pointer;font-size:13px;font-weight:600;padding:12px 14px;color:var(--prx-text)}
+#friendHub summary::marker{color:var(--prx-a)}
+#friendHub summary span{margin-left:8px}
+#friendHub .fh-options-body{padding:0 14px 14px;display:grid;gap:10px}
+#friendHub .fh-line input[type=text]{min-width:0;flex:1}
+#friendHub :is(.fh-main,.fh-line) button{white-space:nowrap;flex-shrink:0}
+#friendHub .duo-chips{display:flex;flex-wrap:wrap;gap:6px}
+#friendHub .fr-head{padding:6px 2px}
+#friendHub .fh-line .switch{flex:none}
+@media(max-width:880px){#friendHub .fh-options{grid-template-columns:1fr;gap:7px}}
+
+/* Summoner identity stays separate from the current champion. */
+:is(#friendHub,#poro-desk,#poro-desk-confirm) .fr-portrait{
+ --face-size:34px;--face-dot:var(--prx-sub);
+ position:relative;display:inline-grid;place-items:center;flex:none;vertical-align:middle;
+ width:var(--face-size);height:var(--face-size);border-radius:50%;
+ color:var(--prx-a);background:color-mix(in srgb,var(--prx-a) 12%,var(--prx-panel));
+ box-shadow:0 0 0 1px var(--prx-line);font:650 14px/1 "Segoe UI","Microsoft YaHei UI",sans-serif
+}
+:is(#friendHub,#poro-desk,#poro-desk-confirm) .fr-portrait-img{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;visibility:hidden
+}
+:is(#friendHub,#poro-desk,#poro-desk-confirm) .fr-portrait-img.fr-loaded{visibility:visible}
+.fr-portrait:has(.fr-loaded) .fr-initial{visibility:hidden}
+:is(#friendHub,#poro-desk) .fr-portrait[data-presence]::after{
+ content:"";position:absolute;right:0;bottom:0;width:24%;height:24%;border-radius:50%;
+ background:var(--face-dot);box-shadow:0 0 0 2px var(--prx-card)
+}
+:is(#friendHub,#poro-desk) .fr-portrait:is([data-presence="online"],[data-presence="在线"]){--face-dot:#29b683}
+:is(#friendHub,#poro-desk) .fr-portrait:is([data-presence="ingame"],[data-presence="对局中"]){--face-dot:var(--prx-a)}
+:is(#friendHub,#poro-desk) .fr-portrait:is([data-presence="away"],[data-presence="离开"],[data-presence="忙碌"],[data-presence="勿扰"]){--face-dot:#e7a54d}
+#friendHub .fr-row{gap:11px;padding:8px 12px}
+#friendHub .fr-name{font-size:13px;font-weight:600}
+#friendHub .fr-name i{font-size:11px;font-weight:400}
+#friendHub .fr-champ{flex:none}
+#friendHub .duo-chip .fr-portrait{--face-size:22px;font-size:11px}
+#poro-desk .pf-friend[aria-pressed=true] .fr-portrait{box-shadow:0 0 0 2px var(--dka)}
+#poro-desk .fr-heading{max-width:100%;gap:10px}
+#poro-desk .fr-heading .fr-portrait,#poro-desk-confirm .dk-person .fr-portrait{--face-size:42px;font-size:17px}
+#poro-desk .fr-heading h3{min-width:0}
+#poro-desk .dk-fr .fr-portrait{--face-size:30px}
+@media(max-width:840px){
+ #poro-desk :is(.dk-fr,.pf-friend) .fr-portrait{--face-size:27px;font-size:12px}
+ #poro-desk .fr-heading .fr-portrait{--face-size:35px}
+}

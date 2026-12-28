@@ -883,6 +883,7 @@
   let _refreshing = false;
   let _pendingSession = null;
   let _lastKey = '';
+  let _bpSessionEpoch = 0;
   let _lastSession = null;
   // 1.6.75: 训练模式的 gameflow phase 停在 Lobby/Matchmaking/ReadyCheck，永远不到 ChampSelect。
   // 用"这一帧来自实时选人事件"作为等价门禁信号；1.5s tick 拿缓存会话重算时不能冒充实时。
@@ -943,6 +944,10 @@
   }
 
   function clear() {
+    _bpSessionEpoch++;
+    _refreshing = false;
+    _pendingSession = null;
+    _lastSession = null;
     const box = el('bpAdvisor');
     if (box) box.hidden = true;
     _lastKey = '';
@@ -1030,6 +1035,7 @@
   }
 
   async function refresh(session, live) {
+    const epoch = _bpSessionEpoch;
     _lastSession = session;   // 筛选变化后拿它重算一帧，不必等下一次选人事件
     const state = readSession(session);
     _lastState = state;
@@ -1061,7 +1067,7 @@
     if (key === _lastKey && !!live === _lastLive && !modeChanged) return;
     // 拉对位表是异步的。旧版遇到"刷新中又来新事件"直接 return，那一步状态就丢了 ——
     // 浮窗成了唯一出口后，丢一步就等于选人末尾停在上一版阵容。这里记下来，本轮结束后补跑。
-    if (_refreshing) { _pendingSession = session; return; }
+    if (_refreshing) { _pendingSession = {session,live}; return; }
     _refreshing = true;
     try {
       // 我方视角：队友已锁/预选的结构（把自己排除 —— 我正在考虑的这手还没定，
@@ -1077,6 +1083,7 @@
         } catch (e) { team = null; }
       }
       const tables = await ensureTables(state, team ? team.intents : []);
+      if (_bpSessionEpoch !== epoch) return;
       const fitOf = team ? (id => root.PoroBPTeam.fitOf(id, team.needs, null).fit) : null;
       const picks = recommend(state, tables, { fitOf });
       if (team) {
@@ -1109,6 +1116,7 @@
       const skills = counterHeroId ? await loadSkills(counterHeroId, counterPos) : null;
       // 1.6.78: 没英雄可分析时拉一份综合排名填数据页；口径跟随筛选条。
       const rankHtml = counterHeroId ? '' : await buildRankHtml();
+      if (_bpSessionEpoch !== epoch) return;
       const panels = buildPanels(state, picks, bans, {
         ally: state.ally, enemy: state.enemy, mode: modeOfSession(), reviewHints, team, posPicks,
         counters, counterHeroId, counterPos, counterStats, posGuessed, rankHtml, skills,
@@ -1133,12 +1141,12 @@
       _lastKey = key;
       _lastLive = !!live;
     } finally {
-      _refreshing = false;
-      // 期间来过新事件就补跑一次（只补一次，避免在事件风暴里循环）
-      if (_pendingSession) {
+      // An expired request cannot release the next session's active request.
+      if (_bpSessionEpoch === epoch) {
+        _refreshing = false;
         const next = _pendingSession;
         _pendingSession = null;
-        try { await refresh(next, live); } catch (e) {}
+        if (next) { try { await refresh(next.session, next.live); } catch (e) {} }
       }
     }
   }

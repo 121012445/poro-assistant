@@ -74,16 +74,24 @@ async function refreshAfterGameEnd(reason) {
 }
 
 function handleGameflowPhase(phase) {
+  if (!phase || typeof phase !== 'string') return;
   const previousPhase = _lastGameflowPhase;
   const sessionTransition = window.poroSession?.transition(phase) || {};
   const enteringChampSelect = sessionTransition.entering ?? (phase === 'ChampSelect' && previousPhase !== 'ChampSelect');
+  const changed = phase !== previousPhase;
+  const wasPlaying = ['ChampSelect','GameStart','InProgress','Reconnect'].includes(previousPhase);
+  const leavingGame = wasPlaying && !['ChampSelect','GameStart','InProgress','Reconnect'].includes(phase);
   _lastGameflowPhase = phase;
   window._gameflowPhase = phase;
+  if (changed) window.PoroPlay?.phaseChanged();
   if (['Lobby', 'Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress'].includes(phase)) {
     window.refreshAutomationModeContext?.();
   }
-  lolAPI.reportPhase && lolAPI.reportPhase(phase);
-  syncAugmentRecognitionForPhase(phase);
+  if (changed) {
+    lolAPI.reportPhase && lolAPI.reportPhase(phase);
+    if (!leavingGame) syncAugmentRecognitionForPhase(phase);
+    window.refreshStatusCenter?.();
+  }
   // 对局结束自动化挂接 (EndOfGame 触发, None 重置); None 时同步重置战力分析标记
   if (typeof autoReturnMaybeTrigger === 'function') autoReturnMaybeTrigger(phase);
   if (typeof autoflowOnPhase === 'function') autoflowOnPhase(phase);
@@ -130,29 +138,32 @@ function handleGameflowPhase(phase) {
     }
     updateLivePage(phase);
     if (phase !== 'ChampSelect' && phase !== previousPhase) updateHexRecommendationContext(null, true);
-  } else if (activePage === "page-live") {
+  } else if (activePage === "page-live" && changed) {
     updateLivePage(phase);
   }
   // 对局提示: 轮询启停 (所有阶段都要收到, 否则结算时停不掉定时器)
   if (typeof liveTipsOnPhase === 'function') { try { liveTipsOnPhase(phase); } catch (e) {} }
   // 离开对局后重置"已跳转"标记, 下一局重新自动跳
-  if (phase !== "ChampSelect" && phase !== "GameStart" && phase !== "InProgress") _autoLiveSwitched = false;
-  if (phase !== "ChampSelect") _benchAlertReset();   // 离开选人即清掉备战区倒计时浮层
-  // 选人结束就收掉选人助手浮窗: 选人 tick 不再触发, 不主动清的话窗会一直挂在客户端旁边。
-  if (phase !== "ChampSelect") { try { window.PoroBPAdvisor?.clear(); } catch (e) {} }
-  // GameStart/加载页/对局内仍需展示本局已选英雄的强化排序。只有真正离开本局流程才清空。
-  if (!["ChampSelect", "GameStart", "InProgress"].includes(phase)) resetHexRecommendationContext();
+  if (phase !== 'Reconnect' && phase !== 'ChampSelect' && phase !== 'GameStart' && phase !== 'InProgress') _autoLiveSwitched = false;
+  // Custom sessions can start and end without a ChampSelect phase. Their Delete
+  // event is handled by wireLcuEvents. Never clear an active custom session on a heartbeat.
+  const customSelection = typeof _benchLastSession !== 'undefined' && !!_benchLastSession &&
+    ['Lobby','Matchmaking','ReadyCheck'].includes(phase) && previousPhase !== 'ChampSelect';
+  if (changed && !customSelection && phase !== 'ChampSelect' && (!previousPhase || previousPhase === 'ChampSelect' ||
+      ['GameStart','InProgress','None','WaitingForStats','EndOfGame'].includes(phase))) {
+    _benchAlertReset();
+    try { window.PoroBPAdvisor?.clear(); } catch (_) {}
+  }
+  if (leavingGame) resetHexRecommendationContext();
   if (["ChampSelect", "GameStart", "InProgress"].includes(phase)) {
     const lockOn = document.getElementById("gsLockToggle")?.checked;
     if (!complianceOn && lockOn && gsAppliedPhase !== phase) applyLockedGameSettings(phase);
-  } else {
-    if (phase !== 'GameStart') {
-      champSelectParticipants = null;
-      livePlayersCache.key = '';
-      livePlayersCache.data = null;
-      livePlayersCache.premadeGroups = null;
-      liveRenderToken++;
-    }
+  } else if (changed && phase !== 'Reconnect' && !customSelection) {
+    champSelectParticipants = null;
+    livePlayersCache.key = '';
+    livePlayersCache.data = null;
+    livePlayersCache.premadeGroups = null;
+    liveRenderToken++;
     if (gsAppliedPhase) {
       gsAppliedPhase = null;
       _autoRuneAppliedFor = 0;

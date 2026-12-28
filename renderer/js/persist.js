@@ -55,6 +55,25 @@ function accountScopeChanged() {
   return true;
 }
 async function loadStore() {
+  if (lolAPI.loadConfig) {
+    let result;
+    try { result = await lolAPI.loadConfig(); } catch (_) {}
+    if (!result || !['new','ok','recovered','frozen'].includes(result.status)) result = {status:'frozen'};
+    _store = result.store || {};
+    _storeWriteFrozen = result.status === 'frozen';
+    if (_storeWriteFrozen) {
+      storeNotice('配置读取异常。已停止自动保存并保留原文件，请先核对备份。',true);
+      return;
+    }
+    if (result.status === 'recovered') storeNotice('已从上一个有效版本恢复。原配置异常，请另存备份。',true);
+    if (result.status !== 'new') {
+      if (result.migrate) { _storeNeedsMigration = true; scheduleStoreSave(); }
+      return;
+    }
+    migrateLocalSettings();
+    return;
+  }
+  // Compatibility for local previews without the versioned storage bridge.
   let content = null;
   try { content = await lolAPI.readFile(storePath()); } catch (e) {}
   const parsed = parseStoreContent(content);
@@ -85,12 +104,14 @@ async function loadStore() {
     }
   }
 
-  // 迁移: 读取 localStorage 旧数据 (损坏时仅用于让本次会话能跑起来, 不写回磁盘)
+  migrateLocalSettings();
+}
+function migrateLocalSettings() {
   try {
     const keys = ['autoAccept', 'autoBPEnabled', 'autoBPHeroes', 'autoBPRules', 'autoRune', 'blacklist', 'encounters', 'playerMarks', 'gsLockOn', 'premadeNotify', 'theme', 'spellLockOn', 'spellLockIds'];
     for (const k of keys) {
       const v = localStorage.getItem(k);
-      if (v !== null && v !== '') _store[k] = v;
+      if (v !== null && v !== '') storeSet(k, v);
     }
     scheduleStoreSave();
   } catch (e) {}
@@ -98,33 +119,95 @@ async function loadStore() {
 function storeGet(k) { return _store[k] !== undefined ? _store[k] : null; }
 // 键名枚举：成长页要扫 aiReview:* 前缀的缓存，不能再靠固定 key 列表
 function storeKeys() { return Object.keys(_store); }
-function storeSet(k, v) { _store[k] = String(v); scheduleStoreSave(); }
+let _storeNeedsMigration = false;
+let _storePending = new Map();
+let _storeSaving = null;
+let _storeRetries = 0;
+let _storeImporting = false;
+let _backupDialogOpen = false;
+function storeSet(k, v) {
+  if (!k || ['__proto__','prototype','constructor','__poroEncountersV1'].includes(k)) return;
+  const value = String(v);
+  if (_store[k] === value) return;
+  _store[k] = value;
+  _storePending.set(k, value);
+  scheduleStoreSave();
+}
+function storeNotice(message, failed = false) {
+  try { if (typeof showToast === 'function') showToast(message, failed ? 'negative' : 'positive'); } catch (_) {}
+  try { if (typeof toolMsg === 'function') toolMsg(message); } catch (_) {}
+  if (typeof document !== 'undefined') {
+    const el = document.getElementById('configSaveStatus');
+    if (el) { el.textContent = message; el.style.color = failed ? 'var(--negative)' : 'var(--text-muted)'; }
+  }
+}
 function showStoreWriteError() {
-  if (_storeWriteFailedNotified || typeof toolMsg !== 'function') return;
+  if (_storeWriteFailedNotified) return;
+  setRetryVisible(true);
   _storeWriteFailedNotified = true;
-  toolMsg('<span style="color:var(--negative)">配置写入失败，本次设置在重启后可能丢失。</span>');
+  storeNotice('保存失败，更改仍在内存中。请检查磁盘空间并重试，或先导出备份。',true);
 }
-function scheduleStoreSave() {
-  clearTimeout(_storeTimer);
-  if (_storeWriteFrozen) return;
-  _storeTimer = setTimeout(async () => {
-    try { await lolAPI.writeFile(storePath(), JSON.stringify(_store)); }
-    catch (e) { showStoreWriteError(); }
-  }, 400);
+function setRetryVisible(visible) {
+  const btn = typeof document !== 'undefined' && document.getElementById('configSaveRetry');
+  if (btn) btn.hidden = !visible;
 }
-
-async function flushStoreSave() {
-  clearTimeout(_storeTimer);
-  if (_storeWriteFrozen) return false;
-  try { return await lolAPI.writeFile(storePath(), JSON.stringify(_store)); }
-  catch (e) { showStoreWriteError(); return false; }
+async function retryStoreSave() {
+  if (_storeWriteFrozen || _storeImporting) return;
+  _storeWriteFailedNotified = false;
+  if (await flushStoreSave()) storeNotice('已保存待写入的更改。');
 }
-
-// 关窗前若还有未落盘的防抖保存, 立即补发一次 (fire-and-forget, 不阻塞卸载)。
-window.addEventListener('beforeunload', () => {
-  if (!_storeTimer || _storeWriteFrozen) return;
+function scheduleStoreSave(delay = 400) {
   clearTimeout(_storeTimer);
-  try { lolAPI.writeFile(storePath(), JSON.stringify(_store)); } catch (e) {}
+  _storeTimer = null;
+  if (_storeWriteFrozen || _storeImporting || (!_storePending.size && !_storeNeedsMigration)) return;
+  _storeTimer = setTimeout(() => { _storeTimer = null; return flushStoreSave(); }, delay);
+}
+async function drainChanges() {
+  while (_storePending.size || _storeNeedsMigration) {
+    const changes = Object.fromEntries(_storePending);
+    let ok = false;
+    try {
+      ok = lolAPI.saveConfigPatch
+        ? await lolAPI.saveConfigPatch(changes)
+        : await lolAPI.writeFile(storePath(), JSON.stringify(_store));
+    } catch (_) {}
+    if (ok !== true) {
+      showStoreWriteError();
+      if (_storeRetries < 3) scheduleStoreSave(2000 * (2 ** _storeRetries++));
+      return false;
+    }
+    for (const [key,value] of Object.entries(changes)) {
+      if (_storePending.get(key) === value) _storePending.delete(key);
+    }
+    _storeNeedsMigration = false;
+    if (_storeWriteFailedNotified) storeNotice('已重新保存待写入的更改。');
+    _storeWriteFailedNotified = false;
+    setRetryVisible(false);
+    _storeRetries = 0;
+  }
+  return true;
+}
+function flushStoreSave() {
+  clearTimeout(_storeTimer);
+  _storeTimer = null;
+  if (_storeWriteFrozen || _storeImporting) return Promise.resolve(false);
+  if (!_storeSaving) _storeSaving = drainChanges().finally(() => { _storeSaving = null; });
+  return _storeSaving;
+}
+window.addEventListener('beforeunload', event => {
+  if (_storeImporting) { event.preventDefault(); event.returnValue = false; return; }
+  if (_storeWriteFrozen || !_storePending.size) return;
+  clearTimeout(_storeTimer);
+  _storeTimer = null;
+  try {
+    if (lolAPI.flushOnUnload && lolAPI.flushOnUnload(Object.fromEntries(_storePending)) === true) return;
+    if (!lolAPI.flushOnUnload) { void flushStoreSave(); return; }
+  } catch (_) {}
+  showStoreWriteError();
+  if (typeof window.confirm === 'function' && !window.confirm('仍有配置未保存。确定放弃本次更改并退出或刷新吗？')) {
+    event.preventDefault();
+    event.returnValue = false;
+  }
 });
 
 // 单键安全解析: 一个键损坏只回退到默认值, 不再中断其后所有设置的恢复。
@@ -138,51 +221,49 @@ function safeParseStore(key, fallback, validate) {
   } catch (e) { return fallback; }
 }
 
-async function exportPoroBackup() {
-  const result = await lolAPI.exportBackup({ kind: 'poro-backup', version: 1, exportedAt: new Date().toISOString(), store: { ..._store } });
-  if (result?.ok) toolMsg('<span style="color:var(--positive)">备份已导出</span>');
-  else if (!result?.canceled) toolMsg('<span style="color:var(--negative)">导出失败: ' + escapeHtml(result?.__error || '未知错误') + '</span>');
+function backupSummary(result) {
+  const skipped = result.skipped ? '，跳过 ' + result.skipped + ' 项本机专用或不支持的设置' : '';
+  return result.count + ' 项（含 ' + (result.encounters || 0) + ' 条遭遇记录）' + skipped;
 }
-
+async function exportPoroBackup() {
+  if (_backupDialogOpen) return;
+  _backupDialogOpen = true;
+  try {
+    const result = await lolAPI.exportBackup({kind:'poro-backup', version:2, store:{..._store}});
+    if (result?.ok) storeNotice('已导出 ' + backupSummary(result) + '。');
+    else if (!result?.canceled) storeNotice('导出失败，请检查可迁移数据和保存位置。',true);
+  } catch (_) { storeNotice('导出失败，请重试。',true); }
+  finally { _backupDialogOpen = false; }
+}
 async function importPoroBackup() {
-  const result = await lolAPI.importBackup();
-  if (result?.canceled) return;
-  if (!result?.ok) return toolMsg('<span style="color:var(--negative)">' + escapeHtml(result?.__error || '导入失败') + '</span>');
-  const incoming = result.payload?.store;
-  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return toolMsg('<span style="color:var(--negative)">备份内容无效</span>');
-  // 导出侧是整个 _store, 导入白名单必须与实际写入的键保持一致,
-  // 否则换机导入后这些设置会静默回默认。
-  const allowed = new Set([
-    'autoAccept', 'autoAcceptDelaySec', 'autoBPEnabled', 'autoBPHeroes', 'autoBPRules', 'autoRune',
-    'blacklist', 'encounters', 'playerMarks', 'gsLockOn', 'premadeNotify', 'theme',
-    'dutyLabels',
-    'augmentJournal', 'autoHonor', 'autoReconnect', 'autoReturnLobby', 'autoReturnQueue',
-    'benchAlert', 'benchOverlay', 'bpOverlay', 'chatLock', 'chatLockValue', 'chatStatusMessage',
-    'benchSwapMode', 'benchClickArea', 'benchClickPerRow',
-    'spellLockOn', 'spellLockIds',
-    'compliance', 'gsCameraMode', 'hexDataScope', 'includePractice', 'opggLoadout',
-    'sideAnnounce', 'uiTheme', 'navCollapsed',
-    'pickGuard', 'pickGuardLockSec', 'automationModeMatrix',
-    // 语音设置 (commentary* 是历史 key, 1.5.82 删掉解说模式后仍沿用, 免得重置用户设置)
-    'aiReviewStyle', 'commentaryRate', 'commentaryVolume',
-    'commentaryEngine', 'commentaryVoice', 'commentaryStyle', 'liveTips', 'liveBoard',
-    'gameTranslate', 'translateTarget', 'gtAutoMine'
-  ]);
-  // 账号作用域键(如 gameLedger@JP1:87d257af... / aiReview:@JP1:xxx:...)也要能备份恢复,
-  // 否则外服账号的成长数据与玩家记忆在换机导入后会静默丢失。
-  const scopedDataPrefixes = ['gameLedger@', 'repeatMistakes@', 'poro.reviewBpHint@', 'augmentJournal@', 'playerMarks@', 'encounters@', 'aiReview:@'];
-  const sanitized = {};
-  for (const [key, value] of Object.entries(incoming)) {
-    const isScoped = scopedDataPrefixes.some(p => key.indexOf(p) === 0) && /^[\w.:@-]{1,160}$/.test(key);
-    if (!(allowed.has(key) || /^aiReview:[\w.-]{1,80}$/.test(key) || isScoped)) continue;
-    if (typeof value !== 'string' || value.length > 500000) continue;
-    sanitized[key] = value;
+  if (_backupDialogOpen) return;
+  if (_storeWriteFrozen) return storeNotice('配置读取异常，已停止写入。请先核对原文件与自动备份。',true);
+  _backupDialogOpen = true;
+  try {
+    const result = await lolAPI.importBackup();
+    if (result?.canceled) return;
+    const incoming = result?.payload?.store;
+    if (!result?.ok || !incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+      return storeNotice('导入失败，请检查备份格式、版本及文件大小。',true);
+    }
+    if (!window.confirm('将合并 ' + backupSummary(result) + '。同名项以备份为准。确认导入并重新加载？')) return;
+    if (!await flushStoreSave()) return;
+    // Do not enqueue an uncommitted import as normal preferences. A failed
+    // import must not silently retry later or mutate the active session.
+    _storeImporting = true;
+    if (await lolAPI.saveConfigPatch(incoming) !== true) {
+      return storeNotice('备份未写入，原设置已保留。请检查磁盘空间与配置容量后重新导入。',true);
+    }
+    _store = {..._store, ...incoming, ...Object.fromEntries(_storePending)};
+    _storeImporting = false;
+    storeNotice('已恢复 ' + backupSummary(result) + '。正在重新加载。');
+    location.reload();
+  } catch (_) { storeNotice('导入未完成，请核对保存状态后再试。',true); }
+  finally {
+    _storeImporting = false;
+    _backupDialogOpen = false;
+    if (_storePending.size && !_storeSaving && !_storeTimer) scheduleStoreSave();
   }
-  _store = { ..._store, ...sanitized };
-  const saved = await flushStoreSave();
-  if (!saved) return toolMsg('<span style="color:var(--negative)">无法写入本地配置</span>');
-  toolMsg('<span style="color:var(--positive)">备份已恢复，正在重新载入界面…</span>');
-  setTimeout(() => location.reload(), 500);
 }
 
 // ========== 配置同步 - 扩展持久化 ==========

@@ -1,0 +1,201 @@
+/* Scoped styling keeps the statistics grid, labels and expanded result intact. */
+#homeGamesList .ako-card .ako-side button.mt-entry {
+  width:100%;border:0;border-radius:0;min-height:24px;flex:0 0 27px;padding:0;
+  font:600 11px/1 "Microsoft YaHei UI",sans-serif;color:var(--prx-a);background:transparent;
+  cursor:pointer;letter-spacing:0;white-space:nowrap;-webkit-app-region:no-drag
+}
+#homeGamesList .ako-card .ako-side button.mt-entry:hover {background:color-mix(in srgb,var(--prx-a) 14%,transparent)}
+body #mt-studio {
+  --blue:#146dcc;--red:#be355b;--mt-gold:#b5811a;--wash:color-mix(in srgb,var(--prx-a) 10%,var(--prx-card));
+  --line:1px solid var(--prx-line);margin:auto;inset:0;position:fixed;
+  background:var(--prx-card);border:var(--line);padding:0;overflow:hidden;width:min(1070px,calc(100vw - 44px));
+  max-height:calc(100vh - 38px);max-width:none;border-radius:16px;color:var(--prx-text);
+  font:13px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums;
+  box-shadow:0 24px 80px #03091a61
+}
+body.dark #mt-studio {--blue:#7cbfff;--red:#ff8a9e;--mt-gold:#ffd47e}
+#mt-studio:not([open]),#mt-studio [hidden]{display:none!important}
+#mt-studio[open]{display:flex;flex-direction:column}
+#mt-studio::backdrop{background:#03091994;backdrop-filter:blur(3px)}
+#mt-studio,#mt-studio *{box-sizing:border-box;-webkit-app-region:no-drag;scrollbar-width:thin}
+#mt-studio :is(button,select){
+  color:var(--prx-text);box-shadow:none;border:var(--line);background:var(--prx-panel);padding:5px 10px;
+  min-height:28px;border-radius:7px;font:550 12px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  cursor:pointer;white-space:nowrap;letter-spacing:0;transition:background .14s,border-color .14s
+}
+#mt-studio button:disabled{cursor:default;opacity:.65}
+#mt-studio button:hover:not(:disabled),#mt-studio :is(button.on,button.selected){
+  color:var(--prx-a);background:var(--wash);border-color:color-mix(in srgb,var(--prx-a) 50%,transparent)
+}
+#mt-studio button:focus-visible{outline:2px solid var(--prx-a);outline-offset:1px}
+#mt-studio button.primary,#mt-studio button.primary:hover {background:#1768d4;color:white;border-color:#2479e8}
+#mt-studio button.primary:hover{background:#115cbe}
+#mt-studio .blue{color:var(--blue)}#mt-studio .red{color:var(--red)}
+#mt-studio :is(.muted,small,.mt-head span,.mt-controls>span){font-size:12px;color:var(--prx-sub)}
+#mt-studio :is(.mt-head,.mt-head>div,.mt-flex,.mt-controls,.mt-bar,.mt-summary,.mt-chart-title,.mt-score){
+  display:flex;align-items:center;gap:8px;min-width:0
+}
+#mt-studio .mt-head {padding:13px 18px;gap:14px;border-bottom:var(--line);flex:none}
+#mt-studio .mt-head>div:first-child{flex-wrap:wrap;gap:5px 12px}
+#mt-studio .mt-head h2{font:700 18px/1.4 "Microsoft YaHei UI",sans-serif;margin:0;color:var(--prx-text);white-space:nowrap}
+#mt-record{margin-left:auto;text-align:right}
+#mt-studio .mt-close{padding:0;width:29px;height:29px;font-size:19px;line-height:1;background:transparent}
+#mt-body{overflow:auto;min-height:0;padding:12px 18px 16px;overscroll-behavior:contain}
+#mt-studio .mt-empty{min-height:235px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--prx-sub)}
+#mt-studio .mt-empty strong{font-size:16px;color:var(--prx-text)}
+#mt-studio :is(.mt-bar,.mt-space,.mt-summary,.mt-chart-title){justify-content:space-between}
+#mt-studio .mt-bar{padding:0 0 12px;display:grid;grid-template-columns:1fr auto 1fr}
+#mt-studio .mt-score{font-size:19px;gap:15px}
+#mt-score{text-align:right;font-weight:650}
+#mt-diff{font-size:13px;min-width:105px;text-align:center}
+#mt-studio .mt-grid{display:grid;grid-template-columns:30% 32% 1fr;gap:14px;min-width:0}
+#mt-studio .mt-grid>*{min-width:0}
+#mt-view{display:flex;flex-direction:column;align-items:stretch;gap:6px;justify-content:center}
+#mt-map{overflow:hidden;position:relative;aspect-ratio:1;width:100%;border-radius:11px;background-color:#102831;background-image:linear-gradient(#d7ffff06 1px,transparent 1px),linear-gradient(90deg,#d7ffff06 1px,transparent 1px);background-size:10% 10%;border:1px solid #35535c}
+#mt-map svg,#mt-dots{position:absolute;inset:0;width:100%;height:100%}
+#mt-map .mt-no-pos {position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#f1f5fa;white-space:nowrap;background:#06111cd1;padding:6px 10px;border-radius:6px}
+#mt-studio .mt-badge{flex:none;position:relative;display:grid;place-items:center;width:25px;height:25px;background:var(--prx-panel);border-radius:50%;border:1px solid currentColor;overflow:hidden;font:600 12px/1 sans-serif}
+#mt-studio .mt-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.09)}
+#mt-studio #mt-map .mt-marker,#mt-map :is(.mt-pin,.mt-point){position:absolute;transform:translate(-50%,-50%);border:0;padding:0;background:transparent;min-height:0;display:grid;place-items:center;border-radius:50%}
+#mt-studio #mt-map .mt-marker{box-shadow:0 2px 6px #0009;z-index:1}
+#mt-studio #mt-map .mt-marker .mt-badge{width:27px;height:27px;border-width:2px}
+#mt-studio #mt-map .mt-marker.chosen,#mt-studio #mt-map .mt-marker:hover{z-index:3;outline:2px solid #ffdb86;outline-offset:2px}
+#mt-map .mt-point{background:#ffe2a1;border:1px solid #ffcb50;width:7px;height:7px;box-shadow:0 0 0 4px #ffcf5720}
+#mt-map .mt-pin{color:#ffe78a;border:1px solid #ffe78a;width:19px;height:19px;font:700 18px/15px sans-serif;background:#1c2328dc;box-shadow:0 0 0 5px #f8d47242;z-index:4;pointer-events:none}
+#mt-studio #mt-view button[data-mt=trail]{font-size:11px;padding:1px 6px;min-height:23px}
+#mt-selected,#mt-latest{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mt-selected{font-weight:650}
+#mt-latest{color:var(--prx-sub)}
+#mt-roster{display:grid;grid-template-rows:1fr 1fr;gap:7px}
+#mt-roster section{display:flex;flex-direction:column;gap:1px}
+#mt-studio :is(.mt-person,.mt-team){display:grid;align-items:center;grid-template-columns:25px minmax(0,1fr) 74px 54px;gap:6px;padding:2px 7px;text-align:right;font-size:12px;min-width:0}
+#mt-studio .mt-person{background:transparent;flex:1;min-height:30px;width:100%;border:1px solid transparent;font-weight:500}
+#mt-studio .mt-person:nth-child(even):not(.selected):not(:hover){background:color-mix(in srgb,var(--prx-panel) 67%,var(--prx-card))}
+#mt-roster .mt-hero{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#mt-studio .mt-team{min-height:24px;border-bottom:var(--line);font-size:11px;color:var(--prx-sub)}
+#mt-roster .mt-team strong{grid-column:span 2;text-align:left;font-size:13px}
+#mt-studio .mt-stream{display:flex;flex-direction:column;gap:8px;border-left:var(--line);padding-left:14px}
+#mt-studio #mt-filters{gap:4px}
+#mt-studio #mt-filters button{padding:4px 5px;flex:auto}
+#mt-events{position:relative;overflow-y:auto;height:0;min-height:0;flex:1 1 0px;contain:size;overscroll-behavior:contain}
+#mt-studio .mt-stream{min-height:0;overflow:hidden}
+#mt-studio #mt-events .mt-event{width:100%;display:flex;align-items:baseline;gap:8px;text-align:left;border:1px solid transparent;background:transparent;padding:7px 6px;white-space:normal;word-break:break-word;color:var(--prx-text);font-size:12px}
+#mt-events .mt-event time{flex:none;font:600 11.5px/1.3 "Segoe UI",sans-serif;color:var(--prx-sub);min-width:38px}
+#mt-studio .mt-event small{display:block;margin-top:3px;font-weight:400;font-size:11px}
+#mt-studio #mt-events .mt-event:is(.current,:hover){background:var(--wash)}
+#mt-studio #mt-events .mt-event.current{border-left:3px solid var(--prx-a);padding-left:4px}
+#mt-studio .mt-summary{padding:9px 0;border-bottom:var(--line);margin-bottom:8px;flex-wrap:wrap}
+#mt-studio .mt-summary small{font-size:11px}
+#mt-studio button.mt-turn{font-weight:450;white-space:normal;text-align:left}
+#mt-studio .mt-turn strong{color:var(--prx-a);margin-right:8px}
+#mt-studio .mt-chart-title{font-size:12px}
+#mt-plot{height:58px;position:relative;cursor:crosshair;background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 5%,transparent),transparent 50%,color-mix(in srgb,var(--red) 5%,transparent));margin:4px 7px 0}
+#mt-plot svg{width:100%;height:100%}
+#mt-plot i{position:absolute;width:1px;top:0;bottom:0;background:var(--prx-a);pointer-events:none}
+#mt-plot span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--prx-card);color:var(--prx-sub);padding:1px 8px}
+#mt-studio #mt-range{width:100%;display:block;height:14px;margin:0 0 9px;cursor:pointer;padding:0;accent-color:var(--prx-a)}
+#mt-studio .mt-controls{flex-wrap:wrap}
+#mt-clock{margin-left:3px}
+#mt-studio .mt-spacer{flex:1}
+@media(max-width:1010px){
+  #mt-studio .mt-grid{grid-template-columns:29% 33% 1fr;gap:8px}
+  #mt-studio .mt-stream{padding-left:8px}
+  #mt-studio :is(.mt-person,.mt-team){padding-inline:3px;gap:4px;grid-template-columns:25px minmax(0,1fr) 65px 47px}
+  #mt-studio #mt-filters{flex-wrap:wrap}
+  #mt-studio .mt-summary small{display:none}
+}
+@media(max-width:830px){
+  #mt-studio .mt-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  #mt-studio .mt-stream{grid-column:1/-1;border-left:none;height:192px;padding:0}
+  #mt-studio .mt-bar{display:flex;flex-wrap:wrap}
+  #mt-studio .mt-score{gap:4px;font-size:15px}
+  #mt-studio .mt-head>div:first-child span{display:none}
+}
+@media(max-height:760px) and (min-width:831px){
+  #mt-studio .mt-head{padding-block:8px}
+  #mt-body{padding-block:9px}
+  #mt-studio .mt-bar{padding-bottom:6px}
+  #mt-view #mt-map{max-width:265px;align-self:center}
+  #mt-plot{height:38px}
+  #mt-studio .mt-summary{padding:5px 0}
+  #mt-studio .mt-person{min-height:27px;padding-block:1px}
+  #mt-studio .mt-badge{width:23px;height:23px}
+}
+
+
+#mt-studio #mt-filters{flex-wrap:wrap}
+#mt-studio #mt-filters button{flex:1 1 auto;padding:4px 7px;min-height:26px}
+#mt-studio #mt-filters button:nth-child(n+6){flex-basis:40%}
+#mt-studio #mt-events .mt-empty{font-size:12px;min-height:100px;padding:12px;text-align:center}
+#mt-studio .mt-fallback{flex-wrap:wrap;justify-content:center}
+#mt-studio #mt-hint{font-size:11px;overflow-wrap:anywhere}
+/* Build history: numbered skill icons stay in view while the item groups scroll. */
+#mt-studio .mt-show-build #mt-hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+#mt-studio #mt-events.mt-build-list{display:flex;flex-direction:column;overflow:hidden;gap:10px}
+#mt-studio .mt-build-part{min-height:0;display:flex;flex-direction:column;gap:5px}
+#mt-studio .mt-build-part:has(.mt-skills):not(:only-child){flex:none;max-height:51%}
+#mt-studio .mt-build-part:has(.mt-purchases){flex:1;border-top:var(--line);padding-top:7px;container:shop / inline-size}
+#mt-studio .mt-build-part:only-child{border:0;padding-top:0}
+#mt-studio .mt-part-title{display:flex;align-items:center;justify-content:space-between;font-size:12px;line-height:17px}
+#mt-studio .mt-part-title span{font-size:11px;color:var(--prx-sub)}
+#mt-studio .mt-sequence{position:relative;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 3px 3px}
+#mt-studio .mt-skills{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;align-content:start}
+#mt-studio #mt-events .mt-event.mt-pick{position:static;display:flex;align-items:center;gap:2px;border:0;background:transparent;min-width:0;min-height:0;width:auto;padding:0;border-radius:5px;overflow:visible}
+#mt-studio #mt-events .mt-ability{flex-direction:column;justify-content:start}
+#mt-studio .mt-step{font:600 10px/12px "Segoe UI",sans-serif;color:var(--prx-sub)}
+#mt-studio .mt-tile{position:relative;display:grid;place-items:center;flex:none;width:100%;max-width:34px;aspect-ratio:1;border-radius:6px;background:var(--prx-panel);box-shadow:inset 0 0 0 1px var(--prx-line);isolation:isolate}
+#mt-studio .mt-tile img{display:block;position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover;z-index:1}
+#mt-studio .mt-ability[data-slot="1"]{--key:#8dccff}
+#mt-studio .mt-ability[data-slot="2"]{--key:#7af2d8}
+#mt-studio .mt-ability[data-slot="3"]{--key:#e4c0ff}
+#mt-studio .mt-ability[data-slot="4"]{--key:#ffda79}
+#mt-studio .mt-tile b{position:absolute;right:-1px;bottom:-1px;z-index:2;min-width:15px;text-align:center;border:1px solid #07111e;background:#071321ed;color:var(--key);border-radius:4px;font:750 10px/13px "Segoe UI","Microsoft YaHei UI",sans-serif}
+#mt-studio .mt-ability .mt-tile:not(:has(img:not([hidden]))) b{inset:0;display:grid;place-items:center;border-radius:6px;font-size:14px}
+#mt-studio .mt-tile b.mt-sale{color:#ff9eaa}
+#mt-studio .mt-tile b.mt-undo{color:#ffd887}
+#mt-studio .mt-shop-row{display:grid;grid-template-columns:49px minmax(0,1fr);align-items:center;padding:5px 0;gap:5px}
+#mt-studio .mt-shop-row+.mt-shop-row{border-top:1px solid color-mix(in srgb,var(--prx-line) 58%,transparent)}
+#mt-studio .mt-shop-row time{font:600 11.5px/1.3 "Segoe UI",sans-serif;color:var(--prx-sub)}
+#mt-studio .mt-shop-row>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#mt-studio #mt-events .mt-event.mt-purchase{gap:8px;max-width:100%}
+#mt-studio .mt-purchase .mt-tile{width:30px}
+#mt-studio .mt-short{font-size:10px;color:var(--prx-sub)}
+#mt-studio .mt-tile:has(img:not([hidden])) .mt-short{visibility:hidden}
+#mt-studio .mt-item-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Read left-to-right. Keep long shopping trips together across the entire row. */
+@container shop (min-width:316px){
+  #mt-studio .mt-purchases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-content:start;padding-block:0}
+  #mt-studio .mt-shop-row{grid-template-columns:44px minmax(0,1fr);gap:4px;min-width:0;padding-block:6px}
+  #mt-studio .mt-shop-row+.mt-shop-row{border-top:0}
+  #mt-studio .mt-shop-row{border-bottom:1px solid color-mix(in srgb,var(--prx-line) 58%,transparent)}
+  #mt-studio .mt-shop-row:is(.mt-long,:only-child){grid-column:1/-1}
+  #mt-studio .mt-shop-row>div{gap:4px}
+  #mt-studio .mt-purchase .mt-tile{width:28px}
+  #mt-studio .mt-shop-row:not(:only-child) .mt-item-name{display:none}
+}
+#mt-studio .mt-shop-row:has(.current) time{color:var(--prx-a)}
+#mt-studio .mt-pick.mt-later:not(:hover,:focus-visible) .mt-tile img{opacity:.74}
+#mt-studio .mt-pick:is(:hover,:focus-visible,.current) .mt-tile{outline:2px solid var(--prx-a);outline-offset:1px}
+#mt-studio .mt-pick:is(:hover,:focus-visible,.current) :is(.mt-step,.mt-item-name){color:var(--prx-a)}
+@media(max-width:830px){#mt-studio .mt-stream.mt-show-build{height:370px}}
+#mt-studio .mt-controls{gap:6px}
+#mt-remote{position:fixed;inset:0;margin:auto;background:var(--prx-card);color:var(--prx-text);border:1px solid var(--prx-line);width:min(410px,86vw);padding:18px;border-radius:14px;box-shadow:0 22px 64px #0005;font:13px/1.7 "Microsoft YaHei UI",sans-serif}
+#mt-remote::backdrop{background:#081627a6}
+#mt-remote,#mt-remote *{-webkit-app-region:no-drag;box-sizing:border-box}
+#mt-remote:not([open]),#momentLibrary[hidden]{display:none!important}
+#mt-remote .remote-title,#remote-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#mt-remote .remote-title{justify-content:space-between;font-size:16px}
+#mt-remote button{border:1px solid var(--prx-line);padding:6px 10px;border-radius:7px;color:var(--prx-text);font-size:12px;background:var(--prx-panel);cursor:pointer}
+#mt-remote button.primary{background:#1768d4;color:#fff}
+#mt-remote summary{color:var(--prx-a);cursor:pointer}
+#mt-remote #remote-state{padding:10px 13px;background:var(--prx-panel);border-radius:8px}
+#mt-remote #remote-actions{margin:14px 0}
+#mt-remote details{font-size:12px;overflow-wrap:anywhere}
+#momentLibrary{padding:14px 16px;margin:12px 0;border:1px solid var(--prx-line);border-radius:12px;background:var(--prx-card);color:var(--prx-text);font-size:13px}
+#momentLibrary summary{font-weight:600;cursor:pointer}
+#momentLibrary .moment-items{max-height:310px;overflow:auto;margin-top:10px}
+#momentLibrary .moment-items>div{display:grid;grid-template-columns:auto minmax(90px,1fr) auto auto;align-items:center;gap:9px;padding:6px 0;border-top:1px solid var(--prx-line);font-size:12px;font-variant-numeric:tabular-nums}
+#momentLibrary input{padding:6px 8px;border-radius:7px;border:1px solid var(--prx-line);min-width:0;color:var(--prx-text);background:var(--prx-panel)}
+@media(max-width:1020px){#mt-studio .mt-controls :is(button,select){padding-inline:6px}#mt-studio .mt-controls{gap:4px}}
+@media(max-width:970px){#mt-studio #mt-filters button{padding:3px 4px;font-size:11px}}
+

@@ -622,6 +622,58 @@ function runeHoverBind() {
   document.addEventListener('click', closeActive, true);
 }
 
+// 战绩详情页海克斯强化效果悬停卡：名称 + 稀有度 + 官方效果数值说明。
+// 用 fixed 定位挂在 body 上，避免被详情页滚动容器裁切；事件委托一次绑定，重渲染不影响。
+let _augDescHoverBound = false;
+function augDescHoverBind() {
+  if (_augDescHoverBound || typeof document === 'undefined') return;
+  _augDescHoverBound = true;
+  let hideTimer = null, active = null, activeEl = null;
+  const close = () => {
+    if (active) { active.remove(); active = null; }
+    activeEl = null;
+  };
+  const open = (el, ev) => {
+    close();
+    const name = el.getAttribute('data-aug-name') || '';
+    const desc = el.getAttribute('data-aug-desc') || '';
+    if (!desc) return;
+    activeEl = el;
+    const rar = el.getAttribute('data-r') || '';
+    const pop = document.createElement('div');
+    pop.className = 'aug-desc-pop';
+    pop.innerHTML = '<div class="aug-desc-head"><b>' + escapeHtml(name) + '</b>'
+      + (rar ? '<em>' + escapeHtml(rar) + '</em>' : '') + '</div>'
+      + '<div class="aug-desc-body">' + escapeHtml(desc) + '</div>';
+    pop.style.left = '0px';
+    pop.style.top = '0px';
+    document.body.appendChild(pop);
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    let x = ev.clientX + 18;
+    let y = ev.clientY - h - 12;
+    if (y < 8) y = ev.clientY + 18;
+    if (x + w > window.innerWidth - 8) x = Math.max(8, ev.clientX - w - 18);
+    if (y + h > window.innerHeight - 8) y = Math.max(8, window.innerHeight - h - 8);
+    pop.style.left = x + 'px';
+    pop.style.top = y + 'px';
+    active = pop;
+  };
+  document.addEventListener('mouseover', e => {
+    const t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    clearTimeout(hideTimer);
+    const el = t.closest('.ak-aug.has-aug-desc');
+    if (el) {
+      if (el !== activeEl) open(el, e);
+      return;
+    }
+    if (active && active.contains(t)) return;
+    hideTimer = setTimeout(close, 120);
+  });
+  window.addEventListener('scroll', close, true);
+  document.addEventListener('click', close, true);
+}
+
 // 图片一次性重试 (2026-09-28): 头像/装备/符文/技能图标都是 ddragon/communitydragon
 // 的直连 <img>, 首屏网络被游戏重连挤占时可能瞬时加载失败 —— 原先 onerror 直接
 // visibility='hidden', 之后哪怕网络恢复也不再有人重试 (要等下一次整块重渲染)。

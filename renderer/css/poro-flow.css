@@ -1,0 +1,168 @@
+/* Poro · marks, match navigation and layout preferences. */
+/* Shared settings dialogs, using the application's active palette. */
+body dialog.pf-dialog{
+ --pf-wash:color-mix(in srgb,var(--prx-a) 10%,var(--prx-card));--pf-rule:1px solid var(--prx-line);
+ width:min(1010px,calc(100vw - 42px));max-width:none;max-height:calc(100vh - 38px);margin:auto;
+ padding:0;border:var(--pf-rule);border-radius:16px;background:var(--prx-card);color:var(--prx-text);
+ font:13px/1.52 "Segoe UI","Microsoft YaHei UI",sans-serif;box-shadow:0 26px 80px #020c1b66;
+ font-variant-numeric:tabular-nums;overflow:auto;-webkit-app-region:no-drag
+}
+.pf-dialog *{box-sizing:border-box;min-width:0;-webkit-app-region:no-drag}
+.pf-dialog::backdrop{background:#051222b0}
+.pf-dialog>header,.pf-dialog>footer,.pf-dialog .pf-seg,.pf-route-row{
+ display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pf-dialog>header,.pf-dialog>footer{padding:16px 22px;justify-content:space-between}
+.pf-dialog>header{border-bottom:var(--pf-rule)}
+.pf-dialog>footer{border-top:var(--pf-rule)}
+.pf-dialog h2{margin:0 0 3px;font-size:18px;font-weight:650;line-height:1.45}
+.pf-dialog :is(small,.pf-status),.pf-route-row span{font:12px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--prx-sub)}
+.pf-dialog .pf-status{margin-left:auto}
+.pf-dialog :is(button,select,input:not([type=range])),#pf-pin{
+ padding:7px 13px;font:550 13px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;border-radius:8px;
+ background:var(--prx-card);color:var(--prx-text);cursor:pointer;border:1px solid var(--prx-line);
+ max-width:100%;white-space:normal;letter-spacing:0
+}
+.pf-dialog button:disabled{opacity:.52;cursor:default}
+.pf-dialog button:not(:disabled):hover,.pf-dialog button[aria-pressed=true],#pf-pin[aria-pressed=true],#pf-pin:hover{
+ border-color:var(--prx-a);background:var(--pf-wash,var(--prx-panel));color:var(--prx-a)
+}
+.pf-dialog .pf-primary{background:var(--prx-a);color:var(--pg-on,#fff);border-color:transparent;font-weight:650;padding-inline:20px}
+.pf-dialog :focus-visible{outline:2px solid var(--prx-a);outline-offset:2px}
+#pf-layout .pf-adjust{display:grid;grid-template-columns:250px minmax(0,1fr)}
+#pf-layout .pf-options{display:grid;align-content:center;gap:12px;padding:24px 22px}
+#pf-layout .pf-seg{gap:6px;margin:-5px 0 6px}
+#pf-layout .pf-seg button{flex:1}
+#pf-layout .pf-range{display:grid;grid-template-columns:1fr auto;gap:7px;font-weight:550}
+#pf-layout .pf-range output{color:var(--prx-a)}
+#pf-layout .pf-range input{grid-column:1/-1;width:100%;margin:0;accent-color:var(--prx-a)}
+#pf-layout .pf-scene{
+ position:relative;min-height:350px;isolation:isolate;overflow:hidden;color:#d9e8f6;background:
+ radial-gradient(ellipse at 80% 12%,#274849,transparent 62%),linear-gradient(148deg,#112638,#1e4543 56%,#143146)
+}
+.pf-scene .pf-field{position:absolute;inset:0;z-index:-1;overflow:hidden}
+.pf-scene .pf-field:before,.pf-scene .pf-field:after{content:"";position:absolute;inset:11% 14%;border:15px solid #91ae9245;transform:skew(-8deg);border-radius:22%}
+.pf-scene .pf-field:after{border:1px dashed #c1e3cb42;inset:13% 15%}
+.pf-scene .pf-zone{position:absolute;inset:-15% -10%;background:
+ radial-gradient(circle at 40% 59%,#93d7ff 0 4px,transparent 5px),
+ radial-gradient(circle at 44% 55%,#93d7ff 0 4px,transparent 5px),
+ radial-gradient(circle at 57% 43%,#ff928e 0 4px,transparent 5px),
+ radial-gradient(circle at 61% 38%,#ff928e 0 4px,transparent 5px),
+ linear-gradient(144deg,transparent 48%,#bbbf9c3b 48% 52%,transparent 52%),
+ linear-gradient(36deg,transparent 47%,#5ac4d32a 47% 53%,transparent 53%)}
+.pf-scene .pf-mini-map{width:17%;aspect-ratio:1;position:absolute;right:0;bottom:0;border-radius:9px 0 0;background:linear-gradient(134deg,#193841 47%,#375852 48% 52%,#193841 53%);border:2px solid #708379}
+.pf-scene .pf-skillbar{position:absolute;width:32%;bottom:0;left:34%;height:11%;border:3px solid #1e333d;background:repeating-linear-gradient(90deg,#577477 0 10%,#102031 10% 13%);box-shadow:0 -4px #74bea9}
+.pf-scene .pf-clock{position:absolute;right:0;top:0;background:#081a2c9c;padding:5px 12px}
+#pf-layout .pf-scene>small{position:absolute;bottom:10px;left:12px;color:#c2d9dd;font-size:11px;text-shadow:0 1px 2px #051420;z-index:-1;max-width:30%}
+.pf-model{width:400px;height:560px;position:absolute;transform-origin:0 0;touch-action:none;user-select:none;cursor:grab;overflow:hidden;
+ background:rgba(14,24,38,var(--pf-alpha));border:1px solid #86afc590;border-radius:11px;box-shadow:0 8px 24px #0007;padding:12px;
+ color:#eff8ff;font-size:13px;line-height:1.4}
+.pf-model:active{cursor:grabbing}
+.pf-model.small{height:184px}
+.pf-model.small .pf-sample-full,.pf-model:not(.small) .pf-sample-brief{display:none}
+.pf-window-head,.pf-sample-brief>div,.pf-sample-cd>div,.pf-views,.pf-rosters>div>div{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.pf-window-head{height:26px;margin-bottom:8px;color:#acc2d4}
+.pf-window-head b,.pf-sample-brief b,.pf-views b{color:#77e0ce}
+.pf-sample-brief>div{height:40px;border-top:1px solid #9ab2c52f;font-size:15px}
+.pf-views>*{background:#233542;text-align:center;padding:6px;flex:1}
+.pf-sample-gold{margin:8px 0;padding:9px;background:#293c4d;color:#9acaf1}
+.pf-rosters{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.pf-rosters>div>b{color:#8dcaff}.pf-rosters>div+div>b{color:#ffa0a6}
+.pf-rosters>div>div{background:#1e2a38;margin-top:4px;padding:7px 8px}
+.pf-rosters>div>div span{flex:1}
+.pf-rosters i{font-style:normal;border-radius:6px;background:#365063;padding:3px 6px}
+.pf-sample-cd{padding:11px 6px 0}
+.pf-sample-cd>div{background:#213744;margin-top:4px;padding:4px 8px}
+@media(max-width:780px){
+ #pf-layout .pf-adjust{grid-template-columns:210px minmax(0,1fr)}
+ #pf-layout .pf-options{padding:15px}
+ .pf-dialog>footer{padding:12px}
+}
+@media(max-width:640px){
+ #pf-layout .pf-adjust{grid-template-columns:1fr}
+ #pf-layout .pf-options{grid-template-columns:1fr 1fr;align-items:center}
+ #pf-layout .pf-options small{grid-column:1/-1}
+ #pf-layout .pf-scene{min-height:260px}
+}
+.pf-route-row{margin:10px 0 14px;gap:14px}
+#championModal [data-pf-routes]{margin-top:12px}
+#pf-routes{width:min(850px,calc(100vw - 42px))}
+#pf-routes .pf-choose{padding:20px 22px;display:grid;gap:15px}
+#pf-routes .pf-selects{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}
+#pf-routes .pf-selects input{cursor:text}
+#pf-routes #pf-choice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#pf-routes #pf-choice button{display:grid;gap:6px;padding:14px;text-align:left;align-content:start;border-radius:11px}
+#pf-routes #pf-choice button strong{font-size:14px}
+#pf-routes #pf-choice button:first-child{grid-column:1/-1;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#pf-routes .pf-gear{display:flex;flex-wrap:wrap;gap:4px;margin-block:6px}
+#pf-routes .pf-gear img{border-radius:5px;height:29px;width:29px;background:var(--prx-panel)}
+#livePlayerDrawerBody .lpd-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#livePlayerDrawerBody .lpd-head>div{flex:1 1 112px;overflow-wrap:anywhere}
+#livePlayerDrawerBody .lpd-head #pf-pin{font-size:12px;padding:7px 10px}
+#livePlayerDrawerBody .lpd-head #pf-pin[hidden]{display:none!important}
+@media(max-width:690px){
+ #pf-routes #pf-choice,#pf-routes .pf-selects{grid-template-columns:1fr}
+ #pf-routes .pf-choose{padding:12px}
+}
+#homeGamesList .ako-card .ako-top :is(.pf-damage,.pf-taken){font-variant-numeric:tabular-nums;position:relative}
+#homeGamesList .ako-card .pf-damage .dmg-comp-bar{position:absolute;left:8%;width:84%;bottom:-5px}
+#homeGamesList .ako-card .ako-info:has(.pf-book){display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end;white-space:normal;min-width:0}
+#homeGamesList .ako-card .ako-info .pf-book,.pf-mark-filter,#homeGamesList .pf-time{
+  border:1px solid color-mix(in srgb,var(--prx-a) 32%,var(--prx-line));
+  background:color-mix(in srgb,var(--prx-a) 7%,var(--prx-card));color:var(--prx-a);
+  font:600 12px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  border-radius:7px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:5px 10px;
+  -webkit-app-region:no-drag;white-space:nowrap;letter-spacing:0
+}
+#homeGamesList .ako-info button.pf-book::before{content:"";background:currentColor;width:9px;height:12px;clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%)}
+.pf-mark-filter{margin:0 0 9px}
+#homeGamesList .ako-card .ako-info .pf-book:is(:hover,[aria-expanded=true]),.pf-mark-filter:is(:hover,[aria-pressed=true]),#homeGamesList .pf-time:hover{
+  background:color-mix(in srgb,var(--prx-a) 17%,var(--prx-card));border-color:var(--prx-a)}
+#homeGamesList .pf-marks{padding:13px 16px;margin:-3px 0 11px;border:1px solid var(--prx-line);border-radius:11px;background:var(--prx-card);color:var(--prx-text);font-size:13px}
+#homeGamesList .pf-marks small{margin-left:10px;font-size:12px;color:var(--prx-sub)}
+#homeGamesList .pf-times{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;max-height:160px;overflow:auto}
+#homeGamesList .pf-time{max-width:100%;padding:7px 12px;gap:10px}
+#homeGamesList .pf-time b{font-size:13px;font-variant-numeric:tabular-nums}
+#homeGamesList .pf-time span{max-width:230px;overflow:hidden;text-overflow:ellipsis;color:var(--prx-text);font-weight:500}
+#mt-studio #mt-body .mt-fallback button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#poroSearchResults .poro-search-item-title,#poroSearchResults .poro-search-item-cat{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#poroSearchResults .poro-search-item-cat{max-width:53%;text-align:right}
+@container poro-match (max-width:540px){
+ #homeGamesList .ako-card .ako-csblk{display:none}
+}
+/* Keep cleanup controls out of the everyday friend list. */
+#poro-desk .pf-social .pf-people{display:grid;grid-template-columns:minmax(230px,39%) minmax(0,1fr);height:100%;min-height:0}
+#poro-desk .pf-friends{border-right:1px solid var(--dkl);overflow:auto;position:relative;scrollbar-width:thin}
+#poro-desk .pf-friends button.pf-friend{
+ width:100%;justify-content:start;text-align:left;gap:10px;border:0;border-radius:0;
+ background:transparent;border-bottom:1px solid var(--dkl);padding:13px 14px;white-space:normal
+}
+#poro-desk .pf-friends button.pf-friend:is(:hover,[aria-pressed=true]){background:var(--dksoft)}
+#poro-desk .pf-friends button.pf-friend[aria-pressed=true]{box-shadow:inset 3px 0 var(--dka);color:var(--dka)}
+#poro-desk .pf-friend .dk-icon{font-style:normal;font-size:15px;border-radius:11px;background:var(--dki);color:var(--dka)}
+#poro-desk .pf-person{min-width:0;flex:auto}
+#poro-desk .pf-person :is(b,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#poro-desk .pf-person b{font-size:13px}#poro-desk .pf-person small{font-size:12px;color:var(--dks);margin-top:4px}
+#poro-desk .pf-state{flex:none;color:var(--dks);font-size:12px}
+#poro-desk .pf-state[data-state="在线"]{color:var(--dkgreen)}
+#poro-desk .pf-state[data-state="对局中"]{color:var(--dka)}
+#poro-desk .pf-person-detail{overflow:auto;display:flex;flex-direction:column;gap:18px;padding:20px 23px;scrollbar-width:thin}
+#poro-desk .pf-person-detail h3{font-size:17px;margin:0;overflow-wrap:anywhere}
+#poro-desk .pf-dates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:10px;background:var(--dki);gap:8px;padding:14px}
+#poro-desk .pf-dates>div:first-child{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#poro-desk .pf-dates .dk-info{flex:none;font-size:13px;overflow-wrap:anywhere}
+#poro-desk .pf-section{display:grid;gap:10px;padding-top:16px;border-top:1px solid var(--dkl)}
+#poro-desk .pf-section label{font-weight:650;font-size:13px}
+#poro-desk #pf-note{flex:1 1 110px;width:auto}
+#poro-desk .pf-person-detail .dk-group{max-width:100%}
+#poro-desk #dk-intro select{max-width:155px}
+@media(max-width:780px){
+ #poro-desk .pf-person-detail{padding:15px;gap:12px}
+ #poro-desk .pf-social .pf-people{grid-template-columns:minmax(155px,35%) minmax(0,1fr)}
+ #poro-desk .pf-friends button.pf-friend{padding:11px 9px;gap:5px}
+ #poro-desk .pf-friend .dk-icon{display:none}
+ #poro-desk .pf-dates{padding:10px;font-size:12px;gap:5px}
+}
+@media(max-width:600px){
+ #poro-desk .pf-social .pf-people{grid-template-columns:1fr;grid-template-rows:minmax(90px,30%) auto;height:auto}
+ #poro-desk .pf-friends{max-height:148px;border-bottom:1px solid var(--dkl);border-right:none}
+}

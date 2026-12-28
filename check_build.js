@@ -80,7 +80,7 @@ if (!/onOverlayHidden\s*:/.test(preloadSrc)) fail.push('main/preload.js 未暴�
 // 浮窗渲染层不得自己去打 LCU: 判定逻辑只允许有一处 (renderer/js/bench.js)
 const overlaySrc = fs.existsSync('renderer/js/overlay.js') ? fs.readFileSync('renderer/js/overlay.js', 'utf8') : '';
 if (/lcuRequest|ipcRenderer/.test(overlaySrc)) fail.push('renderer/js/overlay.js 不应直接调用 LCU 或 IPC (判定逻辑必须留在 bench.js)');
-if (!/<script src="js\/overlay\.js"/.test(fs.existsSync('renderer/overlay.html') ? fs.readFileSync('renderer/overlay.html', 'utf8') : '')) {
+if (!/<script src="js\/overlay\.js(?:\?[^\"]*)?"/.test(fs.existsSync('renderer/overlay.html') ? fs.readFileSync('renderer/overlay.html', 'utf8') : '')) {
   fail.push('renderer/overlay.html 未加载 js/overlay.js');
 }
 

@@ -35,7 +35,42 @@
   ];
 
   const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(String(s)) : String(s));
+  // 内联事件参数: 先 JSON 编码再 HTML 属性转义, 名字里带引号/尖括号也不会破坏 onclick
+  const htmlEsc = s => String(s ?? '').replace(/[&<>'"]/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+  })[ch]);
+  const inlineArg = v => htmlEsc(JSON.stringify(String(v ?? '')));
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+  // Profile icon numbers belong to the summoner, independently of the champion in play.
+  function profileId(f) {
+    let zero = null;
+    for (const raw of [f?.profileIconId, f?.icon, f?.profileIcon, f?.iconId, f?.lol?.profileIconId]) {
+      if (typeof raw !== 'number' && typeof raw !== 'string') continue;
+      const v = String(raw).trim();
+      if (!/^\d{1,9}$/.test(v)) continue;
+      if (+v > 0) return +v;
+      zero = 0;
+    }
+    return zero;
+  }
+
+  function portrait(row, state = '') {
+    const id = row.profileIconId;
+    const initial = Array.from(String(row.name || '').trim())[0] || '?';
+    const url = Number.isSafeInteger(id) && id >= 0 && typeof profileIcon === 'function' ? profileIcon(id) : '';
+    const img = url ? '<img class="fr-portrait-img" src="' + htmlEsc(url) +
+      '" loading="lazy" decoding="async" draggable="false" alt="召唤师头像">' : '';
+    return '<span class="fr-portrait"' + (state ? ' data-presence="' + htmlEsc(state) + '"' : '') + '>' +
+      '<span class="fr-initial" aria-hidden="true">' + htmlEsc(initial) + '</span>' + img + '</span>';
+  }
+  // Keep the initial visible during lazy loading and after a missing image.
+  GLOB.document?.addEventListener?.('load', e => {
+    if (e.target?.classList?.contains('fr-portrait-img')) e.target.classList.add('fr-loaded');
+  }, true);
+  GLOB.document?.addEventListener?.('error', e => {
+    if (e.target?.classList?.contains('fr-portrait-img')) e.target.remove();
+  }, true);
 
   // LCU 的队列枚举是 RANKED_SOLO_5x5 这种大小写混排, 直接 toUpperCase 查表会查不到,
   // 所以表本身按大写索引建一份。
@@ -73,6 +108,7 @@
     return {
       puuid: f.puuid || '',
       name,
+      profileIconId: profileId(f),
       tagLine: f.gameTag ? '#' + f.gameTag : '',
       bucket,
       availability: avail,
@@ -147,13 +183,19 @@
     }
     const champ = r.championId && typeof o.champImg === 'function' ? o.champImg(r.championId) : '';
     const btn = (r.canSpectate && typeof o.spectate === 'function')
-      ? '<button class="fr-btn" type="button" onclick="' + o.spectate + '">旁观</button>'
+      ? '<button class="fr-btn" type="button" onclick="' + o.spectate(r.puuid) + '">旁观</button>'
       : '';
+    const label = r.name + (r.tagLine || '');
+    const profileClick = (r.puuid && typeof o.profile === 'function')
+      ? o.profile(r.puuid, label) : '';
+    const nameHtml = '<div class="fr-name' + (profileClick ? ' fr-name-link' : '') + '"'
+      + (profileClick ? ' title="查看该玩家战绩" onclick="' + profileClick + '"' : '')
+      + '>' + esc(r.name) + (r.tagLine ? '<i>' + esc(r.tagLine) + '</i>' : '') + '</div>';
     return '<div class="fr-row fr-' + r.bucket + '">'
-      + (champ ? '<img class="fr-champ" src="' + esc(champ) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<span class="fr-dot"></span>')
-      + '<div class="fr-body"><div class="fr-name">' + esc(r.name)
-      + (r.tagLine ? '<i>' + esc(r.tagLine) + '</i>' : '') + '</div>'
+      + portrait(r, r.bucket)
+      + '<div class="fr-body">' + nameHtml
       + (bits.length ? '<div class="fr-meta">' + bits.join(' · ') + '</div>' : '') + '</div>'
+      + (champ ? '<img class="fr-champ" src="' + esc(champ) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '')
       + btn + '</div>';
   }
 
@@ -182,6 +224,9 @@
   const OFFLINE_HTML = '<div class="fr-panel"><div class="fr-empty">好友列表是空的，或者客户端还没连上。</div></div>';
   let _last = [];
   let _loading = null;
+  function knownIcon(puuid) {
+    return puuid ? _last.find(r => r.puuid === puuid)?.profileIconId ?? null : null;
+  }
 
   async function fetchList() {
     const lcu = GLOB.lolAPI;
@@ -206,8 +251,10 @@
           + '<div class="fr-note">这个面板只读，不会改任何状态。</div></div>'
         : html(_last, {
           champImg: id => (typeof champImg === 'function' ? champImg(id) : ''),
-          spectate: id => "PoroFriends.spectate(this, '" + String(id).replace(/'/g, '') + "')"
+          spectate: id => "PoroFriends.spectate(this, '" + String(id).replace(/'/g, '') + "')",
+          profile: (puuid, label) => 'PoroFriends.openProfile(this, ' + inlineArg(puuid) + ', ' + inlineArg(label) + ')'
         });
+      if (typeof refreshDuoChips === 'function') refreshDuoChips();
       _loading = null;
       return _last;
     })();
@@ -225,6 +272,8 @@
         btn.parentNode.appendChild(tip);
         setTimeout(() => { try { tip.remove(); } catch (e) {} }, 6000);
       }
+      // 行内 10.5px 灰字容易被忽略, 同步弹全局 toast 保证点击必有可见反馈
+      if (typeof showToast === 'function') showToast(text, bad ? 'negative' : 'positive');
     };
     if (!lcu) { say('客户端没连上', true); return { ok: false }; }
     try {
@@ -254,5 +303,17 @@
     }
   }
 
-  return { QUEUE_CN, GROUP_ORDER, queueName, minutesSince, rowOf, normalize, group, stats, html, refresh, spectate, OFFLINE_HTML };
+  // 点击好友 ID → 复用 Poro 既有的玩家战绩主页 (searchPlayerByPuuid 会切到首页并加载该玩家战绩,
+  // 右上角"回到我的战绩"可返回)。不自己重写查询链路, 避免和 hex.js / home.js 的档案状态打架。
+  function openProfile(btn, puuid, label) {
+    const toast = (text, bad) => {
+      if (typeof showToast === 'function') showToast(text, bad ? 'negative' : 'positive');
+    };
+    if (!puuid) { toast('该好友没有 PUUID，无法查看战绩', true); return { ok: false }; }
+    if (typeof searchPlayerByPuuid !== 'function') { toast('战绩查询功能尚未就绪', true); return { ok: false }; }
+    searchPlayerByPuuid(puuid, label || '');
+    return { ok: true };
+  }
+
+  return { QUEUE_CN, GROUP_ORDER, queueName, minutesSince, profileId, portrait, knownIcon, rowOf, normalize, group, stats, html, refresh, spectate, openProfile, OFFLINE_HTML };
 });

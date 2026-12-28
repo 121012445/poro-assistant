@@ -38,7 +38,10 @@ assert(review.includes('buildEvidenceVerdict'));
 assert(review.includes('aiReviewCacheKey'));
 assert(persist.includes('exportPoroBackup'));
 assert(persist.includes('saveEncounters();'));
-assert(persist.includes("/^aiReview:"));
+const { portableStore } = require('./main/config-store');
+const reviewKeys = { 'aiReview:123.tbrief.v2':'{}', 'aiReview:@JP1:demo:456.tbrief.v2':'{}' };
+assert.deepStrictEqual(portableStore({...reviewKeys,aiApiKey:'private'}).store,reviewKeys,
+  '本服与跨服复盘均需可迁移，密钥必须留在本机');
 assert(autoBp.includes('autoBPRuleMatches'));
 assert(main.includes("ipcMain.handle('backup:export'"));
 assert(main.includes("ipcMain.handle('backup:import'"));

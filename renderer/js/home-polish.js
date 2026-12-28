@@ -85,7 +85,7 @@
       b.className = 'hr-density-btn';
       b.dataset.density = mode;
       b.textContent = mode === 'compact' ? '精简' : '详细';
-      b.title = mode === 'compact' ? '隐藏双方名单、海克斯与次要占比' : '显示完整字段与双方名单';
+      b.title = mode === 'compact' ? '保留 KDA、伤害与承伤，收起阵容和伤害转化' : '显示完整字段与双方名单';
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         saveDensity(mode);
@@ -226,6 +226,7 @@
       const head = $('.hr-matches .hr-games-head, .home-games .hr-games-head', panel);
       if (head) {
         ensureDensityControl(head);
+        window.PoroPlay?.mountHome(head);
         syncDensity();
       }
       decorateRosters(panel);
