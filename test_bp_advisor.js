@@ -243,6 +243,7 @@ const num = (v, d) => Number(v.toFixed(d == null ? 2 : d));
       assert.strictEqual(box.hidden, false, '选人阶段应显示面板');
       assert.ok(body.innerHTML.includes('BP 建议'), '应渲染出面板内容');
       assert.ok(body.innerHTML.includes('维克托'), '应按敌方的阿狸推荐出维克托');
+      assert.ok(body.innerHTML.includes('对位 阿狸 +6.0'), '敌方已亮英雄的对位优势必须进入推荐结果');
       assert.ok(calls.includes('3:mid'), '应请求敌方英雄的对位表');
       // 同一会话重复刷新不应重复请求
       const before = calls.length;
@@ -342,7 +343,48 @@ const num = (v, d) => Number(v.toFixed(d == null ? 2 : d));
       assert(read('renderer/bp-overlay.html').includes('.sk-block'), '浮窗缺少加点样式');
       assert(/getOpggBuild/.test(read('renderer/js/bp-advisor.js')), '加点数据应复用 opgg:build, 不新开接口');
 
-      console.log('BP 对位建议测试通过');
+      // ---------- 16. 双方已选英雄必须驱动 BP（1.6.72 筛选维度键回归） ----------
+      // ensureTables 的内部缓存键带 region|tier，但返回给打分函数的 tables 必须是 'id:pos'，
+      // 否则运行时对位表永远查空，BP 不会随双方所选英雄变化。
+      const counters = {
+        '3:mid': [{ championId: 2, play: 800, win: 448 }, { championId: 1, play: 800, win: 320 }],
+        '4:mid': [{ championId: 2, play: 900, win: 558 }],
+        '2:mid': [{ championId: 5, play: 900, win: 549 }]
+      };
+      const reqs = [];
+      const lc2 = load({
+        lolAPI: {
+          getOpggCounters: async (id, pos, opts) => {
+            reqs.push(id + ':' + pos + '|' + (opts && opts.region) + ':' + (opts && opts.tier));
+            return { rows: counters[id + ':' + pos] || [] };
+          }
+        }
+      });
+      const mkSession = (myChamp, foeChamp) => ({
+        localPlayerCellId: 2,
+        myTeam: [{ cellId: 2, championId: myChamp, assignedPosition: 'MIDDLE' }],
+        theirTeam: [{ cellId: 6, championId: foeChamp, assignedPosition: 'MIDDLE' }],
+        actions: [], bans: { myTeamBans: [], theirTeamBans: [] }
+      });
+      return Promise.resolve()
+        .then(() => lc2.api.refresh(mkSession(0, 3)))
+        .then(() => {
+          const html = lc2.nodes.bpAdvisorBody.innerHTML;
+          assert.ok(html.includes('对位 阿狸 +6.0'), '敌方亮阿狸时应给维克托 +6.0 对位分');
+          assert.ok(reqs.includes('3:mid|kr:all'), '对位表请求应带当前筛选维度');
+          return lc2.api.refresh(mkSession(0, 4));
+        })
+        .then(() => {
+          const html = lc2.nodes.bpAdvisorBody.innerHTML;
+          assert.ok(html.includes('对位 盖伦 +12.0'), '敌方改亮盖伦后推荐与理由应随之改变');
+          return lc2.api.refresh(mkSession(4, 3));
+        })
+        .then(() => {
+          const html = lc2.nodes.bpAdvisorBody.innerHTML;
+          assert.ok(html.includes('克制你 62.0%'), '我方锁定盖伦后 ban 应针对克制我的英雄');
+          assert.ok(html.includes('对位 阿狸 +6.0'), '我方锁定后 pick 仍应针对敌方已亮英雄');
+        })
+        .then(() => console.log('BP 对位建议测试通过'));
     })
     .catch(e => { console.error(e); process.exitCode = 1; });
 })();

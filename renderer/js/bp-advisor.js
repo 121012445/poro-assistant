@@ -962,6 +962,14 @@
     _lastLive = _csLive;
   }
 
+  // 两种键必须分开（1.6.72 筛选条的回归）：
+  //   _tables/_failed 内部按地区+段位分组 -> 'id:pos|region|tier'；
+  //   recommendFor / recommendBans / PoroBPTeam.banAgainstIntents 的 tables 契约
+  //   一直是 'id:pos'。旧实现把带维度后缀的键直接写进 out，消费方永远查不到对位表，
+  //   结果双方选了什么英雄都不影响分数，BP 退化成纯版本强度。
+  const cacheKeyOf = en => en.id + ':' + en.pos + '|' + dimKey();
+  const tableKeyOf = en => en.id + ':' + en.pos;
+
   async function ensureTables(state, extraNeeds) {
     const api = root.lolAPI;
     const out = {};
@@ -977,28 +985,30 @@
     }
     await Promise.all(need.map(async en => {
       if (!en.pos) return;
-      const key = en.id + ':' + en.pos + '|' + dimKey();
-      if (_tables.has(key)) { out[key] = _tables.get(key); return; }
-      const failAt = _failed.get(key);
+      const cacheKey = cacheKeyOf(en);
+      const key = tableKeyOf(en);
+      if (_tables.has(cacheKey)) { out[key] = _tables.get(cacheKey); return; }
+      const failAt = _failed.get(cacheKey);
       if (failAt && Date.now() - failAt < FAIL_RETRY_MS) return;
       if (!api || typeof api.getOpggCounters !== 'function') return;
       try {
         const r = await api.getOpggCounters(en.id, en.pos, filterOpts());
-        if (!r || r.__error || !Array.isArray(r.rows)) { _failed.set(key, Date.now()); return; }
+        if (!r || r.__error || !Array.isArray(r.rows)) { _failed.set(cacheKey, Date.now()); return; }
         const map = {};
         for (const row of r.rows) {
           if (row && row.play > 0) map[String(row.championId)] = { play: row.play, wr: row.win / row.play };
         }
-        _tables.set(key, map);
-        _failed.delete(key);
+        _tables.set(cacheKey, map);
+        _failed.delete(cacheKey);
         out[key] = map;
-      } catch (e) { _failed.set(key, Date.now()); }
+      } catch (e) { _failed.set(cacheKey, Date.now()); }
     }));
     // 已缓存的也要补进 out（上面命中缓存时并没有把整张表写进去的场景由这里兜住）
     for (const en of need) {
       if (!en.pos) continue;
-      const key = en.id + ':' + en.pos + '|' + dimKey();
-      if (!out[key] && _tables.has(key)) out[key] = _tables.get(key);
+      const key = tableKeyOf(en);
+      const cacheKey = cacheKeyOf(en);
+      if (!out[key] && _tables.has(cacheKey)) out[key] = _tables.get(cacheKey);
     }
     return out;
   }
@@ -1010,6 +1020,7 @@
       availablePicks().join(',')].join(':') : '';
     return [dataKey, state.myPosition, state.myChampionId, state.myIntentId, state.myAction,
       state.enemy.map(e => e.id + '@' + e.pos).join(','),
+      (state.ally || []).map(a => a.id + '@' + (a.pos || '') + (a.locked ? 'L' : a.intent ? 'I' : '')).join(','),
       (state.openPositions || []).map(s => s.pos + (s.mine ? '*' : '')).join(','),
       [...state.unavailable].sort((a, b) => a - b).join(',')].join('|');
   }
