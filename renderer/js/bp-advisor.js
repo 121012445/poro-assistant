@@ -84,7 +84,11 @@
       unavailable: new Set(),
       bannedMy: [],
       bannedTheir: [],
-      myAction: ''        // 'ban' / 'pick' / ''：当前轮到我的动作类型
+      myAction: '',        // 'ban' / 'pick' / ''：当前轮到我的动作类型
+      myLocked: false,     // 我已锁定英雄（不是预选）—— 已锁就不该再给我「综合首选 / 推荐 Pick」
+      myPendingPick: false,// 我还有未完成的 pick 动作
+      teamLocked: false,   // 我方 5 人全部锁定 —— 选人已结束，不应再给 Pick/Ban 推荐
+      banDone: false       // 会话里的 ban 动作已全部完成
     };
     if (!session || typeof session !== 'object') return state;
     const myTeam = Array.isArray(session.myTeam) ? session.myTeam : [];
@@ -96,6 +100,7 @@
     state.myPosition = posKeyOf(me);
     state.myChampionId = +me.championId || 0;
     state.myIntentId = +me.championPickIntent || 0;
+    state.myLocked = +me.championId > 0;
 
     const theirCells = new Set(theirTeam.map(p => p && p.cellId).filter(v => v != null));
     const actions = Array.isArray(session.actions) ? session.actions.flat() : [];
@@ -123,9 +128,18 @@
         state.unavailable.add(+p.championPickIntent);
       }
     }
+    // 我方 5 人全锁 = 选人结束，面板不再给「综合首选 / 推荐 Pick / 推荐 Ban」
+    state.teamLocked = myTeam.length >= 5 && myTeam.every(p => +p.championId > 0);
+
     // 正在进行的动作里若已填了英雄（对面 hover / 锁定前一刻），也当作"已亮"
+    const banActions = [];
     for (const a of actions) {
-      if (!a || !a.championId || a.championId <= 0) continue;
+      if (!a) continue;
+      if (a.type === 'ban') banActions.push(a);
+      if (a.type === 'pick' && a.actorCellId === session.localPlayerCellId && !a.completed) {
+        state.myPendingPick = true;
+      }
+      if (!a.championId || a.championId <= 0) continue;
       if (a.type === 'ban' || a.type === 'pick') state.unavailable.add(+a.championId);
       if (a.type === 'pick' && theirCells.has(a.actorCellId)) addEnemy(+a.championId, '');
       if (a.type === 'pick' && a.actorCellId === session.localPlayerCellId) {
@@ -134,6 +148,7 @@
       }
       if (a.actorCellId === session.localPlayerCellId && a.isInProgress) state.myAction = a.type;
     }
+    state.banDone = banActions.length > 0 && banActions.every(a => !!a.completed);
 
     const bans = session.bans || {};
     const addBans = (list, bucket) => {
@@ -790,6 +805,7 @@
   }
 
   function buildHtml(state, picks, bans, extra) {
+    const e = extra || {};
     const head = [];
     if (state.myPosition) head.push('你的位置：' + KEY_CN[state.myPosition]);
     head.push('敌方已亮 ' + state.enemy.length + ' 人');
@@ -799,6 +815,14 @@
       head.push('我方已亮 ' + state.ally.length + ' 人' + (locked || intents ? '（选 ' + locked + ' / 预选 ' + intents + '）' : ''));
     }
     if (state.myAction) head.push(state.myAction === 'ban' ? '轮到你 ban' : '轮到你选');
+    if (state.myLocked && state.myChampionId) head.push('你已选 ' + champName(state.myChampionId));
+    // 已锁英雄(且没有未完成 pick)就不该再给「综合首选 / 推荐 Pick」；
+    // 我方 5 人全锁或 ban 动作全结束时也不该再给「推荐 Ban」。
+    // 允许 extra 显式覆盖，兼容不传新字段的旧调用与测试。
+    const showPick = typeof e.showPick === 'boolean' ? e.showPick
+      : !(state.myLocked && !state.myPendingPick);
+    const showBan = typeof e.showBan === 'boolean' ? e.showBan
+      : !(state.teamLocked || state.banDone);
     const ctx = {
       champNumMap: (typeof champNumMap !== 'undefined' ? champNumMap : null),
       allChampions: (typeof allChampions !== 'undefined' ? allChampions : null)
@@ -811,38 +835,47 @@
       : '<div class="bp-empty">暂无 ban 建议</div>';
     // 我方视角（1.6.32）：已亮英雄的结构 + 缺口。
     // 有 team 时用 bp-team 出结论 —— 补位分已经并进 picks 的 total，再走 bp-fusion 会重复计分。
-    const team = extra && extra.team;
+    const team = e.team;
     const briefHtml = team && root.PoroBPTeam ? root.PoroBPTeam.briefHtml(team, ctx) : '';
     // 1.6.68: 己方阵容逐位候选。没给出（旧调用/测试）时整块不渲染。
-    const posPicksHtml = teamPicksHtml(extra && extra.posPicks);
+    const posPicksHtml = teamPicksHtml(e.posPicks);
     let fusionHtml = '';
-    if (team && root.PoroBPTeam && picks.length) {
-      try { fusionHtml = root.PoroBPTeam.verdictHtml(picks[0], team, ctx); } catch (e) { fusionHtml = ''; }
-    } else if (extra && root.PoroBPFusion && picks.length) {
-      try {
-        const model = root.PoroBPFusion.blend(picks, {
-          ally: extra.ally, enemy: extra.enemy, mode: extra.mode, reviewHints: extra.reviewHints,
-          champNumMap: (typeof champNumMap !== 'undefined' ? champNumMap : null),
-          allChampions: (typeof allChampions !== 'undefined' ? allChampions : null)
-        });
-        fusionHtml = root.PoroBPFusion.render(model, {
-          champNumMap: (typeof champNumMap !== 'undefined' ? champNumMap : null),
-          allChampions: (typeof allChampions !== 'undefined' ? allChampions : null)
-        });
-      } catch (e) { fusionHtml = ''; }
+    if (showPick) {
+      if (team && root.PoroBPTeam && picks.length) {
+        try { fusionHtml = root.PoroBPTeam.verdictHtml(picks[0], team, ctx); } catch (err) { fusionHtml = ''; }
+      } else if (root.PoroBPFusion && picks.length) {
+        try {
+          const model = root.PoroBPFusion.blend(picks, {
+            ally: e.ally, enemy: e.enemy, mode: e.mode, reviewHints: e.reviewHints,
+            champNumMap: (typeof champNumMap !== 'undefined' ? champNumMap : null),
+            allChampions: (typeof allChampions !== 'undefined' ? allChampions : null)
+          });
+          fusionHtml = root.PoroBPFusion.render(model, {
+            champNumMap: (typeof champNumMap !== 'undefined' ? champNumMap : null),
+            allChampions: (typeof allChampions !== 'undefined' ? allChampions : null)
+          });
+        } catch (err) { fusionHtml = ''; }
+      }
     }
+    const cols = [];
+    if (showPick) cols.push('<div class="bp-col"><div class="bp-col-title">推荐 Pick</div><div class="bp-list">' + pickHtml + '</div></div>');
+    if (showBan) cols.push('<div class="bp-col"><div class="bp-col-title">推荐 Ban</div><div class="bp-list">' + banHtml + '</div></div>');
+    const colsHtml = cols.length ? '<div class="bp-cols">' + cols.join('') + '</div>'
+      : '<div class="bp-empty">' + esc(state.teamLocked
+        ? '我方 5 人已全部锁定，选人结束；本页保留双方阵容与个人对位参考，不再给 Pick / Ban 建议'
+        : '你已锁定英雄且禁用阶段结束；本页保留阵容与个人对位参考，不再给 Pick / Ban 建议') + '</div>';
+    const foot = showPick
+      ? '<div class="bp-foot">分数 = 0.6×自身强度 + Σ对位优势（同位置权重 1，其他位置 0.35，样本 &lt;50 场不计）'
+        + (team ? ' + 补位分（我方缺口按英雄标签匹配，单条 0.8–1.5）' : '')
+        + ' · 数据 OP.GG 韩服排位 · 只做建议，不替你点</div>'
+      : '<div class="bp-foot">数据 OP.GG 韩服排位 · 只做建议，不替你点</div>';
     return '<div class="bp-head"><b>BP 建议</b><span>' + esc(head.join(' · ')) + '</span></div>'
       + briefHtml
       + personalBlock(state, picks, team)
       + posPicksHtml
       + fusionHtml
-      + '<div class="bp-cols">'
-      + '<div class="bp-col"><div class="bp-col-title">推荐 Pick</div><div class="bp-list">' + pickHtml + '</div></div>'
-      + '<div class="bp-col"><div class="bp-col-title">推荐 Ban</div><div class="bp-list">' + banHtml + '</div></div>'
-      + '</div>'
-      + '<div class="bp-foot">分数 = 0.6×自身强度 + Σ对位优势（同位置权重 1，其他位置 0.35，样本 &lt;50 场不计）'
-      + (team ? ' + 补位分（我方缺口按英雄标签匹配，单条 0.8–1.5）' : '')
-      + ' · 数据 OP.GG 韩服排位 · 只做建议，不替你点</div>';
+      + colsHtml
+      + foot;
   }
 
   // 浮窗两页严格分工（1.6.76）：
@@ -1019,6 +1052,7 @@
       history.games[0]?.gid, history.games.reduce((sum, g) => sum + (g.participants?.length || 0), 0),
       availablePicks().join(',')].join(':') : '';
     return [dataKey, state.myPosition, state.myChampionId, state.myIntentId, state.myAction,
+      state.myLocked ? 'L' : '', state.myPendingPick ? 'PP' : '', state.teamLocked ? 'TL' : '', state.banDone ? 'BD' : '',
       state.enemy.map(e => e.id + '@' + e.pos).join(','),
       (state.ally || []).map(a => a.id + '@' + (a.pos || '') + (a.locked ? 'L' : a.intent ? 'I' : '')).join(','),
       (state.openPositions || []).map(s => s.pos + (s.mine ? '*' : '')).join(','),
@@ -1062,7 +1096,8 @@
     // 1.6.78: 没亮英雄时不再整帧早退成一句说明 —— 继续走下去，
     // 英雄数据页改用 OP.GG 综合排名占位（buildRankHtml），BP 页该空还是空。
     const pools = poolFor(state.myPosition);
-    if (!noLane && !pools.length && !state.openPositions.length) { showNote('英雄强度数据未加载，稍后会自动重试'); return; }
+    // 我方已全锁时不再需要候选池，不能因为池子没加载就退成"数据未加载"说明。
+    if (!noLane && !state.teamLocked && !pools.length && !state.openPositions.length) { showNote('英雄强度数据未加载，稍后会自动重试'); return; }
     const key = stateKey(state);
     // 1.6.75: 同一会话从"缓存 tick"变成"实时事件"时必须重推一次，
     // 否则训练模式第一次由 tick 推出去的不可见帧会把后续实时帧饿死。

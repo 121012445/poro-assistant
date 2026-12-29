@@ -382,7 +382,51 @@ const num = (v, d) => Number(v.toFixed(d == null ? 2 : d));
         .then(() => {
           const html = lc2.nodes.bpAdvisorBody.innerHTML;
           assert.ok(html.includes('克制你 62.0%'), '我方锁定盖伦后 ban 应针对克制我的英雄');
-          assert.ok(html.includes('对位 阿狸 +6.0'), '我方锁定后 pick 仍应针对敌方已亮英雄');
+          assert.ok(html.includes('你已选 盖伦'), '已锁定英雄后标题应显示我选了谁');
+          assert.ok(!html.includes('综合首选'), '我已锁定英雄后不应再给综合首选');
+          assert.ok(!html.includes('推荐 Pick'), '我已锁定英雄后不应再给推荐 Pick');
+        })
+        .then(() => {
+          // ---------- 17. 选人完成后不再展示综合首选 / 推荐 Pick / 推荐 Ban ----------
+          // 测试沙箱原本只造了 mid/top 池，补一个打野条目避免触发"数据未加载"早退
+          lc2.ctx.opggPosList.push({ championId: 75, positionKey: 'JUNGLE', position: '打野', stats: statsOf(0.50, 5000) });
+          const fullSession = {
+            localPlayerCellId: 2,
+            myTeam: [
+              { cellId: 1, championId: 4, assignedPosition: 'TOP' },
+              { cellId: 2, championId: 75, assignedPosition: 'JUNGLE' },
+              { cellId: 3, championId: 3, assignedPosition: 'MIDDLE' },
+              { cellId: 4, championId: 1, assignedPosition: 'BOTTOM' },
+              { cellId: 5, championId: 5, assignedPosition: 'UTILITY' }
+            ],
+            theirTeam: [
+              { cellId: 6, championId: 2, assignedPosition: 'MIDDLE' },
+              { cellId: 7, championId: 6, assignedPosition: 'JUNGLE' }
+            ],
+            actions: [], bans: { myTeamBans: [], theirTeamBans: [] }
+          };
+          return lc2.api.refresh(fullSession).then(() => {
+            const html = lc2.nodes.bpAdvisorBody.innerHTML;
+            assert.ok(!html.includes('综合首选'), '我方 5 人全锁后不应再显示综合首选');
+            assert.ok(!html.includes('推荐 Pick'), '我方 5 人全锁后不应再显示推荐 Pick');
+            assert.ok(!html.includes('推荐 Ban'), '我方 5 人全锁后不应再显示推荐 Ban');
+            assert.ok(html.includes('选人结束'), '应明确告知选人已结束');
+            assert.ok(html.includes('BP 建议'), '仍应保留阵容与个人对位参考');
+            return lc2.api.refresh({
+              localPlayerCellId: 2,
+              myTeam: [
+                { cellId: 2, championId: 75, assignedPosition: 'JUNGLE' },
+                { cellId: 3, championId: 0, assignedPosition: 'MIDDLE' }
+              ],
+              theirTeam: [{ cellId: 6, championId: 3, assignedPosition: 'MIDDLE' }],
+              actions: [[{ actorCellId: 2, type: 'ban', completed: true }]],
+              bans: { myTeamBans: [], theirTeamBans: [] }
+            });
+          }).then(() => {
+            const html = lc2.nodes.bpAdvisorBody.innerHTML;
+            assert.ok(!html.includes('推荐 Pick'), '我只锁了英雄时不应再给我推荐 Pick');
+            assert.ok(!html.includes('推荐 Ban'), 'ban 动作全完成后不应再给推荐 Ban');
+          });
         })
         .then(() => console.log('BP 对位建议测试通过'));
     })
