@@ -1,13 +1,5 @@
-// 个人反制指数矩阵 (P1)
-//
-// 通用克制表告诉你「亚索理论上打不过谁」, 但那是全体玩家的平均。这里算的是
-// **你自己**用某英雄打某个对手英雄的历史表现 —— 同样的对位, 你的实际胜率可能
-// 和通用表完全不同, 这才是 BP 阶段真正能用的信息。
-//
-// 数据源: 原始战绩的 participants (必须完整 10 人)。国服列表接口通常已带全;
-// 外服(日服)列表接口每局只有自己 1 人, 需先经 hydrateLcuParticipants 补详情。
-// ** participants 不足 2 人的对局一律跳过, 绝不拿单人数据算出 100% 假胜率。
-//
+// 敌方阵容和同路对位分开统计。仅有部分参与者时，可确认的敌人仍计入同场。
+// 同路要求完整的 5 对 5 峡谷阵容，双方在同一位置各有唯一一人。胜负始终指整局。
 // 防误判: 用贝叶斯平滑把小样本往该英雄自己的总体胜率拉, 样本 < MIN_GAMES
 // 只给场次不给指数。纯计算模块, Node 下可直接 require。
 (function (root, factory) {
@@ -33,41 +25,83 @@
     return Number.isFinite(n) && n > 0 ? n : 0;
   }
 
-  /**
-   * 从原始战绩构建矩阵。
-   * @param {Array} games normalizeGame 之后的对局, participants 为完整 10 人
-   * @param {string} puuid 本机主人
-   * @param {object} opts { queueId: 只统计指定队列, family: 'rift'|'aram'|'mayhem'|'arena' }
-   */
+  const ROLES = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', MID: 'mid',
+    BOTTOM: 'adc', ADC: 'adc', BOT: 'adc', UTILITY: 'support', SUPPORT: 'support' };
+  function roleOf(p) {
+    const roles = new Set([p?.position, p?.teamPosition, p?.individualPosition]
+      .map(v => ROLES[String(v || '').trim().toUpperCase()]).filter(Boolean));
+    return roles.size === 1 ? [...roles][0] : '';
+  }
+  function isRift(g) {
+    return [400, 420, 430, 440, 480, 490].includes(Number(g?.queueId));
+  }
+
+  // heroPool 按本人实际位置累计。role 指定时，只向 BP 提供该位置的同路记录。
   function build(games, puuid, opts) {
     const o = opts || {};
     const map = new Map();
     const myTotals = new Map();   // myChamp -> {n, w}
-    let skipped = 0, considered = 0;
+    const heroPool = new Map();
+    const encounters = new Map();
+    const seen = new Set();
+    let skipped = 0, considered = 0, incomplete = 0;
 
     for (const g of Array.isArray(games) ? games : []) {
-      if (!g || !Array.isArray(g.participants)) { skipped++; continue; }
-      const ps = g.participants;
-      if (ps.length < 2) { skipped++; continue; }   // 单人列表数据, 不碰
+      if (!g || g.pendingSettlement || g.wasRemake || g.remake || !Array.isArray(g.participants)) { skipped++; continue; }
       if (o.queueId != null && Number(g.queueId) !== Number(o.queueId)) continue;
-      const me = ps.find(p => p && p.puuid && puuid && p.puuid === puuid);
-      if (!me) continue;
+      if (o.family === 'rift' && !isRift(g)) continue;
+      const ps = g.participants;
+      const mine = ps.filter(p => p && puuid && p.puuid === puuid);
+      const me = mine.length === 1 ? mine[0] : null;
+      if (!me || me.wasRemake || me.winKnown === false || me.compareMissing?.includes('win')
+          || ![true, false, 'Win', 'Fail', 'Loss'].includes(me.win)) { skipped++; continue; }
+      const win = me.win === true || me.win === 'Win';
       const mySide = sideOf(me);
       const myChamp = champIdOf(me);
       if (mySide == null || !myChamp) { skipped++; continue; }
-      const enemy = ps.filter(p => p && sideOf(p) !== mySide && champIdOf(p) > 0);
+      const gameId = g.gid || g.gameId;
+      if (gameId) {
+        const key = String(g.platformId || '').toUpperCase() + ':' + gameId;
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      // 与 app.js 的 hasRealPositions 一致。盲选等队列的楼层位置仅可用于同场统计。
+      const role = [400, 420, 440, 490].includes(Number(g.queueId)) && roleOf(me);
+      const allies = ps.filter(p => sideOf(p) === mySide);
+      const knownRole = role && allies.filter(p => roleOf(p) === role).length === 1;
+      if (knownRole && role === o.role) heroPool.set(myChamp, (heroPool.get(myChamp) || 0) + 1);
+      const enemy = ps.filter(p => sideOf(p) != null && sideOf(p) !== mySide && champIdOf(p));
       if (!enemy.length) { skipped++; continue; }
+      const knownPlayers = ps.map(p => p?.puuid).filter(Boolean);
+      const slots = ps.map(p => +p?.participantId).filter(id => id > 0);
+      const complete = ps.length === 10 && allies.length === 5 && enemy.length === 5
+        && new Set(knownPlayers).size === knownPlayers.length && new Set(slots).size === slots.length
+        && allies.every(champIdOf) && new Set(enemy.map(sideOf)).size === 1
+        && new Set(enemy.map(champIdOf)).size === 5 && new Set(allies.map(champIdOf)).size === 5;
+      if (!complete) incomplete++;
+      const opposite = complete && knownRole && (!o.role || role === o.role)
+        ? enemy.filter(p => roleOf(p) === role) : [];
       considered++;
       let mt = myTotals.get(myChamp);
-      if (!mt) { mt = { n: 0, w: 0 }; myTotals.set(myChamp, mt); }
-      mt.n++; if (me.win) mt.w++;
-      for (const e of enemy) {
-        const ec = champIdOf(e);
+      if (!mt) { mt = { n: 0, w: 0, incomplete: 0 }; myTotals.set(myChamp, mt); }
+      if (!complete) mt.incomplete++;
+      mt.n++; if (win) mt.w++;
+      for (const ec of new Set(enemy.map(champIdOf))) {
         const key = myChamp + ':' + ec;
         let row = map.get(key);
-        if (!row) { row = { myChamp, enemyChamp: ec, n: 0, wins: 0, k: 0, d: 0, a: 0 }; map.set(key, row); }
-        row.n++;
-        if (me.win) row.wins++;
+        if (!row) {
+          row = { myChamp, enemyChamp: ec, n: 0, wins: 0, laneN: 0, laneWins: 0, k: 0, d: 0, a: 0 };
+          map.set(key, row);
+        }
+        if (!encounters.has(ec)) encounters.set(ec, { id: ec, n: 0, wins: 0, laneN: 0, laneWins: 0 });
+        for (const stat of [row, encounters.get(ec)]) {
+          stat.n++;
+          if (win) stat.wins++;
+          if (opposite.length === 1 && champIdOf(opposite[0]) === ec) {
+            stat.laneN++;
+            if (win) stat.laneWins++;
+          }
+        }
         row.k += Number(me.k) || 0;
         row.d += Number(me.d) || 0;
         row.a += Number(me.a) || 0;
@@ -83,7 +117,7 @@
       const rawWr = r.wins / r.n;
       return {
         myChamp: r.myChamp, enemyChamp: r.enemyChamp,
-        n: r.n, wins: r.wins,
+        n: r.n, wins: r.wins, laneN: r.laneN, laneWins: r.laneWins,
         rawWr: Math.round(rawWr * 1000) / 10,
         adjWr: Math.round(adjWr * 1000) / 10,
         baseline: Math.round(baseline * 1000) / 10,
@@ -92,7 +126,8 @@
       };
     }).sort((a, b) => b.n - a.n || (b.edge || 0) - (a.edge || 0)).slice(0, MAX_ROWS);
 
-    return { rows, considered, skipped, myTotals: Object.fromEntries(myTotals) };
+    return { rows, considered, skipped, incomplete, myTotals: Object.fromEntries(myTotals),
+      encounters: [...encounters.values()], heroPool: [...heroPool].map(([id, n]) => ({ id, n })) };
   }
 
   function indexOf(map, myChamp, enemyChamp) {
@@ -121,7 +156,7 @@
     const st = state || {};
     const nm = typeof nameOf === 'function' ? nameOf : (id => String(id));
     if (!map || !map.rows || !map.rows.length) {
-      return `<div class="cm-empty">还没有可用的对位数据。需要完整 10 人的对局战绩；外服如果只拉到单人数据，本模块会跳过这些局。</div>`;
+      return `<div class="cm-empty">还没有可用的对位数据。需要至少一名已确认的敌方英雄和本人的胜负记录。</div>`;
     }
     const myIds = [...new Set(map.rows.map(r => r.myChamp))]
       .sort((a, b) => (map.myTotals[b]?.n || 0) - (map.myTotals[a]?.n || 0));
@@ -129,7 +164,10 @@
     const mine = map.rows.filter(r => r.myChamp === sel);
     const options = myIds.slice(0, 40).map(id =>
       `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(nm(id))} (${map.myTotals[id]?.n || 0} 局)</option>`).join('');
-    const s = summary(map, sel);
+    const byLane = mine.filter(r => r.laneN).sort((a, b) => b.laneN - a.laneN).slice(0, 5);
+    const laneRow = r => `<div class="cm-row"><span class="cm-enemy">${esc(nm(r.enemyChamp))}</span>
+      <span class="cm-stat">${r.laneWins} 胜 ${r.laneN - r.laneWins} 负</span>
+      <span class="cm-wr">${r.laneN} 场</span><em>${r.laneN < MIN_GAMES ? '样本少' : ''}</em></div>`;
     const rowHtml = r => {
       const cls = r.edge == null ? '' : r.edge > 0 ? 'up' : r.edge < 0 ? 'down' : '';
       const edge = r.edge == null
@@ -142,14 +180,14 @@
     return `<div class="cm-head">
         <span>我用</span>
         <select class="cm-select" onchange="growthCounterSet('myChamp',this.value)">${options}</select>
-        <span>打这些对手的历史表现</span>
+        <span>时的整局胜负</span>
       </div>
-      <div class="cm-sum">${sel ? esc(nm(sel)) : ''} · ${map.myTotals[sel]?.n || 0} 局 · 基线胜率 ${map.myTotals[sel] ? Math.round(map.myTotals[sel].w / map.myTotals[sel].n * 100) : 0}%；反制指数 = 平滑胜率 − 基线（百分点）</div>
+      <div class="cm-sum">${sel ? esc(nm(sel)) : ''} · ${map.myTotals[sel]?.n || 0} 局 · 基线胜率 ${map.myTotals[sel] ? Math.round(map.myTotals[sel].w / map.myTotals[sel].n * 100) : 0}% · ${map.myTotals[sel]?.incomplete || 0} 局阵容不完整，仅计入敌方阵容</div>
       <div class="cm-grid">
-        <div class="cm-col"><div class="cm-col-head good">好打</div>${s.best.map(rowHtml).join('') || '<div class="cm-none">样本不足</div>'}</div>
-        <div class="cm-col"><div class="cm-col-head bad">难打</div>${s.worst.map(rowHtml).join('') || '<div class="cm-none">样本不足</div>'}</div>
+        <div class="cm-col"><div class="cm-col-head">同路对位</div>${byLane.map(laneRow).join('') || '<div class="cm-none">没有可确认的同路记录</div>'}</div>
+        <div class="cm-col"><div class="cm-col-head">敌方阵容出现</div>${mine.slice(0, 5).map(rowHtml).join('')}</div>
       </div>
-      <div class="cm-note">每个对位至少 ${MIN_GAMES} 局才给指数；小样本已用贝叶斯平滑拉回该英雄自身基线。这是你的历史手感，不是版本强度表。</div>`;
+      <div class="cm-note">两栏各列出现最多的 5 名英雄，胜负按整局计算。敌方阵容满 ${MIN_GAMES} 场后显示胜率相对基线的差值（百分点），用贝叶斯平滑减小小样本的影响。</div>`;
   }
 
   return { MIN_GAMES, PRIOR_W, build, indexOf, summary, panelHtml };

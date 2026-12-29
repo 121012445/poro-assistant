@@ -14,7 +14,7 @@ const css = fs.readFileSync('renderer/css/poro-1720.css', 'utf8');
 // 静态结构断言
 assert.ok(live.includes('function liveFormBadgeHtml'), '应有角标生成函数');
 assert.ok(live.includes('PoroScout.evalPlayer(p || {})'), '必须委托给 scout-report 的评分, 不内联阈值');
-assert.ok(live.includes('${liveKdaHtml(kda)}${liveFormBadgeHtml(p)}'), '角标必须内联在 lp-kda 内, 不新增 flex 子项');
+assert.ok(live.includes('${liveKdaHtml(kda, p.recent.length)}${liveFormBadgeHtml(p)}'), '角标必须内联在 lp-kda 内, 不新增 flex 子项');
 assert.ok(!live.includes('preview ? \'\' : liveFormBadgeHtml'), '预览卡也须显示角标, 与游戏中一致');
 assert.ok(css.includes('#page-live .lp-inline-stats .lp-kda .lp-form'), '样式须限定在 lp-kda 内, 不逃逸到标签行');
 

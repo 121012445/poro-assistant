@@ -68,13 +68,14 @@ function rememberHonoredGame(gameId) {
 }
 
 async function autoHonorRun() {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (_autoHonorRunning) return;
   if (window.automationModeAllows && !window.automationModeAllows('autoHonorToggle')) return;
   _autoHonorRunning = true;
   try {
     await autoflowSleep(1500 + Math.floor(Math.random() * 2500));      // 不要比人手还快
     for (let attempt = 0; attempt < AUTO_HONOR_ATTEMPTS; attempt++) {
-      if (!autoflow.honor || complianceOn) return;
+      if (!autoflow.honor || !validAction()) return;
       const ballot = await lolAPI.lcuRequest('GET', '/lol-honor-v2/v1/ballot');
       if (!ballot || ballot.__error || !ballot.gameId) { await autoflowSleep(2500); continue; }   // 点赞界面还没出现
       if (_autoHonoredGames.has(String(ballot.gameId))) return;
@@ -84,6 +85,7 @@ async function autoHonorRun() {
       if (!pick) { rememberHonoredGame(ballot.gameId); return; }
       // 请求体同时带 honorCategory 与 honorType (取值相同): LCU 接口定义里叫 honorType,
       // 同类项目 同类参考实现 实际发的是 honorCategory, 无法在真实客户端上确认哪个生效, 两个都带。
+      if (!validAction() || !autoflow.honor) return;
       const res = await lolAPI.lcuRequest('POST', '/lol-honor-v2/v1/honor-player', {
         gameId: ballot.gameId, honorCategory: pick.category, honorType: pick.category,
         puuid: pick.player.puuid, summonerId: pick.player.summonerId
@@ -103,13 +105,14 @@ async function autoHonorRun() {
 }
 
 async function autoReconnectRun() {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (_autoReconnectRunning) return;
   if (window.automationModeAllows && !window.automationModeAllows('autoReconnectToggle')) return;
   _autoReconnectRunning = true;
   try {
     await autoflowSleep(1500 + Math.floor(Math.random() * 1500));
     for (let attempt = 0; attempt < AUTO_RECONNECT_ATTEMPTS; attempt++) {
-      if (!autoflow.reconnect || complianceOn) return;
+      if (!autoflow.reconnect || !validAction()) return;
       if (window._gameflowPhase !== 'Reconnect') return;                 // 已经连上了 / 对局结束了
       const res = await lolAPI.lcuRequest('POST', '/lol-gameflow/v1/reconnect');
       if (!(res && res.__error)) { showToast('已自动重新连接对局', 'positive'); return; }

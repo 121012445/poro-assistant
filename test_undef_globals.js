@@ -98,7 +98,7 @@ const BUILTIN = new Set(('Object Array String Number Boolean Math JSON Date RegE
   + 'setTimeout setInterval clearTimeout clearInterval requestAnimationFrame cancelAnimationFrame fetch console alert confirm prompt '
   + 'document window navigator location localStorage sessionStorage history screen performance matchMedia getComputedStyle '
   + 'AbortController URL URLSearchParams Blob File FileReader FormData Headers Request Response TextEncoder TextDecoder Event CustomEvent '
-  + 'MutationObserver IntersectionObserver ResizeObserver Image Audio Worker BroadcastChannel Intl require module exports '
+  + 'MutationObserver IntersectionObserver ResizeObserver Image Audio Option Worker BroadcastChannel Intl require module exports '
   + 'Uint8Array Int16Array Int32Array Float32Array Float64Array ArrayBuffer DataView '
   + 'AudioContext OfflineAudioContext AudioBuffer AudioBufferSourceNode MediaElementAudioSourceNode SpeechSynthesisUtterance '
   + 'atob btoa webkitRequestAnimationFrame').split(' '));

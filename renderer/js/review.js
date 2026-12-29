@@ -92,6 +92,26 @@ function buildPoroRating(norm) {
   } catch (e) { return ''; }
 }
 let _reviewSeq = 0;
+// 详情、时间线和模型请求共用视角校验。记录账号、档案对象和代次，
+// 切回同名档案时也不会把之前的异步结果当作新请求。
+function reviewViewCurrent() {
+  const stamp = () => {
+    const s = window.poroSession?.snapshot?.();
+    return [s?.generation, s?.accountPuuid, s?.platformId, window._myPuuid,
+      typeof profileOverride === 'undefined' ? null : profileOverride,
+      typeof homeGamesOwner === 'undefined' ? null : homeGamesOwner,
+      typeof homeGamesOwnerIsSelf === 'undefined' ? null : homeGamesOwnerIsSelf];
+  };
+  const start = stamp();
+  return () => stamp().every((v, i) => start[i] === v);
+}
+function reviewAllowsPersonal(norm, gameId) {
+  if (typeof growthValidGame !== 'function' || !gameId || String(norm?.gid || norm?.gameId) !== String(gameId)) return false;
+  if ((typeof profileOverride !== 'undefined' && profileOverride) ||
+      (typeof homeGamesOwnerIsSelf !== 'undefined' && !homeGamesOwnerIsSelf)) return false;
+  const owner = reviewOwnerPuuid();
+  return !!owner && (typeof homeGamesOwner === 'undefined' || homeGamesOwner === owner) && growthValidGame(norm, owner);
+}
 
 // 1.6.25: 事件页 —— 把时间线里的事件流换成中文。
 // 只放 击杀 / 野怪 / 建筑 三类: 插眼、买装备那类事件量太大, 一页放不下也用不上。
@@ -162,6 +182,10 @@ function ogdEventTimelineHtml(norm, chart, pidPuuid) {
 
 async function renderGameReview(norm, gameId, detail, gamePlatformId) {
   const seq = ++_reviewSeq;
+  window.__poroReviewCtx = null;
+  const sameView = reviewViewCurrent();
+  const current = () => seq === _reviewSeq && detail.isConnected !== false && sameView();
+  if (!norm.platformId && gamePlatformId) norm = { ...norm, platformId: gamePlatformId };
   // 1.6.25: 多标签下复盘只占"曲线"页, 事件页单独填; 找不到 pane 时退回老行为 (整块追加到详情底部)
   const curvePane = detail.querySelector('[data-pane="curve"]');
   const eventsPane = detail.querySelector('[data-pane="events"]');
@@ -202,7 +226,7 @@ async function renderGameReview(norm, gameId, detail, gamePlatformId) {
       tl = g.frames || gd.frames || gd.gameTimeline?.timeline?.frames || gd.gameTimeline?.frames || null;
     }
   } catch (e) {}
-  if (seq !== _reviewSeq) return;
+  if (!current()) return;
   if (!tl || !tl.length) {
     body.innerHTML = '<span class="ri-empty">无时间线数据 (仅国服 SGP 对局支持复盘)</span>';
     if (eventsPane) eventsPane.innerHTML = '<div class="ogd-empty">该局没有时间线数据 (仅国服 SGP 对局支持)</div>';
@@ -211,33 +235,43 @@ async function renderGameReview(norm, gameId, detail, gamePlatformId) {
   const chart = buildTimelineData(tl, pidTeam, pidPuuid);
   if (eventsPane) eventsPane.innerHTML = ogdEventTimelineHtml(norm, chart, pidPuuid);
   const paint = drawTimelineChart(chart);
+  const personal = reviewAllowsPersonal(norm, gameId);
   // 1.6.30: 记下"当前正在看哪一局", 回放书签 (replay-marks.js) 靠它知道要记哪局
   try {
     const owner = norm.participants.find(x => x.puuid && x.puuid === reviewOwnerPuuid())
       || norm.participants.find(x => x.isSelf) || norm.participants[0];
-    window.__poroReviewCtx = { gameId, platformId: gamePlatformId || '', champName: owner ? (owner.championName || '') : '' };
+    window.__poroReviewCtx = { gameId, platformId: gamePlatformId || norm.platformId || '', champName: owner ? (owner.championName || '') : '' };
   } catch (e) {}
   body.innerHTML = `
-    ${buildAutomaticReview(norm, chart)}
+    ${personal ? buildAutomaticReview(norm, chart) : '<div class="ri-empty">仅展示本局数据，不计入个人成长。</div>'}
     <canvas class="rv-canvas" width="760" height="150"></canvas>
     <div class="rv-chips">${chart.chips}</div>
-    <div class="rv-ai"><button class="btn-secondary rv-ai-btn">AI 复盘</button><button class="btn-secondary rv-mark-btn" title="把这一局存进回放书签">收藏这一局</button><div class="rv-ai-out"></div></div>`;
+    <div class="rv-ai">${personal ? '<button class="btn-secondary rv-ai-btn">AI 复盘</button>' : ''}<button class="btn-secondary rv-mark-btn" title="把这一局存进回放书签">收藏这一局</button><div class="rv-ai-out"></div></div>`;
   paint(body.querySelector('.rv-canvas'));
   // 点曲线 = 按 x 轴换算分钟数, 直接存一条回放书签 —— 复盘到回放的最短路径
   const _cv = body.querySelector('.rv-canvas');
   if (_cv) _cv.addEventListener('click', (ev) => {
     if (typeof PoroReplayMarks === 'undefined') return;
-    const ctx = window.__poroReviewCtx;
-    if (!ctx || !ctx.gameId) return;
-    const rect = _cv.getBoundingClientRect();
-    const ratio = rect.width ? Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) : 0;
-    const totalSec = Number(norm.gameDuration) || 0;
-    const minute = Math.max(0, Math.round(ratio * totalSec / 60));
-    PoroReplayMarks.add(ctx.gameId, ctx.platformId, minute, '');
-    if (typeof toolMsg === 'function') toolMsg(`已加回放书签：第 ${minute} 分钟`);
+    if (!current() || !_cv.isConnected) return;
+    _cv.__poroTlPaint?.();
+    const minute = _cv.__poroMinuteAt?.(ev.clientX);
+    if (minute == null) {
+      if (typeof toolMsg === 'function') toolMsg('时间线不完整，无法定位书签');
+      return;
+    }
+    const platform = gamePlatformId || norm.platformId || '';
+    const existing = PoroReplayMarks.find(gameId, platform, minute);
+    if (!existing) {
+      PoroReplayMarks.add(gameId, platform, minute, '');
+      PoroReplayMarks.render();
+    }
+    const label = String(minute).padStart(2, '0') + ':00';
+    if (existing && window.PoroMomentStudio?.(String(gameId), platform.toUpperCase(), minute * 60)) return;
+    if (typeof toolMsg === 'function') toolMsg((existing ? '已有回放书签 · ' : '已加回放书签 · ') + label);
   });
   const _markBtn = body.querySelector('.rv-mark-btn');
-  if (_markBtn) _markBtn.addEventListener('click', () => { if (typeof markCurrentReview === 'function') markCurrentReview(); });
+  if (_markBtn) _markBtn.addEventListener('click', () => { if (current() && typeof markCurrentReview === 'function') markCurrentReview(); });
+  if (!personal) return;
   // 重复失误: 本局最该改的一件事。判定与累计全在本地 (repeat-mistakes.js), AI 不参与,
   // 所以没配 AI 也有; 文案只报数字与"近 10 局第 N 次", 不打分、不预测。
   try {
@@ -250,7 +284,7 @@ async function renderGameReview(norm, gameId, detail, gamePlatformId) {
     body.querySelector('.rv-ai-btn').textContent = '重新生成';
   }
   body.querySelector('.rv-ai-btn').addEventListener('click', (ev) => {
-    runAiReview(ev.target, norm, chart, gameId);
+    if (current()) runAiReview(ev.currentTarget, norm, chart, gameId);
   });
 }
 // 复盘里"我"是谁: 与 buildPoroRating 同一口径
@@ -268,25 +302,20 @@ function reviewOwnerPuuid() {
 function buildMistakeCard(norm, gameId) {
   if (typeof window === 'undefined' || !window.PoroMistakes || !norm) return '';
   const self = reviewOwnerPuuid();
-  if (!self) return '';
+  if (!self || !reviewAllowsPersonal(norm, gameId)) return '';
   const M = window.PoroMistakes;
+  const { rows } = M.recordGames([norm], self);
   const found = M.detect(norm, self, { requireDuration: true });
   const primary = M.primaryOf(found);
   if (!primary) return '';
   // 记账 (幂等, 首页也会记一遍) + 取"同一模式下近 10 局第 N 次"
   let summary = null;
   try {
-    const gid = gameId || norm.gid || 0;
-    let rows = M.readLedger();
-    if (gid) {
-      rows = M.mergeLedger(rows, gid, found.map(x => x.key), Number(norm.time) || Date.now(), M.MAX_GAMES, primary.mode);
-      M.writeLedger(rows);
-    }
     // 必须限定同一模式: 峡谷死 8 次和海斗死 12 次不是同一件事, 混着数会给出假的"第 N 次"
     summary = (M.summarize(rows, { mode: primary.mode }) || []).find(r => r.key === primary.key) || null;
   } catch (e) {}
   const nth = summary && summary.count > 1
-    ? `<em>${escapeHtml(primary.modeLabel)}模式下, 近 ${summary.window} 局第 ${summary.count} 次${summary.status === 'habit' ? '，已经算习惯' : ''}</em>`
+    ? `<em>${escapeHtml(primary.modeLabel)} · 近 ${summary.window} 局出现 ${summary.count} 次</em>`
     : '';
   return `<div class="rv-mistake">
       <div class="rv-mistake-head"><b>本局最该改的一件事</b><span>${escapeHtml(primary.modeLabel)} · ${escapeHtml(primary.label)}</span></div>
@@ -304,7 +333,8 @@ function buildTimelineData(frames, pidTeam, pidPuuid) {
   const objectives = { baron: [], dragon: [], elder: [], herald: [], towers: { 100: 0, 200: 0 }, inhibitors: { 100: 0, 200: 0 } };
   let firstBloodTeam = null;
   for (const fr of frames) {
-    const tMin = (fr.timestamp || 0) / 60000;
+    const tMin = fr.timestamp != null && String(fr.timestamp).trim() ? Number(fr.timestamp) / 60000 : NaN;
+    if (!Number.isFinite(tMin) || tMin < 0) continue;
     let g100 = 0, g200 = 0;
     const pf = fr.participantFrames || {};
     for (const key of Object.keys(pf)) {
@@ -455,14 +485,25 @@ function drawTimelineChart(chart) {
       const padL = 8, padR = 8, padT = 16, padB = 16;
       const diffs = chart.diffs || [];
       if (!diffs.length) return false;
-      const tMax = Math.max(1, diffs[diffs.length - 1].t);
+      // 和绘图共用最后一个采样点、两边留白及 CSS 宽度，兼容 DPI 和缩放。
+      const end = diffs[diffs.length - 1].t;
+      const tMax = Math.max(1, end);
+      const axisWidth = W - padL - padR;
+      const reliable = diffs.length > 1 && diffs[0].t < end && diffs.every((d, i) =>
+        Number.isFinite(d.t) && d.t >= 0 && (!i || d.t >= diffs[i - 1].t));
+      canvas.__poroMinuteAt = clientX => {
+        const r = canvas.getBoundingClientRect();
+        if (!(r.width > 0 && axisWidth > 0 && Number.isFinite(clientX) && Number.isFinite(r.left) && reliable)) return null;
+        const t = ((clientX - r.left) * W / r.width - padL) * tMax / axisWidth;
+        return Math.max(0, Math.round(Math.min(t, end)));
+      };
       // y 轴贴合实际差值, 上下各留 8%; 跨度下限 5000 (即 ±2500 经济) 防止把细微波动画成悬崖
       let lo = 0, hi = 0;
       for (const d of diffs) { if (d.diff < lo) lo = d.diff; if (d.diff > hi) hi = d.diff; }
       const span = Math.max(5000, (hi - lo) * 1.16);
       const mid = (hi + lo) / 2;
       const yLo = mid - span / 2, yHi = mid + span / 2;
-      const x = t => padL + (t / tMax) * (W - padL - padR);
+      const x = t => padL + (t / tMax) * axisWidth;
       const y = v => padT + (1 - (v - yLo) / (yHi - yLo)) * (H - padT - padB);
       const css = getComputedStyle(document.body);
       const cText = css.getPropertyValue('--text-muted').trim() || '#888';
@@ -652,14 +693,9 @@ function setAiReviewStyle(v) {
   }
 }
 // 缓存按风格分开: 换风格后点开旧对局不会看到上一种口吻的旧文本。
-// 账号作用域插在 aiReview: 之后, 使成长页能用 accountKeyPrefix('aiReview') 精确扫描
-// 当前账号的复盘; 国服走原格式(读得到历史复盘), 外服各账号互不干扰。
 function aiReviewCacheKey(gameId, style) {
-  const scope = (typeof currentAccountScope === 'function') ? currentAccountScope() : '';
-  // 与 growth.js 的 accountKeyPrefix('aiReview:') 拼接规则一致:
-  // 国服 scope='' -> 'aiReview:<gameId>...'(历史格式, 读得到旧复盘);
-  // 外服 -> 'aiReview:@JP1:xxx:<gameId>...'。
-  return 'aiReview:' + (scope ? scope + ':' : '') + String(gameId || 'unknown') + '.t' + (style || currentAiReviewStyle()) + '.' + AI_PROMPT_VER;
+  const prefix = accountKeyPrefix('aiReview:');
+  return prefix && gameId ? prefix + gameId + '.t' + (style || currentAiReviewStyle()) + '.' + AI_PROMPT_VER : null;
 }
 function readAiReviewCache(gameId, style) {
   try { const raw = storeGet(aiReviewCacheKey(gameId, style)); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
@@ -709,8 +745,15 @@ function renderAiReviewText(out, value, cached, styleKey, at) {
   }
 }
 async function runAiReview(btn, norm, chart, gameId) {
+  if (!reviewAllowsPersonal(norm, gameId)) return;
   const out = btn.parentElement.querySelector('.rv-ai-out');
   const styleKey = currentAiReviewStyle();
+  const key = aiReviewCacheKey(gameId, styleKey);
+  const seq = _reviewSeq;
+  const sameView = reviewViewCurrent();
+  const current = () => btn.isConnected !== false && seq === _reviewSeq && sameView()
+    && reviewAllowsPersonal(norm, gameId) && aiReviewCacheKey(gameId, styleKey) === key;
+  if (!key || !current()) return;
   btn.disabled = true;
   btn.textContent = 'AI 分析中...';
   out.innerHTML = '<div class="rv-ai-loading"><i></i><i></i><i></i><span>正在读这一局的数据…</span></div>';
@@ -738,6 +781,7 @@ async function runAiReview(btn, norm, chart, gameId) {
       if (!goldCurve.length || goldCurve[goldCurve.length - 1].分钟 !== m) goldCurve.push({ 分钟: m, 蓝方经济差: Math.round(d.diff) });
     }
     const userContent = JSON.stringify({
+      本人编号: 'P' + (norm.participants.findIndex(p => p.puuid === reviewOwnerPuuid()) + 1),
       模式: norm.mode, 时长秒: norm.dur, 时间线: goldCurve.filter((_, i) => i % 2 === 0),
       目标物: !aramMode && chart.objectives ? {
         推塔: chart.objectives.towers, 小龙: chart.objectives.dragon.length, 大龙: chart.objectives.baron.length
@@ -754,25 +798,29 @@ async function runAiReview(btn, norm, chart, gameId) {
       { role: 'user', content: userContent }
     ];
     const resp = await lolAPI.aiChat(messages);
+    if (!current()) return;
     if (resp.__error) {
       out.innerHTML = '<div class="rv-ai-err">' + escapeHtml(resp.__error) + '</div>';
     } else {
-      // 部分推理模型 (deepseek-r1 风格) 会把结果放在 reasoning_content 而 content 为空;
-      // 同时 content 可能只有空白/换行 → 经 split/filter 后变空 (用户看不到任何东西)
       const m = resp.choices?.[0]?.message || {};
-      let text = (m.content || '').trim() || (m.reasoning_content || '').trim();
-      if (!text) text = '(空响应: 模型未返回文本)';
+      let text = typeof m.content === 'string' ? m.content.trim() : '';
+      if (!PoroGrowth.validReview(text)) {
+        out.textContent = '模型未返回复盘内容，已保留原记录。';
+        return;
+      }
       // 把 {{Pn}} 换成英雄名后再入库: 缓存里存的是最终文本, 换风格重看不会再问一次模型
       text = (window.PoroAiMd && window.PoroAiMd.fillPlayers) ? window.PoroAiMd.fillPlayers(text, roster) : text;
       const at = Date.now();
-      storeSet(aiReviewCacheKey(gameId, styleKey), JSON.stringify({ text, style: styleKey, generatedAt: at }));
+      storeSet(key, JSON.stringify({ text, style: styleKey, generatedAt: at }));
       renderAiReviewText(out, text, false, styleKey, at);
     }
   } catch (e) {
-    out.innerHTML = '<div class="rv-ai-err">AI 请求失败: ' + escapeHtml(e.message) + '</div>';
+    if (current()) out.innerHTML = '<div class="rv-ai-err">AI 请求失败: ' + escapeHtml(e.message) + '</div>';
   } finally {
-    btn.disabled = false;
-    btn.textContent = readAiReviewCache(gameId, styleKey)?.text ? '重新生成' : 'AI 复盘';
+    if (current()) {
+      btn.disabled = false;
+      btn.textContent = readAiReviewCache(gameId, styleKey)?.text ? '重新生成' : 'AI 复盘';
+    }
   }
 }
 // AI 配置保存 (userData/ai.json, OpenAI 兼容接口)

@@ -17,7 +17,7 @@ const css = fs.readFileSync('renderer/css/extras.css', 'utf8').replace(/\r\n/g, 
 
 const a = src.indexOf('function drawTimelineChart(chart) {');
 assert.ok(a > 0, '应能定位 drawTimelineChart');
-const b = src.indexOf('\n', src.indexOf('function fmtGoldShort(v)') + 1);
+const b = src.indexOf('\n}', src.indexOf('function hexA(color, alpha)')) + 2;
 assert.ok(b > a, '应能定位 drawTimelineChart 结尾');
 const chartSrc = src.slice(a, b);
 
@@ -49,7 +49,7 @@ ok('y 轴贴合数据(扫 lo/hi), 但强制最小跨度 5000 防止夸大细微�
 });
 
 ok('零轴越界时不画(贴合数据后 0 可能落在图外)', () => {
-  assert.ok(/if \(yLo < 0 && yHi > 0\)/.test(chartSrc));
+  assert.ok(chartSrc.includes('const zeroInView = yLo < 0 && yHi > 0;') && chartSrc.includes('if (zeroInView)'));
 });
 
 ok('paint 挂到 canvas 上, 供 tab 切换与窗口缩放补画', () => {
@@ -141,6 +141,20 @@ ok('窄窗口仍保底 180px 高, 宽窗口封顶 300px', () => {
 
 ok('canvas 仍是 .rv-canvas(宽度 100%), 不改成固定像素', () => {
   assert.ok(/\.rv-canvas\s*\{[^}]*width:\s*100%/.test(css), '宽度仍由容器决定');
+});
+
+ok('曲线时间轴保留边距，窗口、缩放和 DPI 变化不偏移', () => {
+  const { canvas, context } = makeEnv(940);
+  context.drawTimelineChart({diffs:[{t:0,diff:0},{t:30,diff:1}]})(canvas);
+  for (const [width,scale,dpr] of [[940,1,2],[480,1.25,1],[1080,0.8,1.5]]) {
+    context.window.devicePixelRatio=dpr;
+    canvas.clientWidth=width;
+    canvas.getBoundingClientRect=()=>({left:83,width:width*scale});
+    canvas.__poroTlPaint();
+    for (const m of [0,5,15,25,30]) assert.strictEqual(canvas.__poroMinuteAt(83+scale*(8+(width-16)*m/30)),m);
+  }
+  context.drawTimelineChart({diffs:[{t:0,diff:0}]})(canvas);
+  assert.strictEqual(canvas.__poroMinuteAt(100),null);
 });
 
 console.log('\n' + pass + ' passed');

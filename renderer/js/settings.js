@@ -78,12 +78,13 @@ async function toggleGsLock(on) {
 }
 
 function scheduleLockedGameSettingsVerification(phase) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   gsVerifyTimers.forEach(clearTimeout);
   gsVerifyTimers = [1800, 6500].map(delay => setTimeout(async () => {
-    if (complianceOn || storeGet('gsLockOn') !== '1' || !['ChampSelect', 'GameStart', 'InProgress'].includes(window._gameflowPhase)) return;
+    if (!validAction() || storeGet('gsLockOn') !== '1' || !['ChampSelect', 'GameStart', 'InProgress'].includes(window._gameflowPhase)) return;
     try {
       const check = await lolAPI.verifyFullGameSettings();
-      if (check?.mismatchCount > 0) {
+      if (validAction() && check?.mismatchCount > 0) {
         gsAppliedPhase = null;
         try { lolAPI.debugLog(`[GS LOCK] drift=${check.mismatchCount} phase=${phase || ''}; reapplying`); } catch (e) {}
         await applyLockedGameSettings((phase || window._gameflowPhase || 'verify') + ':校验恢复');
@@ -93,6 +94,7 @@ function scheduleLockedGameSettingsVerification(phase) {
 }
 
 async function applyLockedGameSettings(phase) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (complianceOn) return;
   if (gsApplyInFlight) return;
   gsApplyInFlight = true;
@@ -107,10 +109,13 @@ async function applyLockedGameSettings(phase) {
       fullStatus = await lolAPI.captureFullGameSettings();
       if (!fullStatus?.ok) throw new Error(fullStatus?.error || '完整设置快照创建失败');
     }
+    if (!validAction()) return;
     const fullResult = await lolAPI.applyFullGameSettings();
     if (!fullResult?.ok || (fullResult?.mismatchCount ?? 0) > 0) throw new Error(fullResult?.error || `完整配置仍有 ${fullResult?.mismatchCount ?? '?'} 项未恢复`);
+    if (!validAction()) return;
     const result = await lolAPI.lcuRequest("PATCH", "/lol-game-settings/v1/game-settings", gs);
     if (!result || result.__error) throw new Error(result?.__error || '客户端未确认设置更新');
+    if (!validAction()) return;
     const mismatches = [];
     for (const [group, values] of Object.entries(gs)) {
       if (!values || typeof values !== 'object') continue;
@@ -170,8 +175,10 @@ function toggleAutoRune(on) {
 let _autoRuneAppliedFor = 0;
 let _autoRuneInFlight = 0;
 async function doAutoRune(championId, champSession) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (!autoRuneEnabled || !lcuConnected || !championId || complianceOn) return;
   await window.refreshAutomationModeContext?.();
+  if (!validAction()) return;
   if (window.automationModeAllows && !window.automationModeAllows('autoRuneToggle')) return;
   if (_autoRuneAppliedFor === championId || _autoRuneInFlight === championId) return;
   // 选人事件很密集: 同一英雄的配置还在进行时不重复触发
@@ -181,6 +188,7 @@ async function doAutoRune(championId, champSession) {
   finally { if (_autoRuneInFlight === championId) _autoRuneInFlight = 0; }
 }
 async function doAutoRuneInner(championId, champSession) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   // 静态英雄表可能在选人时还没加载完 (champNumMap 初始为 null), 不能在这里抛 TypeError
   if (typeof ensureChampMap === 'function') ensureChampMap();
   const champName = champNumMap?.[String(championId)]?.name || championId;
@@ -190,8 +198,10 @@ async function doAutoRuneInner(championId, champSession) {
     remembered = typeof applyRememberedRune === 'function' && !!(await applyRememberedRune(championId, null));
   } catch (e) {}
   // 2) OP.GG 推荐: 符文 (有记忆时跳过) / 召唤师技能 / 装备方案, 见 opgg-loadout.js
+  if (!validAction()) return;
   let opgg = { runesApplied: false, done: [], failed: [] };
   try { opgg = await applyOpggLoadout(championId, champSession, { skipRunes: remembered }); } catch (e) { opgg.failed.push(e.message); }
+  if (!validAction()) return;
   if (remembered || opgg.runesApplied || opgg.done.length) {
     _autoRuneAppliedFor = championId;
     const parts = (remembered ? ['记忆符文页'] : []).concat(opgg.done.map(x => 'OP.GG ' + x));
@@ -218,6 +228,7 @@ async function doAutoRuneInner(championId, champSession) {
     if (!mainTree) return;
     const selectedPerks = mainTree.slots.map(slot => slot.runes[0].id);
     const subIdx = (championId + 1) % runes.length;
+    if (!validAction()) return;
     const putRes = await lolAPI.lcuRequest('PUT', `/lol-perks/v1/pages/${autoPage.id}`, {
       name: 'Auto',
       primaryStyleId: mainStyleId,

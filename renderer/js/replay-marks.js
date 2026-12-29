@@ -35,16 +35,24 @@
     try { storeSet(key(), JSON.stringify(list.slice(0, MAX))); } catch (e) {}
   }
 
+  const matches = (x, gameId, platform, minute) => x && String(x.gameId) === String(gameId)
+    && (platform == null || !x.platformId || !platform || String(x.platformId).toUpperCase() === String(platform).toUpperCase())
+    && Math.round(Number(x.minute)) === Math.round(Number(minute));
+  function find(gameId, platform, minute) { return read().find(x => matches(x, gameId, platform, minute)); }
+
   // 纯函数, 便于断言: 去重 (同局同分钟只留一条) + 新在前
   function merge(list, item) {
     const arr = (Array.isArray(list) ? list : []).filter(x => x && x.gameId);
     // 没有 gameId 的条目不是书签 (可能是"还没打开过复盘"时点到的), 直接不动列表
     if (!item || !item.gameId) return arr;
     const gid = String(item.gameId);
-    const minute = Math.max(0, Math.round(Number(item.minute) || 0));
-    const idx = arr.findIndex(x => String(x.gameId) === gid && Math.round(Number(x.minute) || 0) === minute);
+    if (!Number.isFinite(Number(item.minute)) || Number(item.minute) < 0) return arr;
+    const minute = Math.round(Number(item.minute));
+    const old = arr.find(x => matches(x, gid, item.platformId, minute));
+    // 添加操作只定位已有记录。显式编辑才能修改或清空备注。
+    if (old) return arr;
     const rec = { gameId: gid, platformId: item.platformId || '', minute, note: String(item.note || '').slice(0, 120), at: item.at || Date.now() };
-    if (idx >= 0) arr[idx] = rec; else arr.unshift(rec);
+    arr.unshift(rec);
     return arr.slice(0, MAX);
   }
 
@@ -55,14 +63,12 @@
     return list;
   }
 
-  function remove(gameId, minute) {
-    const gid = String(gameId);
-    write(read().filter(x => !(String(x.gameId) === gid && Math.round(Number(x.minute) || 0) === Math.round(Number(minute) || 0))));
+  function remove(gameId, minute, platform) {
+    write(read().filter(x => !matches(x, gameId, platform, minute)));
   }
 
-  function note(gameId, minute, text) {
-    const gid = String(gameId);
-    const list = read().map(x => (String(x.gameId) === gid && Math.round(Number(x.minute) || 0) === Math.round(Number(minute) || 0))
+  function note(gameId, minute, text, platform) {
+    const list = read().map(x => matches(x, gameId, platform, minute)
       ? Object.assign({}, x, { note: String(text || '').slice(0, 120) }) : x);
     write(list);
   }
@@ -73,12 +79,12 @@
       return `<div class="rm-empty">还没有书签。打开一局的复盘后点「收藏这一局」，或在下方手动加一条。</div>`;
     }
     const rows = list.slice(0, 30).map(m => `<div class="rm-item">
-      <span class="rm-min">${m.minute ? m.minute + "'" : '—'}</span>
+      <span class="rm-min">${Number.isFinite(Number(m.minute)) ? String(Math.round(m.minute)).padStart(2,'0') + ':00' : '—'}</span>
       <span class="rm-gid">#${esc(m.gameId)}</span>
       <input class="rm-note" value="${esc(m.note)}" placeholder="记一句：这波为什么不该打"
-        onchange="editReplayMarkNote(${Number(m.gameId) || 0},${Number(m.minute) || 0},this.value)">
+        onchange="editReplayMarkNote(${Number(m.gameId) || 0},${Number(m.minute) || 0},this.value,${arg(m.platformId)})">
       <button class="btn-secondary" onclick="openReplayMark(${Number(m.gameId) || 0},${arg(m.platformId || '')})">看回放</button>
-      <button class="btn-secondary" onclick="dropReplayMark(${Number(m.gameId) || 0},${Number(m.minute) || 0})">删</button>
+      <button class="btn-secondary" onclick="dropReplayMark(${Number(m.gameId) || 0},${Number(m.minute) || 0},${arg(m.platformId)})">删</button>
     </div>`).join('');
     return `<div class="rm-head"><b>回放书签</b><span>${list.length} 条 · 本机保存</span>
       <span class="rm-add"><input id="rmNewMinute" class="rm-min" placeholder="分钟" style="width:56px">
@@ -107,7 +113,16 @@
     const noteEl = document.getElementById('rmNewNote');
     const ctx = window.__poroReviewCtx;
     if (!ctx || !ctx.gameId) { if (typeof toolMsg === 'function') toolMsg('先打开一局的复盘，才知道要记哪一局'); return; }
-    add(ctx.gameId, ctx.platformId, Number(minEl && minEl.value) || 0, noteEl && noteEl.value);
+    const minute = Number(minEl?.value);
+    if (!minEl?.value.trim() || !Number.isFinite(minute) || minute < 0) {
+      if (typeof toolMsg === 'function') toolMsg('请输入有效的分钟数');
+      return;
+    }
+    if (find(ctx.gameId, ctx.platformId, minute)) {
+      if (typeof toolMsg === 'function') toolMsg('这条书签已存在，可在列表中编辑备注');
+      return;
+    }
+    add(ctx.gameId, ctx.platformId, minute, noteEl && noteEl.value);
     if (noteEl) noteEl.value = '';
     if (minEl) minEl.value = '';
     render();
@@ -118,5 +133,5 @@
     else if (typeof toolMsg === 'function') toolMsg('回放模块未加载');
   }
 
-  return { read, merge, add, remove, note, html, render, markCurrent, addManual, open, MAX };
+  return { read, find, merge, add, remove, note, html, render, markCurrent, addManual, open, MAX };
 });

@@ -38,7 +38,7 @@ assert.ok(cssV4.indexOf('24. 指标标签全展示') > cssV4.indexOf('22. 玩家
   '§24 应位于 §22 之后 (源顺序覆盖更早的密度规则)');
 
 // ---------- 4. app.js: switchPage('live') 补对齐的钩子仍在 (切页立即对齐战绩行) ----------
-assert.ok(appSrc.includes('if (page === "live" && typeof scheduleLiveRowAlignment === "function") scheduleLiveRowAlignment();'),
+assert.ok(/if \(page === "live"\) \{\s*if \(typeof scheduleLiveRowAlignment === "function"\) scheduleLiveRowAlignment\(\);/.test(appSrc),
   'switchPage 切回实时页应立即补一次对齐 (1.5.137 行为不回退)');
 
 // ---------- 5. 动态验证: vm 执行 live.js, fitLiveMetricRows 可调用且不改 DOM ----------

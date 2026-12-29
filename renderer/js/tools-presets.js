@@ -84,21 +84,44 @@
     if (!preset) return false;
     const s = preset.settings || {};
 
-    // 切出合规模式必须在写入类开关之前完成，否则 guardAutomation() 会拦截后续开启。
-    if (s.compliance === false) setToggle('complianceToggle', false);
-
+    // 在派发任何变更事件之前确认。取消时连非写入类控件也保持不变。
+    const leaving = s.compliance === false && getEl('complianceToggle')?.checked;
+    if (leaving && typeof toggleCompliance === 'function') {
+      if (!toggleCompliance(false, s)) return false;
+    } else if (leaving) setToggle('complianceToggle', false);
+    if (s.compliance === true) setToggle('complianceToggle', true);
+    if (!!getEl('complianceToggle')?.checked !== s.compliance) return false;
+    const names = { bpOverlayToggle: '选人助手', premadeNotifyToggle: '组队提示', benchOverlayToggle: '备战浮窗' };
+    const enabled = [], skipped = [], disabled = [];
     for (const [id, val] of Object.entries(s)) {
       if (id === 'compliance') continue;
       setToggle(id, val);
+      const el = getEl(id);
+      const name = root.automationLabel?.(id) || names[id] || id;
+      const paused = root.getAutomationModeContext?.().known && root.automationModeAllows?.(id) === false;
+      if (!el || el.disabled || !!el.checked !== val || (val && paused)) skipped.push(name);
+      else (val ? enabled : disabled).push(name);
     }
-
-    if (s.compliance === true) setToggle('complianceToggle', true);
-
+    if (leaving && typeof clientPreferences === 'function') {
+      for (const [id, on] of Object.entries(clientPreferences())) {
+        if (!on || Object.hasOwn(s, id)) continue;
+        if (id === 'gtAutoMineToggle' && !getEl('gameTranslateToggle')?.checked) continue;
+        if (id === 'autoReturnQueueToggle' && !getEl('autoReturnLobbyToggle')?.checked) continue;
+        const name = root.automationLabel?.(id) || ({ autoReturnQueueToggle: '自动排队', gtAutoMineToggle: '自动发送译文' })[id];
+        if (!name) continue;
+        const modeKey = id === 'autoReturnQueueToggle' ? 'autoReturnLobbyToggle' : id;
+        const paused = root.getAutomationModeContext?.().known && root.automationModeAllows?.(modeKey) === false;
+        (paused ? skipped : enabled).push(name);
+      }
+    }
     syncActivePreset();
     try { if (typeof window.refreshToolsOverview === 'function') window.refreshToolsOverview(); } catch (e) {}
     try {
       if (typeof toolMsg === 'function') {
-        toolMsg(`已应用「${preset.label}」预设：${preset.hint}`);
+        const result = [`已应用「${preset.label}」`, '已开启 ' + (enabled.join('、') || '无')];
+        if (disabled.length) result.push('已关闭 ' + disabled.join('、'));
+        result.push('跳过或暂停 ' + (skipped.join('、') || '无'));
+        toolMsg(result.join(' · '));
       }
     } catch (e) {}
     return true;

@@ -1,5 +1,5 @@
 'use strict';
-// 个人反制矩阵: 只吃完整 10 人战绩, 小样本不给定论, 平滑到自己的英雄基线。
+// 个人反制矩阵: 完整 10 人战绩才推断分路, 小样本不给定论, 平滑到自己的英雄基线。
 const assert = require('assert');
 const c = require('./renderer/js/counter-matrix.js');
 
@@ -63,7 +63,8 @@ assert.ok(s.best[0].n >= c.MIN_GAMES);
 
 // ⑤ 面板能渲染, 且写明口径
 const html = c.panelHtml(map, { myChamp: 103 }, id => '英雄' + id);
-assert.ok(html.includes('好打'));
+assert.ok(html.includes('同路对位') && html.includes('敌方阵容出现'));
+assert.ok(!html.includes('好打'), '整局胜负不代表对线胜负');
 assert.ok(html.includes('贝叶斯平滑'));
 assert.ok(c.panelHtml(bad, {}, id => id).includes('还没有可用的对位数据'));
 

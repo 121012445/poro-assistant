@@ -39,12 +39,9 @@
     const status = String($('#lcuStatusText')?.textContent || '');
     const connected = status.includes('已连接');
     const checking = status.includes('检测中');
-    const active = typeof window.getActiveAutomationCount === 'function'
-      ? Number(window.getActiveAutomationCount()) || 0 : 0;
-    const mode = window.getAutomationModeContext?.();
     const state = phase === 'InProgress' ? 'live' : connected ? 'online' : checking ? 'checking' : 'offline';
     const statusText = connected ? '客户端已连接' : checking ? '正在检测客户端' : '客户端未连接';
-    const activeText = active ? `${active} 项自动化运行${mode?.known ? ` · ${mode.label}` : ''}` : '暂无自动化运行';
+    const activeText = window.getAutomationSummary?.().text || '未开启';
     return { phase, title: known[0], detail: known[1], page: known[2], action: known[3], state, statusText, activeText };
   }
 

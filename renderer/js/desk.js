@@ -44,20 +44,24 @@
    }catch{throw Error('本机记录无法读取，请检查存储空间后重试。')}
  }
  function save(ctx,kind,data){
+   if(!ctx.region||!valid(ctx))return false
    try{localStorage.setItem(memKey(ctx,kind),JSON.stringify(data));return true}
    catch{msg('本机记录未能保存，请检查可用存储空间。',true);return false}
  }
  const snapshot=()=>window.poroSession?.snapshot?.()||{}
  function identity(){
    const s=snapshot(),me=s.accountPuuid||window._myPuuid||''
-   const region=s.platformId||(typeof cachedPlatformId==='string'?cachedPlatformId:'')||''
+   const region=s.platformId||''
    return {me,region:String(region).toUpperCase(),generation:s.generation}
  }
  let ctx=null,watch,accept=null
  const waits=new Map()
  function same(c){
    const v=identity()
-   return !!c&&v.me===c.me&&c.region===v.region&&v.generation===c.generation&&(!window._myPuuid||window._myPuuid===c.me)
+   if(!c||v.generation!==c.generation)return false
+   // 仅允许首次补齐身份，已确认过的账号和区服必须始终一致。
+   if(c.awaitingLogin&&!c.me)return true
+   return v.me===c.me&&(c.region===v.region||(!c.region&&c.awaitingRegion))&&(!window._myPuuid||window._myPuuid===c.me)
  }
  const valid=c=>ctx===c&&dialog.open&&same(c)
  const allowed=()=>typeof complianceOn!=='undefined'&&!complianceOn
@@ -90,12 +94,12 @@
    return /^[\u3400-\u9fff]/.test(s)&&s.length<90?s:'暂时无法完成，请检查客户端连接并刷新。'
  }
  function connect(c){
-   return S.create({api:window.lolAPI,scope:c,active:()=>valid(c)&&!c.cancel,allowed:()=>allowed()&&!c.stop,
+   return S.create({api:window.lolAPI,scope:c,active:()=>valid(c)&&!c.cancel,allowed:()=>!!c.region&&allowed()&&!c.stop&&c.validAction?.(),
      useSgp:typeof isTencentPlatform==='function'&&isTencentPlatform(c.region)})
  }
  function remember(c){return new Map(read(c,'friends').filter(v=>Array.isArray(v)&&v.length===2))}
  function pals(c,data=c.data){
-   const games=typeof homeGamesOwner!=='undefined'&&homeGamesOwner===c.me&&typeof homeGamesData!=='undefined'?homeGamesData:[]
+   const games=typeof homeGamesOwner!=='undefined'&&homeGamesOwner===c.me&&typeof homeGamesData!=='undefined'?homeGamesData.filter(g=>g.platformId===c.region):[]
    return M.friends(data.list,data.groups,data.dates,M.shared(games,c.me),remember(c),c.last,window.PoroFriends.profileId)
  }
  function badge(c){
@@ -112,14 +116,30 @@
  let badgeOwner=null
  function renderNav(c){
    $('#dk-title').textContent=nav[c.page]
-   $('#dk-who').textContent=c.account?`${allowed()?'':'只读 · '}${c.account} · ${c.region}`:''
+   $('#dk-who').textContent=c.account?`${allowed()?'':'只读 · '}${c.account} · ${c.region||'正在同步大区'}`:''
+ }
+ // 等待客户端补齐当前账号或大区时只恢复查询。始终用全新的上下文，清空操作和勾选。
+ function watchIdentity(){
+   const c=ctx
+   if(!c)return
+   if(!same(c)){close(true);badge(null);waits.clear();window.showToast?.('账号或对局改变，已关闭工具。','negative');return}
+   if(c.busy||c.cancel||c.writing||prompt.open||(!c.awaitingLogin&&!c.awaitingRegion))return
+   const v=identity()
+   if((c.awaitingLogin&&v.me)||(c.awaitingRegion&&v.region))return open(c.requested)
+   if(!c.timedOut&&Date.now()>=c.deadline){
+     // 超时只显示重试入口。之后首次补齐资料仍在原窗口继续查询。
+     c.timedOut=true
+     msg(c.me?'大区暂未同步，可重新读取。':'尚未识别登录账号，可重新读取。',true)
+     foot(button('refresh','重新读取','primary'))
+   }
  }
  async function open(key){
    if(ctx?.writing||prompt.open)return
    const ident=identity(),old=ctx
    const stage=key==='waiting'?'friends':key==='records'?'rewards':key==='shards'?'boxes':key
    if(!Object.hasOwn(nav,stage))return
-   const c=ctx={...ident,page:stage,account:'',busy:false,writing:false,cancel:false,stop:false,chosen:new Set(),
+   const c=ctx={...ident,page:stage,requested:key,account:'',busy:false,writing:false,cancel:false,stop:false,chosen:new Set(),
+     awaitingLogin:!ident.me,awaitingRegion:!ident.region,deadline:Date.now()+20000,
      last:same(old)?old.last:new Map(),days:old?.days||90,query:'',group:'',filter:key==='waiting'?'playing':'all',
      manage:false,focusKey:'',drafts:new Map(),savedView:null,
      rewardTab:key==='records'?'records':'all',lootTab:key==='shards'?'shard':'box',keep:true,
@@ -130,17 +150,44 @@
    body().classList.remove('pf-social')
    if(!dialog.open)dialog.showModal()
    clearInterval(watch)
-   watch=setInterval(()=>{if(ctx&&!same(ctx)){close(true);badge(null);waits.clear();window.showToast?.('账号或对局改变，已关闭工具。','negative')}},600)
+   watch=setInterval(watchIdentity,600)
    renderNav(c);busy(c,true);$('#dk-intro').innerHTML='';body().innerHTML=blank('正在读取'+nav[stage]+'…');msg('')
    try{
-     if(!c.me||!c.region||!M.id(c.me))throw Error('请先登录客户端，等首页识别当前账号和大区后刷新。')
+     if(!c.me||!M.id(c.me)){
+       const st=await window.lolAPI.lcuStatus?.().catch(()=>null)
+       if(!valid(c))return
+       if(identity().me&&identity().me!==c.me)return open(key)
+       if(st?.connected&&M.id(st.summoner?.puuid)&&typeof syncLoginIdentity==='function'){
+         syncLoginIdentity(st.summoner)
+         if(identity().me)return open(key)
+       }
+       throw Error(st?.connected?'已连接，正在同步登录资料…':'尚未连接游戏客户端，请登录后重新读取。')
+     }
      c.service=connect(c)
      const profile=await c.service.owner()
      c.account=String(profile.gameName||profile.displayName||profile.name||'当前玩家')+(profile.tagLine?'#'+profile.tagLine:'')
      if(!valid(c))return
      renderNav(c)
+     if(!c.region){
+       if(typeof getPlatformId==='function')getPlatformId(c.me).catch(()=>{})
+       if(stage!=='friends')throw Error('已连接，正在同步大区。同步后会继续查询。')
+     }
      if(stage==='rewards')c.history=read(c,'records')
-     if(stage==='friends'){c.data=await c.service.friendData();c.rows=pals(c)}
+     if(stage==='friends'){
+       c.data=await c.service.friendData(!c.region)
+       if(!valid(c))return
+       if(!c.region){
+         // 大区未确认时只显示客户端当前好友列表，不读取本机备注、同队战绩或提供操作入口。
+         const list=M.friends(c.data.list,[],[],new Map(),new Map(),new Map(),window.PoroFriends.profileId)
+         busy(c,false)
+         body().innerHTML=list.map(f=>'<div class="dk-row">'+person(f,f.state)+'</div>').join('')||blank('好友列表为空。')
+         foot(button('refresh','重新读取','primary'))
+         msg('已连接，正在同步大区。同步后可查看备注和同队记录。')
+         watchIdentity()
+         return
+       }
+       c.rows=pals(c)
+     }
      if(stage==='rewards'){
        const res=await c.service.rewards()
        c.rows=res.rows;c.bad=res.bad
@@ -227,7 +274,7 @@
    const oldScroll=$('.pf-friends')?.scrollTop||0
    const sel=c.visible.find(i=>c.rows[i].key===c.focusKey)??c.visible[0]
    const f=c.rows[sel]
-   if(!f){body().innerHTML=blank(c.filter==='playing'?'没有正在对局的好友，可切回「全部」。':'没有匹配的好友');friendFoot(c);return}
+   if(!f){body().innerHTML=blank(!c.rows.length?'好友列表为空。':c.filter==='playing'?'没有正在对局的好友，可切回「全部」。':'没有匹配的好友');friendFoot(c);return}
    c.focusKey=f.key
    const cards=c.visible.map(i=>{
      const r=c.rows[i]
@@ -454,11 +501,12 @@
    closePrompt()
    if(!valid(c)||c.busy)return
    if(!allowed()||!guardWrite('工具箱操作')){msg('合规模式下只能查看，未执行操作。',true);return}
+   c.validAction=typeof clientActionGuard==='function'?clientActionGuard():allowed
    c.stop=false;c.writing=true;busy(c,true)
    let note='',error=false
    try{note=await task(t=>{if(valid(c))msg(t)})}catch(e){note=detail(e);error=true}
    finally{
-     c.writing=false
+     c.writing=false;c.validAction=null
      if(valid(c)){
        busy(c,false)
        if(c.page==='boxes'&&!c.loot){

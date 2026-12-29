@@ -33,9 +33,7 @@
     const clientText = document.getElementById('lcuStatusText')?.textContent || '';
     const connected = clientText.includes('已连接');
     const currentPhase = window._gameflowPhase || '';
-    const active = typeof window.getActiveAutomationCount === 'function'
-      ? window.getActiveAutomationCount()
-      : 0;
+    const active = window.getAutomationSummary?.().text || '未开启';
     const modeContext = window.getAutomationModeContext?.();
     const sig = JSON.stringify([clientText,currentPhase,active,modeContext?.known,modeContext?.label,
       typeof complianceOn !== 'undefined' && complianceOn,window._poroCurrentDecision]);
@@ -43,7 +41,8 @@
     lastSignature = sig;
     client.textContent = connected ? '已连接' : (clientText.includes('检测中') ? '检测中…' : '未连接');
     phase.textContent = phaseText[currentPhase] || (currentPhase || '未进入对局');
-    automation.textContent = active ? `${active} 项运行中 · ${modeContext?.known ? modeContext.label : '当前模式'}` : '未开启';
+    automation.textContent = active;
+    automation.title = active;
     mode.textContent = typeof complianceOn !== 'undefined' && complianceOn ? '合规只读' : '标准模式';
     const step = workflow[currentPhase] || workflow.None;
     next.textContent = currentPhase === 'InProgress' && window._poroCurrentDecision

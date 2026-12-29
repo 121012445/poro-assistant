@@ -472,6 +472,8 @@ function hexFlowChampion(flow) {
 
 async function updateHexRecommendationContext(session, force = false) {
   // GameStart 后 champ-select session 会被删除，此时不能用空 session 清掉刚选定的英雄。
+  const generation = globalThis.window?.poroSession?.snapshot?.()?.generation;
+  if (session) globalThis.window?.PoroPractice?.selection(session, generation);
   const sessionChampionId = session ? hexSelectedChampion(session) : 0;
   if (session && sessionChampionId !== hexRecommendContext.champId) {
     hexRecommendContext.champId = sessionChampionId;
@@ -491,6 +493,9 @@ async function updateHexRecommendationContext(session, force = false) {
     const queueText = [mode, detail, queue.name, queue.shortName, flow?.gameData?.gameMode]
       .filter(Boolean).join(' ').toUpperCase();
     hexRecommendContext.queueId = queueId;
+    if (queueId && (!flow.phase || flow.phase === 'ChampSelect')) {
+      globalThis.window?.PoroPractice?.queue(queueId, generation);
+    }
     hexRecommendContext.isHex = queueId === 2400 || /(^|[^A-Z])(KIWI_JADE|JADE|ARAM MAYHEM|MAYHEM)([^A-Z]|$)/.test(queueText)
       || queueText.includes('海克斯') || queueText.includes('海斗');
     const flowChampionId = hexFlowChampion(flow);

@@ -166,6 +166,70 @@ function teamShareOf(participants, me, k, a, keys) {
 }
 // 每局 10 人、每条约十几 KB (近 10 场 + 30 场同队记录); 长时间挂着会一直累积, 只保留最近的
 const SGP_RECENT_CACHE_MAX = 300;
+
+// 实时概览、卡片和胜率角标共用已载入样本，不为补足场次额外请求。
+function liveResult(v) {
+  const key = String(v).trim().toLowerCase();
+  if (['win', 'true', '1'].includes(key)) return true;
+  if (['fail', 'loss', 'lose', 'false', '0'].includes(key)) return false;
+  return null;
+}
+
+function liveQueueLabel(id) {
+  if (!id) return '全部模式';
+  return (typeof QUEUE_NAMES !== 'undefined' && QUEUE_NAMES[id])
+    || ({ 420: '单双排', 440: '灵活组排', 450: '极地大乱斗', 2400: '海克斯大乱斗' })[id] || '队列 ' + id;
+}
+
+function liveQueueMetrics(p) {
+  const current = Number(window._poroLiveModeContext?.queueId);
+  const queueId = !p?.__idlePreview && Number.isInteger(current) && current > 0 ? current : 0;
+  const label = liveQueueLabel(queueId);
+  const raw = Array.isArray(p?.recent) ? p.recent : [];
+  const all = [];
+  for (const row of raw) {
+    if (!row || row.pendingSettlement || row.wasRemake || row.remake || row.winKnown === false || row.compareMissing?.includes('win')) continue;
+    const win = liveResult(row.win);
+    if (win !== null) all.push(row.win === win ? row : { ...row, win });
+  }
+  const games = queueId ? all.filter(g => +g.queueId === queueId) : all;
+  const n = games.length;
+  const wins = games.filter(r => liveResult(r.win)).length;
+  const allWins = all.filter(r => liveResult(r.win)).length;
+  const wr = n ? Math.round(wins * 100 / n) : null;
+  const complete = n && games.every(g => [g.k, g.d, g.a].every(v =>
+    v != null && v !== '' && Number.isFinite(+v) && +v >= 0));
+  const sum = key => games.reduce((total, g) => total + +g[key], 0);
+  const kda = complete ? ((sum('k') + sum('a')) / Math.max(1, sum('d'))).toFixed(1) : '--';
+  const empty = n ? '' : p?.recentFailed ? '查询失败' : all.length ? '本队列无样本'
+    : raw.length || p?.recentIncomplete ? '缺少胜负结果' : p?.recentSettled ? '暂无战绩' : '加载中';
+  const record = n ? `${wins} 胜 ${n - wins} 负` : empty;
+  const sample = n ? (n < 5 ? '样本少' : `${n} 场`) : empty;
+  const summary = label + ' · ' + record + (n && n < 5 ? ' · 样本少' : '');
+  const overall = all.length ? `全部模式 ${all.length} 场 · 胜率 ${Math.round(allWins * 100 / all.length)}%` : '';
+  const tone = n < 5 ? '' : wr >= 55 ? 'good' : wr <= 45 ? 'poor' : '';
+  const rateText = !n ? '--' : n < 5 ? '样本少' : wr + '%';
+  const rateClass = tone === 'good' ? 'positive' : tone === 'poor' ? 'negative' : 'neutral';
+  const title = queueId || n < 5 ? summary : label + ' · ' + liveRecordText(n, wins, empty);
+  return { queueId, label, all, games, n, wins, wr, tone, kda, record, empty, sample, summary, overall,
+    rateText, rateClass, title };
+}
+
+function liveCardRecent(p) {
+  if (!p.recent.length) {
+    const message = p.recentOverview.empty;
+    return '<span class="' + (message === '加载中' ? 'ri-loading' : 'ri-empty') + '">' + message + '</span>';
+  }
+  return p.recent.slice(0, recentLimit()).map(r => recentIcon(r, p, { card: true })).join('');
+}
+
+function liveQueueView(p) {
+  const m = liveQueueMetrics(p);
+  const view = { ...p, recent: m.games, recentOverview: m };
+  if (window.PoroHabits) view.habitProfile = window.PoroHabits.buildHabitProfile(m.games, liveModeFamily);
+  return view;
+}
+
 async function sgpProfileFor(platformId, puuid, count = 30) {
   const key = platformId + '|' + puuid;
   const hit = sgpRecentCache.get(key);
@@ -173,13 +237,14 @@ async function sgpProfileFor(platformId, puuid, count = 30) {
   const recent = [];
   const teamGames = [];
   const flashSamples = [];
+  let recentIncomplete = false;
   const behaviorSamples = [];      // 投降/信号统计需要比战绩列表更多的场次 (≥8 场), 单独收集, 见 behavior-tags.js
   try {
     const resp = await lolAPI.sgpMatchHistory(platformId, puuid, 0, count);
-    if (resp?.__error) throw new Error(resp.__error);
+    if (!resp || resp.__error) throw new Error(resp?.__error || 'SGP 战绩暂不可用');
     if (resp) {
-      const allGames = (resp.games && resp.games.games) || resp.games || resp || [];
-      const games = Array.isArray(allGames) ? allGames : [];
+      const games = resp.games?.games ?? resp.games ?? resp;
+      if (!Array.isArray(games)) throw new Error('SGP 战绩格式异常');
       for (const g of games) {
         const gj = g && g.json ? g.json : (g || {});
         const gameMode = modeName(gj);
@@ -195,7 +260,9 @@ async function sgpProfileFor(platformId, puuid, count = 30) {
           me.spell1Id ?? stats.spell1Id ?? me.summoner1Id ?? stats.summoner1Id,
           me.spell2Id ?? stats.spell2Id ?? me.summoner2Id ?? stats.summoner2Id
         ]);
-        const win = stats.win === true || stats.win === "Win" || me.win === true;
+        const win = liveResult(stats.win ?? stats.wins ?? me.win);
+        if (me.wasRemake || stats.wasRemake || gj.wasRemake || gj.remake || stats.gameEndedInEarlySurrender === true || gj.pendingSettlement) continue;
+        if (win == null || me.winKnown === false || stats.winKnown === false) { recentIncomplete = true; continue; }
         if (recent.length < 20) {
           const k = stats.kills ?? me.kills ?? 0, d = stats.deaths ?? me.deaths ?? 0, a = stats.assists ?? me.assists ?? 0;
           // 1.5.139: 单杀次数 (同类参考实现 同源字段 challenges.soloKills); 字段缺失记 null 而不是 0,
@@ -232,7 +299,7 @@ async function sgpProfileFor(platformId, puuid, count = 30) {
     }
   } catch (e) { throw e; }
   // 成功但确实没有历史时只做短负缓存；网络/鉴权失败完全不缓存。
-  const profile = { t: Date.now(), ttl: recent.length || teamGames.length ? SGP_RECENT_CACHE_TTL : 30000, recent, teamGames, behaviorSamples, flashPreference: summarizeFlashPreference(flashSamples) };
+  const profile = { t: Date.now(), ttl: recent.length || teamGames.length ? SGP_RECENT_CACHE_TTL : 30000, recent, teamGames, behaviorSamples, recentIncomplete, flashPreference: summarizeFlashPreference(flashSamples) };
   sgpRecentCache.delete(key);          // 重新写入放到末尾 (最新)
   sgpRecentCache.set(key, profile);
   limitMapSize(sgpRecentCache, SGP_RECENT_CACHE_MAX);
@@ -247,18 +314,24 @@ async function lcuProfileFor(platformId, puuid, count = 30) {
   const recent = [];
   const teamGames = [];
   const flashSamples = [];
-  for (const raw of (response?.games?.games || [])) {
+  let recentIncomplete = false;
+  const rows = response.games?.games ?? response.games ?? response;
+  if (!Array.isArray(rows)) throw new Error('LCU 战绩格式异常');
+  for (const raw of rows) {
     const game = normalizeGame(raw, false);
     if (isExcludedGame(game)) continue;
     const me = (game.participants || []).find(p => p.puuid === puuid);
     if (!me) continue;
     const teammates = (game.participants || []).filter(p => p.puuid && p.teamId === me.teamId).map(p => p.puuid);
     if (teammates.length > 1) teamGames.push({ id: String(game.gid || game.time || teamGames.length), players: teammates });
+    if (me.wasRemake || game.wasRemake || game.remake || game.pendingSettlement) continue;
+    const win = me.winKnown === false || me.compareMissing?.includes('win') ? null : liveResult(me.win);
+    if (win == null) { recentIncomplete = true; continue; }
     flashSamples.push(me.spells || []);
     if (recent.length < 20) recent.push({
       // 1.5.76: LCU 兜底路径同样带上 gameId (raw 是原始 game 对象, normalizeGame 只留了 gid)
       gameId: raw.gameId || raw.gameIdString || game.gameId || game.gid || 0,
-      champId: me.championId, win: !!me.win, k: me.k || 0, d: me.d || 0, a: me.a || 0,
+      champId: me.championId, win, k: me.k || 0, d: me.d || 0, a: me.a || 0,
       mode: game.mode, ts: game.time || 0,
       // 1.6.22: 补上队列号 —— 1.6.21 只给 SGP 路径加了, LCU 兜底路径缺这一项,
       // 结果日服/外服样本会退回全量 (大乱斗战绩混进排位胜率)。
@@ -276,7 +349,7 @@ async function lcuProfileFor(platformId, puuid, count = 30) {
       ...teamShareOf(game.participants, me, me.k || 0, me.a || 0, { dmg: 'dmg', tank: 'dmgTaken', gold: 'gold', kills: 'k' })
     });
   }
-  const profile = { t: Date.now(), ttl: recent.length || teamGames.length ? SGP_RECENT_CACHE_TTL : 30000, recent, teamGames, flashPreference: summarizeFlashPreference(flashSamples) };
+  const profile = { t: Date.now(), ttl: recent.length || teamGames.length ? SGP_RECENT_CACHE_TTL : 30000, recent, recentIncomplete, teamGames, flashPreference: summarizeFlashPreference(flashSamples) };
   sgpRecentCache.delete(key);          // 重新写入放到末尾 (最新)
   sgpRecentCache.set(key, profile);
   limitMapSize(sgpRecentCache, SGP_RECENT_CACHE_MAX);
@@ -293,9 +366,9 @@ async function recentProfileFor(platformId, puuid, count = 30) {
   } catch (e) { /* SGP 故障, 走 LCU 兜底 */ }
   try {
     const lcu = await lcuProfileFor(platformId, puuid, count);
-    if (lcu.recent.length || lcu.teamGames.length) return lcu;
+    if (!sgpProfile || lcu.recent.length || lcu.teamGames.length || lcu.recentIncomplete) return lcu;
   } catch (e) { /* LCU 也不可用 */ }
-  return sgpProfile || { t: Date.now(), ttl: 30000, recent: [], teamGames: [], flashPreference: null };
+  return sgpProfile || { t: Date.now(), ttl: 30000, recent: [], recentFailed: true, teamGames: [], flashPreference: null };
 }
 // Live Client Data 只给 Riot ID ("名字#TAG"), 没有真实 puuid; 选人会话的 theirTeam 在
 // 征召阶段也不给真实身份。旧实现把 Riot ID 直接当 puuid 传进 SGP, 接口必然查不到 ——
@@ -734,6 +807,7 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
     return {
       ...p,
       recent: c?.recent || [],
+      recentSettled: !!c?.recentSettled, recentFailed: !!c?.recentFailed, recentIncomplete: !!c?.recentIncomplete,
       rank,
       tier: (entry && entry.tier) || '',
       flashPreference: c?.flashPreference ?? null,
@@ -773,9 +847,12 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
   }
 
   const sgpLoad = mapWithConcurrency(fullData, 4, async (p, idx) => {
-    // 失败也要收尾: 把该行从「加载中...」改写成明确的「无数据」。否则这张卡会永久停在
-    // 骨架 —— 轮询同 key 不重画骨架, 而只靠这里的异步结果更新, 早退就等于永不更新。
-    const settleEmpty = () => { p.recentSettled = true; if (!staleSession()) updateLivePlayerRow(p, idx); };
+    const settleEmpty = () => {
+      p.recent = [];
+      p.recentFailed = true;
+      p.recentSettled = true;
+      if (!staleSession()) updateLivePlayerRow(p, idx);
+    };
     if (p.isBot || !platformId || !p.puuid) { settleEmpty(); return; }
     // 带 # 的一定是 Riot ID 而不是 puuid (Live Client Data 只给 Riot ID)。
     // 先把身份修正好, 否则后面全部按错误的 puuid 查询, 敌方的画像永远是空的。
@@ -789,11 +866,14 @@ async function renderLiveFromGameflow(body, err, requestedPhase) {
       let profile = await recentProfileFor(platformId, p.puuid, 30);
       const rememberedPlatform = typeof getRememberedPlayerPlatform === 'function' ? getRememberedPlayerPlatform(p.puuid) : '';
       if (isTencentPlatform(platformId) && !profile.recent.length && rememberedPlatform && rememberedPlatform !== platformId) {
-        profile = await sgpProfileFor(rememberedPlatform, p.puuid, 30);
+        try {
+          const fallback = await sgpProfileFor(rememberedPlatform, p.puuid, 30);
+          if (fallback.recent.length) profile = fallback;
+        } catch (e) { /* 异区查询失败不能抹掉已确认的空记录。 */ }
       }
-      if (profile.recent.length) {
-        p.recent = profile.recent;
-      }
+      p.recent = profile.recent;
+      p.recentFailed = !!profile.recentFailed;
+      p.recentIncomplete = !!profile.recentIncomplete;
       p.recentSettled = true;  // 本行已处理完 (有战绩或确实没有), 全量重绘不应再显示「加载中...」
       // 与近期摘要一起留在阵容缓存中；即使本轮渲染令牌被下一次轮询取代，
       // 下一帧也能从已完成的共同历史继续推断，不必等十个人重新请求完。
@@ -1458,15 +1538,16 @@ function livePlayerKey(p) {
 }
 
 const LIVE_ROLE_LABELS = { TOP: '上路', JUNGLE: '打野', MIDDLE: '中路', MID: '中路', BOTTOM: '下路', ADC: '下路', UTILITY: '辅助', SUPPORT: '辅助', NONE: '未识别' };
-let liveDrawerFilters = { champion: 'all', role: 'all' };
+let liveDrawerFilters = { champion: 'all', role: 'all', queue: 'all' };
 
 function normalizeLiveRole(value) {
   const key = String(value || '').toUpperCase();
   return key === 'MID' ? 'MIDDLE' : key === 'ADC' ? 'BOTTOM' : key === 'SUPPORT' ? 'UTILITY' : (key || 'NONE');
 }
 
-function liveDrawerRecent(player) {
-  return (player?.recent || []).filter(row => {
+function liveDrawerRecent(player, metrics = liveQueueMetrics(player)) {
+  return metrics.all.filter(row => {
+    if (liveDrawerFilters.queue !== 'all' && String(+row.queueId) !== liveDrawerFilters.queue) return false;
     if (liveDrawerFilters.champion !== 'all' && String(row.champId) !== liveDrawerFilters.champion) return false;
     if (liveDrawerFilters.role !== 'all' && normalizeLiveRole(row.position) !== liveDrawerFilters.role) return false;
     return true;
@@ -1476,8 +1557,11 @@ function liveDrawerRecent(player) {
 function renderLivePlayerDrawer(player) {
   const body = document.getElementById('livePlayerDrawerBody');
   if (!body || !player) return;
-  const recent = liveDrawerRecent(player);
-  const allRecent = player.recent || [];
+  const metrics = liveQueueMetrics(player);
+  const allRecent = metrics.all;
+  const queues = [...new Set([metrics.queueId, ...allRecent.map(g => +g.queueId)].filter(id => Number.isInteger(id) && id > 0))];
+  const recent = liveDrawerRecent(player, metrics);
+  const queueSummary = [metrics.summary, metrics.queueId && metrics.overall].filter(Boolean).join('　/　');
   const wins = recent.filter(row => row.win === true || row.win === 'Win').length;
   const kills = recent.reduce((sum, row) => sum + Number(row.k || 0), 0);
   const deaths = recent.reduce((sum, row) => sum + Number(row.d || 0), 0);
@@ -1499,12 +1583,14 @@ function renderLivePlayerDrawer(player) {
       <button type="button" id="pf-pin" hidden>关注到浮窗</button>
       ${player.puuid ? `<button type="button" class="btn-secondary" onclick="searchPlayerByPuuid(${inlineArg(player.puuid)},${inlineArg(player.name || '')},null,{platformId:${inlineArg(player.platformId || '')}})">打开主页</button>` : ''}
     </header>
+    <section class="lpd-section"><h3>本次载入</h3><p>${escapeHtml(queueSummary)}</p></section>
     <div class="lpd-stats"><span><b>${recent.length ? Math.round(wins / recent.length * 100) + '%' : '--'}</b><small>筛选胜率</small></span><span><b>${kda}</b><small>KDA</small></span><span><b>${recent.length}</b><small>有效样本</small></span><span><b>${player.flashPreference?.preferred || '--'}</b><small>闪现位置</small></span></div>
     <div class="lpd-filters">
+      <label>队列<select onchange="setLiveDrawerFilter('queue',this.value)"><option value="all">全部模式</option>${queues.map(id => `<option value="${id}"${liveDrawerFilters.queue === String(id) ? ' selected' : ''}>${escapeHtml(liveQueueLabel(id))}</option>`).join('')}</select></label>
       <label>英雄<select onchange="setLiveDrawerFilter('champion',this.value)"><option value="all">全部英雄</option>${champIds.map(id => `<option value="${escapeHtml(id)}"${liveDrawerFilters.champion === id ? ' selected' : ''}>${escapeHtml(champOfLive(id)?.name || id)}</option>`).join('')}</select></label>
-      <label>位置<select onchange="setLiveDrawerFilter('role',this.value)"><option value="all">全部位置</option>${roles.map(role => `<option value="${role}"${liveDrawerFilters.role === role ? ' selected' : ''}>${escapeHtml(LIVE_ROLE_LABELS[role] || role)}</option>`).join('')}</select></label>
+      <label>位置<select onchange="setLiveDrawerFilter('role',this.value)"><option value="all">全部位置</option>${roles.map(role => `<option value="${escapeHtml(role)}"${liveDrawerFilters.role === role ? ' selected' : ''}>${escapeHtml(LIVE_ROLE_LABELS[role] || role)}</option>`).join('')}</select></label>
     </div>
-    <section class="lpd-section"><h3>近期对局</h3><div class="lpd-recent">${recent.length ? recent.map(row => recentIcon(row, player)).join('') : '<p class="lpd-empty">当前筛选没有对局</p>'}</div></section>
+    <section class="lpd-section"><h3>近期对局</h3><div class="lpd-recent">${recent.length ? recent.map(row => recentIcon(row, player)).join('') : '<p class="lpd-empty">' + (metrics.empty && (!allRecent.length || liveDrawerFilters.queue === String(metrics.queueId)) ? metrics.empty : '当前筛选没有对局') + '</p>'}</div></section>
     <div class="lpd-two-col">
       <section class="lpd-section"><h3>行为画像</h3>${behavior.length ? behavior.map(tag => `<div class="lpd-evidence"><b>${escapeHtml(tag.label)}</b><span>${escapeHtml(tag.detail)}</span></div>`).join('') : '<p class="lpd-empty">样本不足，暂不下结论</p>'}</section>
       <section class="lpd-section"><h3>组队证据</h3><p>${escapeHtml(premade)}</p>${encounterDetailHtml(player.puuid)}</section>
@@ -1530,7 +1616,7 @@ function openLivePlayerDrawer(event, key) {
   const player = window._poroLivePlayerMap?.get(String(key));
   if (!player) return;
   window._poroLiveDrawerPlayer = player;
-  liveDrawerFilters = { champion: 'all', role: 'all' };
+  liveDrawerFilters = { champion: 'all', role: 'all', queue: String(liveQueueMetrics(player).queueId || 'all') };
   renderLivePlayerDrawer(player);
   const backdrop = document.getElementById('livePlayerDrawerBackdrop');
   if (backdrop) { backdrop.hidden = false; requestAnimationFrame(() => backdrop.classList.add('show')); }
@@ -1546,7 +1632,7 @@ function closeLivePlayerDrawer() {
 }
 
 function setLiveDrawerFilter(type, value) {
-  if (type !== 'champion' && type !== 'role') return;
+  if (type !== 'champion' && type !== 'role' && type !== 'queue') return;
   liveDrawerFilters[type] = String(value || 'all');
   renderLivePlayerDrawer(window._poroLiveDrawerPlayer);
 }
@@ -1647,10 +1733,10 @@ function liveMetricPills(recent, reservedSlots = 0) {
 
 // 概览行的 KDA 用「大数字 + 小标签」，与胜率形成一对主指标。
 // 首次渲染与局部刷新 (updateLivePlayerRow) 必须共用这一个结构，否则刷新会把排版冲掉。
-function liveKdaHtml(kda) {
+function liveKdaHtml(kda, sampleSize) {
   // 1.5.134: KDA 分档上色 —— ≥4 好 / <2.5 差 / 中间与未知中性 (同类参考实现 同款阈值思路)
   const v = parseFloat(kda);
-  const cls = isNaN(v) ? '' : v >= 4 ? ' is-good' : v < 2.5 ? ' is-poor' : '';
+  const cls = sampleSize < 5 || isNaN(v) ? '' : v >= 4 ? ' is-good' : v < 2.5 ? ' is-poor' : '';
   return `<b class="${cls.trim()}">${escapeHtml(String(kda))}</b><em>KDA</em>`;
 }
 
@@ -1709,7 +1795,7 @@ function championUsageHtml(recent) {
   const dots = list.map(e => {
     const c = champOfLive(e.id);
     const wr = Math.round(e.w / e.n * 100);
-    const cls = e.n >= 2 && wr >= 50 ? ' is-pos' : e.n >= 2 && wr < 50 ? ' is-neg' : '';
+    const cls = e.n < 5 ? '' : wr >= 50 ? ' is-pos' : ' is-neg';
     const tip = `${c ? c.name : ''} ${e.n}场 ${wr}%胜率`;
     return `<img class="lp-usage-champ${cls}" src="${c ? champImg(c.id) : placeholder('?')}" ${c ? champIconAttrs(c.id, c.name) : `onerror="this.src='${placeholder('?')}'"`} title="${escapeHtml(tip)}">`;
   }).join('');
@@ -1772,17 +1858,20 @@ function updateLivePlayerRow(p, idx) {
   if (knownGroupId != null) p.premadeGroupId = knownGroupId;
   window._poroLivePlayerMap?.set(key, p);
   window.PoroGlacierLive?.patch(p, idx);
+  if (window._poroLiveDrawerPlayer && livePlayerKey(window._poroLiveDrawerPlayer) === key
+      && document.body?.classList.contains('live-drawer-open')) {
+    window._poroLiveDrawerPlayer = p;
+    renderLivePlayerDrawer(p);
+  }
   const rows = [...document.querySelectorAll('.lp-row')];
   // idx 兜底仅对没有 puuid 的条目 (BOT/名字未补全) 开放: 有 puuid 时按下标写
   // 可能在队伍分组变化后把战绩写到别的玩家卡上, 宁可等下一次全量重绘。
   const row = rows.find(el => el.dataset.playerKey === key)
     || (!p?.puuid && rows[idx] ? rows[idx] : null);
   if (!row) return;
-  const c = champOfLive(p.championId);
-  const recentHtml = p.recent.length ? p.recent.slice(0, recentLimit()).map(r => recentIcon(r, p, { card: true })).join('') : '<span class="ri-empty">无数据</span>';
-  const wins = p.recent.filter(r => r.win === true || r.win === "Win").length;
-  const totK = p.recent.reduce((s, r) => s + r.k, 0), totD = p.recent.reduce((s, r) => s + r.d, 0), totA = p.recent.reduce((s, r) => s + r.a, 0);
-  const kda = p.recent.length ? ((totK + totA) / Math.max(1, totD)).toFixed(1) : '--';
+  p = liveQueueView(p);
+  const { kda, rateText, rateClass, title } = p.recentOverview;
+  const recentHtml = liveCardRecent(p);
   const recentEl = row.querySelector('.lp-recent');
   const flashEl = row.querySelector('.lp-flash-slot');
   const winRateEl = row.querySelector('.lp-winrate');
@@ -1796,14 +1885,14 @@ function updateLivePlayerRow(p, idx) {
   const flashHtml = flashPreferenceHtml(p.flashPreference);
   if (flashEl && flashEl.innerHTML !== flashHtml) flashEl.innerHTML = flashHtml;
   if (winRateEl) {
-    const winRate = p.recent.length ? Math.round(wins / p.recent.length * 100) : null;
-    winRateEl.textContent = winRate == null ? '--' : `${winRate}%`;
-    // 与全量渲染同口径的三档: ≥55 绿 / ≤45 红 / 中间中性
-    winRateEl.classList.toggle('positive', winRate != null && winRate >= 55);
-    winRateEl.classList.toggle('negative', winRate != null && winRate <= 45);
-    winRateEl.classList.toggle('neutral', winRate != null && winRate > 45 && winRate < 55);
+    winRateEl.textContent = rateText;
+    winRateEl.className = 'lp-winrate ' + rateClass;
+    if (winRateEl.parentElement) winRateEl.parentElement.title = title;
   }
-  if (kdaEl) { const kdaHtml = liveKdaHtml(kda); if (kdaEl.innerHTML !== kdaHtml) kdaEl.innerHTML = kdaHtml; }
+  if (kdaEl) {
+    const kdaHtml = liveKdaHtml(kda, p.recent.length) + liveFormBadgeHtml(p);
+    if (kdaEl.innerHTML !== kdaHtml) kdaEl.innerHTML = kdaHtml;
+  }
   // 1.5.146: 标签行局部同步 (组队/大腿/本命/指标/行为)。之前只更新战绩区,
   // 标签要等全量重绘才出现; 全量重绘又被骨架周期性重置打断 → 标签间歇消失。
   const pillsEl = row.querySelector('.lp-profile-line');
@@ -1846,7 +1935,7 @@ async function copyLiveBrief() {
     const data = Array.isArray(ctx.data) ? ctx.data : [];
     if (!data.length) { if (typeof showToast === 'function') showToast('还没有可复制的数据', 'negative'); return; }
     if (!window.PoroInsights || typeof window.PoroInsights.teamBrief !== 'function') { if (typeof showToast === 'function') showToast('简报模块未加载', 'negative'); return; }
-    const text = PoroInsights.teamBrief(data, ctx.selfPuuid || '', {
+    const text = PoroInsights.teamBrief(data.map(liveQueueView), ctx.selfPuuid || '', {
       mode: (typeof liveModeFamily === 'string' && liveModeFamily !== 'other') ? liveModeFamily : '',
       championName: id => champNameOf(id)
     });
@@ -2010,10 +2099,13 @@ function buildLiveTeamPanelHtml(list, opts) {
   const assists = list.reduce((sum, p) => sum + p.recent.reduce((n, r) => n + r.a, 0), 0);
   const rate = matches ? Math.round(wins / matches * 100) : null;
   const kda = matches ? ((kills + assists) / Math.max(1, deaths)).toFixed(2) : null;
-  const rateCls = rate >= 55 ? ' positive' : rate <= 45 ? ' negative' : ' neutral';
+  const rateCls = matches < 5 ? ' neutral' : rate >= 55 ? ' positive' : rate <= 45 ? ' negative' : ' neutral';
+  const scope = list[0]?.recentOverview?.label || liveQueueMetrics(list[0]).label;
+  const state = !list.length || list.some(p => !p.recentSettled) ? '加载中'
+    : list.some(p => p.recentFailed) ? '查询失败' : list.some(p => p.recentOverview?.all.length) ? '本队列无样本' : '暂无有效战绩';
   const summary = matches
     ? `<span class="lp-team-rate${rateCls}">${rate}%</span><span class="lp-team-kda">KDA <b>${kda}</b></span>`
-    : '<span class="lp-team-kda">战绩加载中</span>';
+    : '<span class="lp-team-kda">' + state + '</span>';
   // 真实对局保留 5 列占位；无对局只预览自己一张时传 fillEmpty:false，
   // 不再画满 4 张“等待数据”的空卡（布局仍由 5 列网格撑出同样卡宽）。
   const slots = opts.fillEmpty === false ? 0 : Math.max(0, 5 - list.length);
@@ -2037,7 +2129,7 @@ function buildLiveTeamPanelHtml(list, opts) {
     ? '<button type="button" class="lp-brief-btn" onclick="event.stopPropagation();copyLiveBrief()" title="把双方 10 人的关键事实复制成 6 行文本">复制简报</button>'
     : '';
   return `<section class="lp-team ${cls}">
-    <div class="lp-team-head"><i class="lp-team-dot"></i><strong>${label}</strong>${summary}${watchHtml}<span class="lp-team-count">${list.length} 名玩家</span>${briefBtn}${buildBtn}${expandBtn}</div>
+    <div class="lp-team-head"><i class="lp-team-dot"></i><strong>${label} · ${escapeHtml(scope)}</strong>${summary}${watchHtml}<span class="lp-team-count">${list.length} 名玩家</span>${briefBtn}${buildBtn}${expandBtn}</div>
     <div class="lp-team-grid">${list.map(playerRow).join('')}${Array.from({ length: slots }, emptySlot).join('')}</div>
   </section>`;
 }
@@ -2051,13 +2143,9 @@ function buildLiveCardHtml(p, ctx) {
   // 预览占位卡只复用 DOM/CSS，不挂抽屉/标记/主页跳转，避免点示例卡触发空数据弹窗。
   const preview = !!ctx.preview;
   const c = champOfLive(p.championId);
-  // 已拉过但确实没战绩(含失败收尾)显示「无数据」；只有还没处理完的行才显示「加载中...」。
-  // 这样偶发拉取失败的人不会永久停在转圈骨架 —— settleEmpty 会打上 recentSettled。
-  const recentHtml = p.recent.length ? p.recent.slice(0, recentLimit()).map(r => recentIcon(r, p, { card: true })).join('')
-    : (p.recentSettled ? '<span class="ri-empty">无数据</span>' : '<span class="ri-loading">加载中...</span>');
-  const wins = p.recent.filter(r => r.win === true || r.win === "Win").length;
-  const totK = p.recent.reduce((s, r) => s + r.k, 0), totD = p.recent.reduce((s, r) => s + r.d, 0), totA = p.recent.reduce((s, r) => s + r.a, 0);
-  const kda = p.recent.length ? ((totK + totA) / Math.max(1, totD)).toFixed(1) : '--';
+  if (!p.recentOverview) p = liveQueueView(p);
+  const { kda, rateText, rateClass, title } = p.recentOverview;
+  const recentHtml = liveCardRecent(p);
   // 反查 puuid 失败的行 p.name 可能为空, 但此时 puuid 仍是 Riot ID ("游戏名#TAG") ——
   // 取 # 前的游戏名兜底, 免得这张卡连名字都显示「未知」。仅空名时生效, 不影响正常路径。
   const riotFallbackName = !p.name && typeof p.puuid === 'string' && p.puuid.indexOf('#') > 0
@@ -2069,14 +2157,11 @@ function buildLiveCardHtml(p, ctx) {
   const premadeRowCls = premadeGroupId ? ` lp-premade-row lp-pm-${((premadeGroupId - 1) % 6) + 1}` : '';
   const challengeHtml = isSelf && typeof PoroChallenge !== 'undefined' ? PoroChallenge.html(null, { suffix: '本机账号' }) : '';
   const marksHtml = !preview && !isSelf && p.puuid ? `<span class="lp-mark" onclick="showMarkModal(${inlineArg(p.puuid)},${inlineArg(name)})" title="标记该玩家">${poroIcon('pin')}</span>${getPlayerMarksHtml(p.puuid)}${encounterTagHtml(p.puuid)}` : '';
-  const winRate = p.recent.length ? Math.round(wins / p.recent.length * 100) : null;
   const tierBadge = liveTierMode ? modeTierBadgeHtml(liveTierMode, p.championId)
     : liveRankedTier ? modeTierBadgeHtml('ranked', p.championId) : '';
   const balanceHtml = (liveBalanceMode ? balanceBadgeHtml(p.championId) : '') + tierBadge;
   const pills = buildLivePills(p, premadeGroupId);
-  const recordSummary = liveRecordText(p.recent.length, wins, '近期战绩加载中');
-  const wrCls = winRate == null ? '' : winRate >= 55 ? ' positive' : winRate <= 45 ? ' negative' : ' neutral';
-  const inlineStats = `<span class="lp-inline-stats" title="${escapeHtml(recordSummary)}"><span class="lp-winrate${wrCls}">${winRate == null ? '--' : winRate + '%'}</span><span class="lp-kda">${liveKdaHtml(kda)}${liveFormBadgeHtml(p)}</span></span>`;
+  const inlineStats = `<span class="lp-inline-stats" title="${escapeHtml(title)}"><span class="lp-winrate ${rateClass}">${rateText}</span><span class="lp-kda">${liveKdaHtml(kda, p.recent.length)}${liveFormBadgeHtml(p)}</span></span>`;
   const profileClick = p.puuid && !preview
     ? ` onclick="event.stopPropagation();searchPlayerByPuuid(${inlineArg(p.puuid)},${inlineArg(name)},null,{platformId:${inlineArg(p.platformId || '')}})" role="button" tabindex="0"`
     : '';
@@ -2157,7 +2242,9 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
   const playerRow = p => buildLiveCardHtml(p, { selfPuuid, premadeGroups, benchReady });
   const isBlue = p => p.team === 100 || p.team === "100";
   const isRed = p => p.team === 200 || p.team === "200";
-  const blue = data.filter(isBlue), red = data.filter(isRed), unknown = data.filter(p => !isBlue(p) && !isRed(p));
+  // 按本局队列生成独立视图，保留原始缓存给详情筛选和同场记录。
+  const scoped = data.map(liveQueueView);
+  const blue = scoped.filter(isBlue), red = scoped.filter(isRed), unknown = scoped.filter(p => !isBlue(p) && !isRed(p));
   // 空位占位: 数据没到 / 人数不足时也保持 5 列形状，避免半屏空白看起来像页面坏了
   const emptySlot = () => '<div class="lp-row lp-empty"><span>等待数据</span></div>';
   // 1.7.30: 面板 HTML 生成统一走顶层 buildLiveTeamPanelHtml, 与无对局预览共用。
@@ -2165,7 +2252,7 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
     buildLiveTeamPanelHtml(list, { label, cls, withExpand, withBuild, playerRow });
   // 数据不完整时 buildLiveDecisionPanel 返回空串，避免“对局准备”占用顶部整行。
   // 双方阵容齐全时仍保留作战计划入口。
-  setLiveHeadPanel(buildLiveDecisionPanel(data, selfPuuid));
+  setLiveHeadPanel(buildLiveDecisionPanel(scoped, selfPuuid));
   // 「推荐出装」只挂在自己那一队的标题栏: 挂对面没有意义, 而且两边都挂会让两个面板宽度不一致。
   const selfPlayer = selfPuuid ? data.find(p => p.puuid === selfPuuid) : null;
   const selfTeamNum = selfPlayer ? Number(selfPlayer.team) : 0;
@@ -2193,8 +2280,8 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
   // 而空快照正是"点按钮毫无反应"的来源。
   window._poroLiveCtx = { data, selfPuuid, premadeGroups };
   const pageHtml = `
-    ${typeof PoroScout !== 'undefined' ? PoroScout.html(PoroScout.build(data, { selfPuuid, champName: id => champNameOf(id) }), { collapsed: (typeof storeGet === 'function' && storeGet('scoutCollapsed') === '1') }) : ''}
-    ${enemyIntelHtml(data, selfPuuid)}
+    ${typeof PoroScout !== 'undefined' ? PoroScout.html(PoroScout.build(scoped, { selfPuuid, champName: id => champNameOf(id) }), { collapsed: (typeof storeGet === 'function' && storeGet('scoutCollapsed') === '1') }) : ''}
+    ${enemyIntelHtml(scoped, selfPuuid)}
     <div class="lp-wrap">${teamPanel(blue, '蓝方', 'lp-blue', 'primary', canBuild && selfTeamNum === 100)}${teamPanel(red, '红方', 'lp-red', 'mirror', canBuild && selfTeamNum === 200)}${unknown.length ? teamPanel(unknown, '队伍识别中', 'lp-unknown') : ''}</div>`;
   // 轮询每 4/12s 带着同样一份数据重入: 生成的 HTML 与上一次写进 DOM 的模板一致时跳过,
   // 不再拆掉整个 DOM 重建 (重建会让全部头像重载、滚动位置归零 —— 表现为整页闪烁)。
@@ -2214,7 +2301,7 @@ async function renderLiveTeams(body, data, premadeGroups, expectedToken) {
   diagLiveHeadOnce();
   scheduleLiveRowAlignment();
   // F9 战报浮窗: 选人阶段为浮窗准备数据 (进对局后浮窗随时可呼出)
-  pushGameLiveBoard(data, premadeGroups);
+  pushGameLiveBoard(scoped, premadeGroups);
   // 浮窗里的技能计时条 (F11 可点): 只推"敌方 5 人的技能名 + 基础 CD", 倒计时在浮窗里算
   pushGameCdRows(data);
   updateChampSelectCounterHint(data);
@@ -2606,7 +2693,9 @@ async function renderIdleSelfCard(body) {
       const champId = Number(me.championId) || 0;
       const mode = g.mode || '对局';
       const k = Number(me.k) || 0, d = Number(me.d) || 0, a = Number(me.a) || 0;
-      const win = me.win === true || me.win === 'Win';
+      if (me.wasRemake || g.wasRemake || g.remake || g.pendingSettlement) continue;
+      const win = me.winKnown === false || me.compareMissing?.includes('win') ? null : liveResult(me.win);
+      if (win == null) continue;
       // 首页缓存是原始对局数据；按实时对局的同一口径补算队内占比/分均CS/视野，
       // 这样 buildLivePills 才能把「伤害/承伤/参团/伤转/分均CS/视野/连胜」这些标签画出来。
       const share = (typeof teamShareOf === 'function') ? teamShareOf(g.participants, me, k, a, {
@@ -2636,7 +2725,7 @@ async function renderIdleSelfCard(body) {
     puuid: puuid || 'idle-self', name, championId, team: 100, rank, tier,
     position: recent.length ? recent[0].position : '',
     platformId: cache && cache.platformId || '', recent, behaviorSamples,
-    flashPreference: null, __idlePreview: true
+    flashPreference: null, recentSettled: true, __idlePreview: true
   };
   // 1.7.30: 只渲染自己的真实战绩卡。仍走真实对局同一套 5 列网格与 buildLiveCardHtml,
   // 所以卡片宽度、标签/徽章、战绩行、队头都和游戏里一致；不再画任何示例卡或空位卡。

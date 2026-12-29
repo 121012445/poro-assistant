@@ -57,23 +57,11 @@
   }
 
   function metrics(p) {
-    const all = Array.isArray(p.recent) ? p.recent.filter(Boolean) : [];
-    const games = all.filter(g => [true, false, 'Win', 'Fail', 'Loss'].includes(g.win));
-    const wins = games.filter(g => g.win === true || g.win === 'Win').length;
-    const n = games.length;
-    const valid = v => v !== null && v !== undefined && v !== '' && Number.isFinite(+v) && +v >= 0;
-    const complete = n && games.every(g => [g.k, g.d, g.a].every(valid));
-    const sum = key => games.reduce((total, g) => total + Number(g[key]), 0);
-    const wr = n ? Math.round(wins * 100 / n) : null;
-    const played = n && Number(p.championId) > 0 && games.every(g => Number(g.champId) > 0)
-      ? games.filter(g => +g.champId === +p.championId).length : null;
-    return {
-      n, wins, games, played, rate: wr == null ? '—' : wr + '%',
-      tone: wr == null ? '' : wr >= 55 ? 'good' : wr <= 45 ? 'poor' : '',
-      kda: complete ? ((sum('k') + sum('a')) / Math.max(1, sum('d'))).toFixed(1) : '—',
-      sample: n ? `近 ${n} 场` : p.recentSettled ? '暂无战绩' : '同步中',
-      count: played == null ? '—' : `${played} 场`
-    };
+    const m = liveQueueMetrics(p);
+    const played = m.n && Number(p.championId) > 0 && m.games.every(g => Number(g.champId) > 0)
+      ? m.games.filter(g => +g.champId === +p.championId).length : null;
+    return { ...m, rate: m.wr == null ? '—' : m.wr + '%',
+      count: played == null ? '—' : `${played} 场` };
   }
 
   function hero(id) {
@@ -112,11 +100,14 @@
     const me = isMe(p) ? '<span class="glv-me">我</span>' : '';
     const role = !matched && item.role ? ` · ${LIVE_ROLE_LABELS[item.role]}` : '';
     const name = esc(playerName(p));
-    const title = [name, h.name, esc(p.rank || ''), m.sample, `胜率 ${m.rate}`, `KDA ${m.kda}`, `本英雄 ${m.count}`].filter(Boolean).join(' · ');
+    const title = [name, h.name, esc(p.rank || ''), esc(m.summary), `胜率 ${m.rate}`, `KDA ${m.kda}`, `本英雄 ${m.count}`].filter(Boolean).join(' · ');
     return `<span class="glv-id" title="${title}">${h.icon}<span class="glv-names">
       <span class="glv-nick"><b>${name}</b>${me}</span><small>${h.name}${role}</small></span></span>
       <span class="glv-pick"><b>${esc(p.rank || '—')}</b><small>本英雄 ${m.count}</small></span>
-      <span class="glv-score"><span><strong class="${m.tone}">${m.rate}</strong><small>${m.sample}</small></span><small>${m.kda} KDA</small></span>`;
+      <span class="glv-score" title="${title}">${m.n
+        ? `<span><strong class="${m.tone}">${m.rate}</strong><small>${m.wins}胜${m.n - m.wins}负</small></span>
+          <small>${m.n < 5 ? '样本少 · ' : ''}${m.kda} KDA</small>`
+        : `<small>${m.empty}</small>`}</span>`;
   }
 
   function pairingHtml(line, n) {
@@ -133,12 +124,13 @@
     const p = chosen.p;
     const head = line.unknown ? '队伍识别中' : line.role ? LIVE_ROLE_LABELS[line.role] + '对位' : '同排比较 · 位置未知';
     const detail = window._poroLivePlayerMap?.get(livePlayerKey(p)) === p;
+    const chosenMetrics = metrics(p);
     const known = !!p.puuid && !p.puuid.includes('#');
     const label = item => {
       if (!item) return '<span class="glv-nodata">等待玩家</span>';
       const m = metrics(item.p);
       return `<span class="glv-comp-name"><b title="${esc(playerName(item.p))}">${esc(playerName(item.p))}</b><small>${esc(item.p.rank || '—')}</small></span>
-        <span>${m.n ? `${m.wins} 胜 ${m.n - m.wins} 负` : '—'}</span>
+        <span>${m.record}</span>
         <span class="${m.tone}">${m.rate}</span><span>${m.kda}</span><span>${m.count}</span>`;
     };
     return `<div class="glv-heading"><div><b>${head}</b><span class="glv-chosen">${esc(playerName(p))}</span></div>
@@ -148,9 +140,10 @@
         ${detail ? action('drawer', '战绩详情', 'primary') : ''}
       </div></div>
       <div class="glv-table">
-        <div class="glv-titles"><span>玩家 / 段位</span><span>近期战绩</span><span>胜率</span><span>KDA</span><span>本英雄</span></div>
+        <div class="glv-titles"><span>玩家 / 段位</span><span>${esc(chosenMetrics.label)}</span><span>胜率</span><span>KDA</span><span>本英雄</span></div>
         ${line.pair.map(item => `<div class="glv-values${chosen === item ? ' current' : ''}">${label(item)}</div>`).join('')}
-      </div>`;
+      </div>
+      ${chosenMetrics.queueId && chosenMetrics.overall ? `<small>${esc(playerName(p))} · ${chosenMetrics.overall}</small>` : ''}`;
   }
 
   function focusPair() {
@@ -186,9 +179,9 @@
       const team = layout.known ? (idx ? '对方队伍' : '我方队伍') : (blue ? '蓝方队伍' : '红方队伍');
       return `<span class="glv-side ${blue ? 'blue' : 'red'}">${team}<small>${layout.teams[idx].length} 人</small></span>`;
     };
-    const guide = layout.aligned ? '近期胜率 / KDA' : '位置未知 · 按队伍顺序';
-    const mode = window._poroLiveModeContext?.label;
-    write(panel.querySelector('.glv-team'), `${label(0)}<small>${mode && mode !== '当前模式' ? `<span>${esc(mode)} · </span>` : ''}${guide}</small>${label(1)}`);
+    const guide = layout.aligned ? '本次载入' : '位置未知 · 按队伍顺序';
+    const mode = metrics(roster[0]).label;
+    write(panel.querySelector('.glv-team'), `${label(0)}<small>${esc(mode)}<span> · ${guide}</span></small>${label(1)}`);
     for (const line of rows) {
       for (const item of line.pair) {
         if (!item) continue;
@@ -250,7 +243,7 @@
       : '进入选人后，双方的英雄、近期胜率和 KDA 会在这里显示。';
     const m = valid && metrics(self);
     const overview = m?.n ? `<section class="glv-summary">
-      <div class="glv-heading"><div><b>${esc(playerName(self))}</b><span class="glv-chosen">我的近况 · ${m.sample}</span></div>${action('history', '查看战绩')}</div>
+      <div class="glv-heading"><div><b>${esc(playerName(self))}</b><span class="glv-chosen">我的近况 · 全部模式 · ${m.sample}</span></div>${action('history', '查看战绩')}</div>
       <div class="glv-form"><div><strong class="${m.tone}">${m.rate}</strong><small>胜率</small></div>
         <div><strong>${m.kda}</strong><small>KDA</small></div>
         <div class="glv-streak"><span class="glv-strip" aria-hidden="true">${m.games.slice().reverse().map(g =>

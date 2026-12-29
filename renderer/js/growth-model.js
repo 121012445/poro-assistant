@@ -145,6 +145,19 @@
   }
 
   // ---------- 训练计划 ----------
+  function validGame(g, puuid) {
+    if (!puuid || !(g?.gid || g?.gameId) || !Array.isArray(g.participants)
+        || g.pendingSettlement || g.wasRemake || g.remake || !Number.isFinite(+g.time) || +g.time <= 0
+        || !Number.isFinite(+g.dur) || +g.dur < 600) return false;
+    const p = g.participants.find(x => x?.puuid === puuid);
+    return !!(p && !p.wasRemake && !p.gameEndedInEarlySurrender
+      && p.winKnown !== false && typeof p.win === 'boolean' && !p.compareMissing?.includes('win')
+      && p.d != null && String(p.d).trim() && Number.isInteger(+p.d) && +p.d >= 0 && !p.compareMissing?.includes('d'));
+  }
+  function validReview(text) {
+    return typeof text === 'string' && !!text.trim() && !/^[（(]?空响应(?:[：:]|[）)]|$)/.test(text.trim());
+  }
+
   // reviews: [{ gameId, text, at }]；games: homeGamesData（新局在前，用来还原时间/胜负）
   function buildTrainingPlan(opts) {
     const o = opts || {};
@@ -152,23 +165,21 @@
     const reviews = Array.isArray(o.reviews) ? o.reviews : [];
     const games = Array.isArray(o.games) ? o.games : [];
     const byId = new Map();
-    for (const g of games) if (g && g.gid != null) byId.set(String(g.gid), g);
-
-    const list = reviews
-      .filter(r => r && String(r.text || '').trim())
-      // 只认当前战绩列表里的对局：看别人档案时也会产生 AI 复盘缓存，
-      // 那些局不在自己的 games 里，混进来会让训练计划变成"给别人的建议"。
-      .filter(r => !games.length || byId.has(String(r.gameId)))
-      .map(r => {
-        const g = byId.get(String(r.gameId));
-        const t = (g && +g.time) || +r.at || 0;
-        return { gameId: String(r.gameId || ''), text: r.text, at: +r.at || 0, t };
-      })
-      .sort((a, b) => b.t - a.t)
-      .slice(0, REVIEW_WINDOW);
-
-    // 窗口场次：按 games 的最近 N 局算，用于"复盘覆盖 X/10"
-    const windowGames = games.slice(0, REVIEW_WINDOW).filter(g => g && g.participants);
+    for (const g of games) {
+      if (!validGame(g, o.puuid)) continue;
+      const id = String(g.gid || g.gameId);
+      if (!byId.has(id) || +g.time > +byId.get(id).time) byId.set(id, g);
+    }
+    // 先确定最近的有效对局，再与复盘求交集。生成时间只用于挑选同局最新的有效文本。
+    const windowGames = [...byId.keys()].sort((a, b) => byId.get(b).time - byId.get(a).time).slice(0, REVIEW_WINDOW);
+    const latest = new Map();
+    for (const r of reviews) {
+      if (!validReview(r?.text)) continue;
+      const id = String(r.gameId);
+      if (!byId.has(id) || (+r.at || 0) < (latest.get(id)?.at || 0)) continue;
+      latest.set(id, { gameId: id, text: r.text, at: +r.at || 0, t: +byId.get(id).time });
+    }
+    const list = windowGames.map(id => latest.get(id)).filter(Boolean);
     let wins = 0, losses = 0;
     for (const r of list) {
       const g = byId.get(r.gameId);
@@ -184,7 +195,7 @@
       // 有几局的复盘文本带着旧版解码留下的 U+FFFD（抹掉了乱码，但原字回不来）。
       // 数字交给调用方决定怎么提示，模型层不写死措辞。
       damaged: list.filter(r => BAD_CHAR.test(String(r.text || ''))).length,
-      windowSize: windowGames.length || REVIEW_WINDOW,
+      windowSize: windowGames.length,
       minReviews: MIN_REVIEWS,
       wins, losses,
       targets: [],
@@ -248,10 +259,11 @@
   // ---------- 本机对局台账 ----------
   // 只存判断趋势必需的字段，一局约 90 字节，800 局 ≈ 72KB，放在 poro-config.json 里可接受。
   function compactGame(game, puuid, isExcluded) {
-    if (!game || !Array.isArray(game.participants)) return null;
+    if (!validGame(game, puuid)) return null;
     if (typeof isExcluded === 'function' && isExcluded({ mode: game.mode, queueId: game.queueId, gameType: game.gameType })) return null;
     const me = game.participants.find(p => p && p.puuid && p.puuid === puuid);
-    if (!me) return null;
+    if (['k', 'a', 'cs'].some(k => me.compareMissing?.includes(k) || me[k] == null
+        || !String(me[k]).trim() || !Number.isFinite(+me[k]) || +me[k] < 0)) return null;
     const t = +game.time || 0;
     if (!t) return null;
     // 阵营字段: 历史战绩 (LCU) 给的是 teamId, 实时对局给的是 team —— 只认其中一个,
@@ -268,9 +280,10 @@
     const team = mySide == null
       ? []
       : game.participants.filter(x => x && sideOf(x) === mySide);
-    const teamDmg = team.reduce((s, x) => s + (+x.dmg || 0), 0);
-    const teamGold = team.reduce((s, x) => s + (+x.gold || 0), 0);
-    const teamKills = team.reduce((s, x) => s + (+x.k || 0), 0);
+    // 队友统计缺失时保留空值，等详情补齐分母，避免误记成 100%。
+    const total = key => team.length > 1 && team.every(x => x[key] != null && Number.isFinite(+x[key]) && !x.compareMissing?.includes(key))
+      ? team.reduce((sum, x) => sum + +x[key], 0) : null;
+    const teamDmg = total('dmg'), teamGold = total('gold'), teamKills = total('k');
     return {
       id: String(game.gid || game.gameId || ''),
       t,
@@ -288,7 +301,7 @@
       dmg: teamDmg > 0 ? Math.round((+me.dmg || 0) / teamDmg * 100) : null,
       kp: teamKills > 0 ? Math.round(((+me.k || 0) + (+me.a || 0)) / teamKills * 100) : null,
       gld: teamGold > 0 ? Math.round((+me.gold || 0) / teamGold * 100) : null,
-      vis: +me.visionScore || 0,
+      vis: me.compareMissing?.includes('visionScore') || me.visionScore == null ? null : +me.visionScore || 0,
       aug: Array.isArray(me.augmentIds) ? me.augmentIds.map(Number).filter(n => n > 0).slice(0, 6) : []
     };
   }
@@ -308,7 +321,7 @@
       if (!cur) { map.set(rec.id, rec); return; }
       let touched = 0;
       for (const k of FILL) {
-        if (cur[k] == null && rec[k] != null) { cur[k] = rec[k]; touched++; }
+        if ((cur[k] == null || cur[k] === '') && rec[k] != null && rec[k] !== '') { cur[k] = rec[k]; touched++; }
       }
       if (touched) filled++;
     };
@@ -425,7 +438,7 @@
 
   return {
     CATS, MIN_REVIEWS, MIN_HIT, REVIEW_WINDOW, LEDGER_CAP,
-    itemsOf, catOf, gameCats, buildTrainingPlan,
+    itemsOf, catOf, gameCats, validGame, validReview, buildTrainingPlan,
     compactGame, mergeLedger, buildTrend, statsOf, weekStart, fmtDate
   };
 });

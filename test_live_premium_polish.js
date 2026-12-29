@@ -35,11 +35,14 @@ ok('lp-row hover 抬升', css.includes('#page-live .lp-row:hover { background: c
 ok('ri-card hover', css.includes('#page-live .ri-card:hover { background-color: color-mix(in srgb, var(--accent) 6%'));
 
 // 门禁: 不引入渐变、不加粗超 600 (§26 新增段落内)
-const s26 = css.slice(css.indexOf('26. BinanceGUI 级质感层'));
+const start = css.indexOf('26. BinanceGUI 级质感层');
+const end = css.indexOf('27. BinanceGUI 令牌接管');
+ok('§26 区段完整', start !== -1 && end > start);
+const s26 = css.slice(start, end);
 ok('§26 无渐变', !s26.includes('linear-gradient') && !s26.includes('radial-gradient'));
 ok('§26 字重 ≤600', !/font-weight:\s*(7|8)\d\d/.test(s26));
 // style.css 既有 750/800 不在本次范围, 但确认我们没把它们加回来
-ok('无新增 750/800 于 v4', !/(font-weight:\s*(750|800))/.test(s26));
+ok('§26 无新增 750/800', !/(font-weight:\s*(750|800))/.test(s26));
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASS');
 process.exit(fail ? 1 : 0);

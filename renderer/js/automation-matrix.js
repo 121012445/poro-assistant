@@ -20,6 +20,16 @@
     { id: 'autoReturnLobbyToggle', label: '自动回房' },
     { id: 'liveTipsMaster', label: '对局提示' }
   ];
+  // 不受模式矩阵控制的功能同样参与工具箱与侧栏的统计。
+  const TRACKED = FEATURES.concat([
+    { id: 'benchAlertToggle', label: '备战提醒' },
+    { id: 'gameTranslateToggle', label: '聊天翻译' },
+    { id: 'friendNotifyToggle', label: '好友提醒' },
+    { id: 'gsLockToggle', label: '锁定设置' },
+    { id: 'benchAutoGrabToggle', label: '自动换心愿' },
+    { id: 'chatLockToggle', label: '锁定在线状态' },
+    { id: 'sideAnnounceToggle', label: '发送红蓝方提示' }
+  ]);
   const DEFAULTS = Object.fromEntries(FEATURES.map(feature => [feature.id, Object.fromEntries(MODES.map(mode => [mode.key, true]))]));
   let rules = DEFAULTS;
   let context = { queueId: 0, gameMode: '', key: 'rift', label: '峡谷', known: false };
@@ -89,8 +99,30 @@
     return context;
   }
 
+  function automationSummary() {
+    const readOnly = typeof complianceOn === 'undefined'
+      ? !!document.getElementById('complianceToggle')?.checked : complianceOn;
+    const active = [], paused = [], blocked = [];
+    for (const feature of TRACKED) {
+      const input = document.getElementById(feature.id);
+      // 技能控件在进入工具箱时动态挂载，启动时也必须统计。
+      const enabled = feature.id === 'spellLockToggle' && window.PoroSpellLock
+        ? window.PoroSpellLock.preferred() : input?.checked || (readOnly && input?.dataset?.preferred === '1');
+      if (!enabled) continue;
+      if (readOnly && (input?.disabled || feature.id === 'spellLockToggle')) blocked.push(feature);
+      else if (context.known && !allows(feature.id)) paused.push(feature);
+      else active.push(feature);
+    }
+    const count = active.length + paused.length + blocked.length;
+    const parts = [count ? count + ' 项已开启' : '未开启'];
+    if (active.length) parts.push(active.length + ' 项待触发');
+    if (paused.length) parts.push(paused.length + ' 项按模式暂停');
+    if (blocked.length) parts.push(blocked.length + ' 项只读停用');
+    return { active, paused, blocked, count, readOnly, text: parts.join(' · ') };
+  }
+
   function effectiveFeatures() {
-    return FEATURES.filter(feature => document.getElementById(feature.id)?.checked && allows(feature.id));
+    return automationSummary().active;
   }
 
   function render() {
@@ -98,8 +130,8 @@
     const summary = document.getElementById('automationModeSummary');
     if (!root) return;
     if (summary) {
-      const active = effectiveFeatures().length;
-      summary.textContent = `${context.known ? context.label : '尚未识别模式'} · ${active} 项在当前模式生效`;
+      const active = effectiveFeatures().filter(item => rules[item.id]).length;
+      summary.textContent = context.known ? context.label + ' · ' + active + ' 项待触发' : '尚未识别模式';
     }
     root.innerHTML = `<div class="automation-matrix-head"><span>功能</span>${MODES.map(mode => `<span class="${mode.key === context.key ? 'is-current' : ''}">${mode.label}</span>`).join('')}</div>` +
       FEATURES.map(feature => `<div class="automation-matrix-row"><b>${feature.label}</b>${MODES.map(mode => `<label class="${mode.key === context.key ? 'is-current' : ''}" title="${feature.label}在${mode.label}中生效"><input type="checkbox" data-feature="${feature.id}" data-mode="${mode.key}"${rules[feature.id][mode.key] ? ' checked' : ''}><span></span></label>`).join('')}</div>`).join('');
@@ -117,6 +149,11 @@
   window.refreshAutomationModeContext = refreshContext;
   window.getAutomationModeContext = () => ({ ...context });
   window.getEffectiveAutomationFeatures = effectiveFeatures;
+  window.getAutomationSummary = automationSummary;
+  window.getTrackedAutomationIds = () => TRACKED.map(feature => feature.id);
+  window.getActiveAutomationCount = () => automationSummary().active.length;
+  window.automationLabel = id => TRACKED.find(feature => feature.id === id)?.label;
+  window.refreshAutomationMatrix = render;
   window.reloadAutomationModeMatrix = () => { load(); render(); };
   if (typeof window?.addEventListener === 'function') {
     window.addEventListener('DOMContentLoaded', () => {

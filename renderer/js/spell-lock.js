@@ -42,7 +42,16 @@
     return [a, b];
   }
 
-  function enabled() { return sget(KEY_ON) === '1' && !!target(); }
+  function readOnly() { return typeof complianceOn !== 'undefined' && complianceOn; }
+  function preferred() { return sget(KEY_ON) === '1' && !!target(); }
+  function enabled() { return preferred() && !readOnly(); }
+  function guard(ids) {
+    const current = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !readOnly();
+    const generation = window.poroSession?.snapshot?.().generation;
+    return () => current() && enabled() && String(target()) === String(ids)
+      && generation === window.poroSession?.snapshot?.().generation
+      && window.automationModeAllows?.('spellLockToggle') !== false;
+  }
 
   // 当前选择是否与目标一致 (顺序敏感: spell1 是 D, spell2 是 F)
   function matches(current, ids) {
@@ -54,13 +63,17 @@
   async function enforceOnce(getter, patcher) {
     const ids = target();
     if (!ids) return { skipped: true, reason: 'no-target' };
+    const current = guard(ids);
+    if (!current()) return { skipped: true, reason: 'disabled' };
     const cur = await getter();
+    if (!current()) return { skipped: true, reason: 'cancelled' };
     if (matches(cur, ids)) return { ok: true, unchanged: true };
     // 404 "No active delegate" = 已不在选人阶段 (或还没开始)。此时 PATCH 只会拿到同样的 404,
     // 别把它当"被改了"去写, 免得事件竞态下刷请求。
     if (cur && (cur.httpStatus === 404 || /No active delegate/i.test(String(cur.message || '')))) {
       return { skipped: true, reason: 'no-champ-select' };
     }
+    if (!cur || cur.__error) return { skipped: true, reason: 'unavailable' };
     const r = await patcher({ spell1Id: ids[0], spell2Id: ids[1] });
     if (r && r.__error) return { ok: false, error: r.__error };
     return { ok: true, changed: true, ids };
@@ -72,7 +85,7 @@
   let _lastWarnAt = 0;
   async function run() {
     if (!enabled()) return { skipped: true, reason: 'off' };
-    if (window.complianceOn) return { skipped: true, reason: 'compliance' };
+
     if (window.automationModeAllows && !window.automationModeAllows('spellLockToggle')) {
       return { skipped: true, reason: 'mode' };
     }
@@ -87,6 +100,7 @@
       }
       return { skipped: true, reason: 'mode-specific-spells', bad: chk.bad };
     }
+    const current = guard(ids);
     const key = ids.join(':');
     const now = Date.now();
     // 已经写过且没证据表明变了, 1.5s 内不再 GET, 减轻事件风暴压力
@@ -96,6 +110,7 @@
         () => lolAPI.lcuRequest('GET', '/lol-champ-select/v1/session/my-selection'),
         body => lolAPI.lcuRequest('PATCH', '/lol-champ-select/v1/session/my-selection', body)
       );
+      if (!current()) return { skipped: true, reason: 'cancelled' };
       _lastKey = key;
       _lastAt = now;
       // 1.7.19: 写入后复核 —— PATCH 200 不等于生效, 重读一次, 不一致补一枪再复核;
@@ -106,7 +121,8 @@
         const dead = c => c && (c.httpStatus === 404 || /No active delegate/i.test(String(c.message || '')));
         let cur2 = null;
         try { cur2 = await get(); } catch (e) { cur2 = null; }
-        if (!dead(cur2) && !matches(cur2, ids)) {
+        if (!current()) return { skipped: true, reason: 'cancelled' };
+        if (cur2 && !cur2.__error && !dead(cur2) && !matches(cur2, ids)) {
           try { await patch({ spell1Id: ids[0], spell2Id: ids[1] }); } catch (e) {}
           let cur3 = null;
           try { cur3 = await get(); } catch (e) { cur3 = null; }
@@ -144,6 +160,7 @@
   }
 
   function set(on, id1, id2) {
+    if (readOnly()) return { ok: false, error: '纯净只读已开启，保留原技能组合' };
     if (on) {
       const a = Number(id1), b = Number(id2);
       if (!Number.isInteger(a) || !Number.isInteger(b) || a <= 0 || b <= 0 || a === b) {
@@ -222,7 +239,7 @@
       + '<div class="tool-row spell-lock-row">'
       + '<label>D 格 ' + sel('1', ids[0]) + '</label>'
       + '<label>F 格 ' + sel('2', ids[1]) + '</label>'
-      + '<button class="btn-secondary" onclick="saveSpellLock()" style="font-size:11px;">保存组合</button>'
+      + '<button class="btn-secondary" id="spellLockSave" onclick="saveSpellLock()" style="font-size:11px;">保存组合</button>'
       + '</div>';
   }
 
@@ -251,10 +268,14 @@
     const st = document.getElementById('spellLockState');
     const on = enabled();
     const ids = target() || [4, 14];
+    for (const el of [t, s1, s2, document.getElementById('spellLockSave')]) if (el) el.disabled = readOnly();
     if (t) t.checked = on;
     if (s1) s1.value = String(ids[0]);
     if (s2) s2.value = String(ids[1]);
-    if (st) st.textContent = on ? '已锁定' : '未锁定';
+    if (st) st.textContent = readOnly() ? '只读停用' : on ? '已锁定 · 等待触发' : '未锁定';
+    window.refreshToolsOverview?.();
+    window.refreshStatusCenter?.();
+    window.refreshAutomationMatrix?.();
     syncWarn();
   }
 
@@ -282,6 +303,6 @@
     return r;
   }
 
-  return { enabled, target, matches, enforceOnce, run, set, spellOptions, usableInCommonModes, useCommon,
+  return { enabled, preferred, target, matches, enforceOnce, run, set, spellOptions, usableInCommonModes, useCommon,
     spellName, html, restoreUi, toggle, save, KEY_ON, KEY_IDS };
 });

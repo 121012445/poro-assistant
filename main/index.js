@@ -198,6 +198,17 @@ function safeVisualMatch(offer, iconUnique) {
 }
 
 let mainWindow = null;
+// 初始化前先只读。所有窗口的客户端写入都在主进程复核，查询照常。
+let clientReadOnly = true;
+let clientWriteVersion = 0;
+const readOnlyMessage = '纯净只读模式已阻止客户端操作';
+function setClientReadOnly(enabled) {
+  if (enabled) clientWriteVersion++;
+  clientReadOnly = enabled;
+}
+ipcMain.on('client:read-only', (event, enabled) => {
+  if (fromMainPage(event) && typeof enabled === 'boolean') setClientReadOnly(enabled);
+});
 if (!hasSingleInstanceLock) {
   logErr('[SINGLE INSTANCE] duplicate launch redirected to the existing instance');
   app.quit();
@@ -360,6 +371,10 @@ function createWindow() {
   const pageHint = pageHintArg ? { hash: pageHintArg.split('=')[1] } : undefined;
   const rendererEntry = path.join(__dirname, '..', 'renderer', 'index.html');
   const rendererUrl = pathToFileURL(rendererEntry).toString();
+  mainWindow.webContents.on('did-start-navigation', (_e, _url, inPlace, mainFrame) => {
+    if (mainFrame && !inPlace) setClientReadOnly(true);
+  });
+  mainWindow.webContents.on('render-process-gone', () => setClientReadOnly(true));
   mainWindow.loadFile(rendererEntry, pageHint);
   mainWindow.webContents.on('did-finish-load', () => {
     startupComplete = true;
@@ -1750,6 +1765,8 @@ ipcMain.handle('game-translate:push', async (e, payload) => {
 
 // 悬浮输入框回车: 翻译 → 激活游戏窗口 → 注入发送。来源只认悬浮窗自己。
 ipcMain.handle('game-translate:send', async (e, payload) => {
+  if (clientReadOnly) return { ok: false, error: readOnlyMessage };
+  const version = clientWriteVersion;
   if (!gameTranslateWindow || gameTranslateWindow.isDestroyed() || e.sender.id !== gameTranslateWindow.webContents.id) {
     return { ok: false, error: '无效来源' };
   }
@@ -1766,6 +1783,7 @@ ipcMain.handle('game-translate:send', async (e, payload) => {
     // 原样返回 = 没翻动 (全是术语表/接口覆盖不到的内容), 发原文总比什么都不发强, 但要告知
     logErr('[TRANSLATE OVERLAY] send: 译文与原文相同, 按原文发送');
   }
+  if (clientReadOnly || clientWriteVersion !== version) return { ok: false, error: readOnlyMessage };
   const sent = await runGameChatInput(translated, true, true);
   if (sent?.ok) setGameTranslateInput(false);   // 发完就还给游戏焦点
   return { ok: !!sent?.ok, translated, error: sent?.error || '' };
@@ -2483,6 +2501,7 @@ function isSafeLcuPath(p) {
 }
 
 ipcMain.handle('lcu:request', async (e, method, urlPath, body) => {
+  if (clientReadOnly && method !== 'GET') return { __error: readOnlyMessage, httpStatus: 403 };
   // The main window uses just two grant operations. Keep the rest of this service unavailable.
   const deskGrant = e.sender === mainWindow?.webContents && typeof urlPath === 'string' && (
     (method === 'GET' && urlPath === '/lol-rewards/v1/grants?status=PENDING_SELECTION') ||
@@ -2531,7 +2550,11 @@ ipcMain.handle('game-settings:capture-full', async () => {
 });
 ipcMain.handle('game-settings:apply-full', async () => {
   try {
-    const result = gameSettings.apply(await lcu.getGameConfigDir(), USER_DATA);
+    if (clientReadOnly) return { ok: false, error: readOnlyMessage };
+    const version = clientWriteVersion;
+    const dir = await lcu.getGameConfigDir();
+    if (clientReadOnly || clientWriteVersion !== version) return { ok: false, error: readOnlyMessage };
+    const result = gameSettings.apply(dir, USER_DATA);
     logErr(`[GS FULL] applied files=${result.fileCount} settings=${result.settingCount} dir=${result.configDir}`);
     return result;
   } catch (error) { logErr('[GS FULL] apply failed: ' + error.message); return { ok: false, error: error.message }; }
@@ -2783,6 +2806,7 @@ ipcMain.handle('game-live:moment-result',(e,msg)=>{
 });
 let playbackPending=false;
 ipcMain.handle('studio:playback',async(e,cmd,time,length)=>{
+  if (clientReadOnly && cmd !== 'read') return { ok: false, reason: 'error', error: readOnlyMessage };
   if(!fromMainPage(e)||playbackPending)return {error:'busy'};
   playbackPending=true;
   try{return await studioControls.control(cmd,time,length);}
@@ -3438,6 +3462,7 @@ ipcMain.handle('live:playerlist', async () => {
 // 旧实现用 PowerShell FindWindow("RiotWindowClass") —— 那个类名只在进游戏后存在,
 // 客户端平时是 RCLIENT, 所以按钮永远报"未找到客户端窗口"。
 ipcMain.handle('system:fixWindow', async () => {
+  if (clientReadOnly) return { ok: false, reason: 'error', error: readOnlyMessage };
   const W = 1280, H = 720;
   try {
     const { screen } = require('electron');
@@ -3509,6 +3534,7 @@ ipcMain.handle('clipboard:write', async (e, text) => {
 
 // ---------- 游戏内聊天预填 (Win32 SendInput, 不自动按最终 Enter) ----------
 function runGameChatInput(text, activate, submit) {
+  if (clientReadOnly) return Promise.resolve({ ok: false, error: readOnlyMessage });
   const message = String(text || '').trim().substring(0, 1000);
   if (!message) return { ok: false, error: '简报内容为空' };
   const helper = app.isPackaged
@@ -3865,6 +3891,7 @@ ipcMain.handle('app:version', async () => {
 // 安全约束: ① 必须拿到客户端窗口矩形 ② 坐标必须落在窗口内 ③ 点击前激活客户端窗口。
 // 点击后由渲染层用 LCU 只读接口确认是否真换到目标, 本 IPC 不假装成功。
 ipcMain.handle('bench:click-slot', async (e, payload) => {
+  if (clientReadOnly) return { ok: false, reason: 'error', error: readOnlyMessage };
   try {
     if (!mouseClick.available()) return { ok: false, reason: '当前环境不支持模拟点击' };
     const index = Number(payload?.index), count = Number(payload?.count);

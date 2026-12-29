@@ -88,6 +88,7 @@ function resetChampSelectSideAnnouncement() {
 }
 
 async function maybeAnnounceChampSelectSide(champSession) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (window._gameflowPhase !== 'ChampSelect' || complianceOn || _champSelectSideAnnounceBusy) return false;
   // 用户开关: 组队提示卡"选人时向队伍聊天发送红蓝方提示" (默认关闭)
   if (storeGet('sideAnnounce') !== '1') return false;
@@ -119,6 +120,7 @@ async function maybeAnnounceChampSelectSide(champSession) {
     // fromSummonerId=0 时客户端只会乐观显示，随后服务器同步会将其撤回。
     const payload = buildLcuChatMessage(room.id, body, chatSelf, 'chat');
     if (!payload.fromId || !payload.fromPid || !payload.fromSummonerId) { try { lolAPI.debugLog('[SIDE] skip: no chat identity'); } catch (e) {} return false; }
+    if (!validAction()) return false;
     const result = await lolAPI.lcuRequest(
       'POST',
       endpoint,
@@ -141,6 +143,7 @@ async function maybeAnnounceChampSelectSide(champSession) {
         if (chatHistoryContains(history, body)) continue;
         if (resends >= 2) { try { lolAPI.debugLog('[SIDE] message recalled again, give up room=' + room.id); } catch (e) {} return; }
         resends++;
+        if (!validAction()) return;
         const retry = await lolAPI.lcuRequest('POST', endpoint, payload).catch(() => null);
         try { lolAPI.debugLog(`[SIDE] missing at +${delay}ms, resend#${resends} ` + (retry && !retry.__error ? 'ok' : 'failed: ' + (retry?.__error || ''))); } catch (e) {}
         if (retry?.__error) return;

@@ -353,7 +353,7 @@ async function gtScan() {
           if (mine && mTs > 0 && _gtPhaseInAt > 0 && mTs < _gtPhaseInAt - 5000) { _gtSkipHist++; continue; }
           if (gtEchoed.has(body)) { _gtSkipEcho++; continue; }   // 我们自己补发出去的译文
           if (GT_ZH_RE.test(body)) {
-            if (!gtAutoMine) { _gtSkipMineOff++; continue; }
+            if (!gtAutoMine || (typeof complianceOn !== 'undefined' && complianceOn)) { _gtSkipMineOff++; continue; }
             gtQueue.push({ name: '我', body, mine: true, k: key });
             fresh++;
           } else if (gtLooksForeign(body)) {
@@ -1288,11 +1288,12 @@ async function gtFlush() {
         }
       }));
     }
-    if (mineItems.length) {
+    if (mineItems.length && (typeof complianceOn === 'undefined' || !complianceOn)) {
+      const echoCurrent = typeof clientActionGuard === 'function' ? clientActionGuard() : () => true;
       jobs.push(gtTranslateBatch(mineItems.map(it => it.body), target).then(tr => {
         mineItems.forEach((it, i) => {
           const out = String(tr[i] || '');
-          if (!gtEchoOk(it.body, out)) return;
+          if (!echoCurrent() || !gtEchoOk(it.body, out)) return;
           gtEchoSend({ body: it.body, translated: out, target });
           // 浮窗也显示一条：自己确认实际补发出去的是哪句话
           lines.push({ name: '我（已补发）', body: it.body, translated: out, ts: Date.now(), k: it.k, ord: it.ord || 0, id: it.id });
@@ -1367,6 +1368,7 @@ async function gtEchoDrain() {
   // 自动以你的名义发消息属于写操作，合规模式下整块停用（只在入队时提示一次）
   if (typeof guardWrite === 'function' && !guardWrite('聊天自动翻译')) { gtEchoQueue = []; return; }
   if (!lolAPI.sendGameChatNow) { gtEchoQueue = []; return; }
+  const echoCurrent = typeof clientActionGuard === 'function' ? clientActionGuard() : () => true;
   gtEchoBusy = true;
   try {
     while (gtEchoQueue.length) {
@@ -1388,6 +1390,7 @@ async function gtEchoDrain() {
       const wait = Math.max(650, GT_ECHO_GAP_MS - (now - _gtEchoLastAt));
       if (wait > 650) await new Promise(r => setTimeout(r, Math.min(wait, GT_ECHO_GAP_MS)));
       await new Promise(r => setTimeout(r, 650));   // 让原文先显示出来，别两条挤在同一帧
+      if (!echoCurrent()) return;
       gtEchoed.add(job.translated);
       if (gtEchoed.size > 200) gtEchoed.delete(gtEchoed.values().next().value);
       _gtEchoRecent.set(job.translated, Date.now());
@@ -1398,6 +1401,7 @@ async function gtEchoDrain() {
         // 你要发消息的时候本来就在游戏里, 所以这里补一次"激活游戏窗口再发",
         // 否则补发会静默失败, 用户只能退回切窗口点按钮。
         const firstErr = String(r?.error || '');
+        if (!echoCurrent()) return;
         const retry = await lolAPI.sendGameChatNow(job.translated, true).catch(() => null);
         if (!retry?.ok) {
           try { lolAPI.debugLog('[GT] echo send failed: ' + (retry?.error || firstErr || 'unknown')); } catch (e) {}

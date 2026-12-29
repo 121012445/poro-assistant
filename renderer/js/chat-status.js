@@ -87,6 +87,7 @@ function toggleChatLock(on) {
 
 // 由 LCU 事件 / 阶段变化 / 轮询调用: 发现当前状态和锁定值不一致就改回。限速并发保护。
 async function chatLockEnforce() {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (!_chatLock.on || !chatStatusKnown(_chatLock.value) || complianceOn || _chatLockBusy) return false;
   if (Date.now() - _chatLockLastApplyAt < CHAT_LOCK_MIN_INTERVAL_MS) return false;
   _chatLockBusy = true;
@@ -94,6 +95,7 @@ async function chatLockEnforce() {
     const me = await lolAPI.lcuRequest('GET', '/lol-chat/v1/me');
     if (!me || me.__error || !me.availability) return false;
     if (me.availability === _chatLock.value) return false;
+    if (!validAction() || !_chatLock.on) return false;
     return await setChatAvailability(_chatLock.value, { silent: true });
   } catch (e) { return false; }
   finally { _chatLockBusy = false; }

@@ -654,6 +654,7 @@ function benchSwapNow(championId) {
 async function _benchSwapAttempt() {
   const task = _benchSwapTask;
   if (!task) return;
+  if (typeof complianceOn !== 'undefined' && complianceOn) { _benchSwapCancel(); return; }
   const { championId } = task;
   task.tries++;
   const name = champNumMap?.[String(championId)]?.name || ('英雄#' + championId);
@@ -787,7 +788,7 @@ function benchQuickSwap() {
 // 心愿出现时才升级, 不降到低优先级。卡保护期的重试由 benchSwapNow 内部负责。
 // 真正写入前再过一次 guardWrite 合规门禁。
 function benchAutoGrabTick(session) {
-  if (!benchAutoGrabOn) return;
+  if (!benchAutoGrabOn || (typeof complianceOn !== 'undefined' && complianceOn)) return;
   if (!_benchWishIds.length) return;                // 没设心愿, 不替用户乱换
   if (_benchSwapTask) return;                       // 有正在进行的换人/重试任务, 不叠加
   if (!session || !session.timer || session.timer.phase !== 'BAN_PICK') return;
@@ -923,7 +924,7 @@ function handleChampSelectEvent(session) {
     }
   }
   // 召唤师技能锁定: 事件里持续比对, 中途被改就写回 (模块内部 1.5s 节流, 不会刷请求)
-  if (typeof PoroSpellLock !== 'undefined' && PoroSpellLock.enabled()) PoroSpellLock.run();
+  if (!complianceOn && typeof PoroSpellLock !== 'undefined' && PoroSpellLock.enabled()) PoroSpellLock.run();
   if (now - _lastAutoBPTs > 1000) { _lastAutoBPTs = now; doAutoBP(); }
   // 选人保底：autoBP 先跑（它按优先级主动出手），没 hover 时才由保底补位。
   if (typeof pickGuardTick === 'function') pickGuardTick(session);
@@ -997,11 +998,22 @@ function wireLcuEvents() {
         refreshAfterGameEnd('eog-stats');
       }
       // 仅在切换账号时才刷新首页数据 (该事件高频触发, 避免整页重渲染导致详情自动收起)
-      else if (uri === '/lol-summoner/v1/current-summoner' && data && data.puuid && data.puuid !== window._myPuuid) {
-        // 切换账号也可能意味着切换 Riot 区服，不能沿用上一个客户端会话的平台缓存。
-        cachedPlatformId = null;
-        try { cachedPlatformIdPuuid = null; } catch (e) {}
-        homeStatsLoaded = false;
+      else if (uri === '/lol-summoner/v1/current-summoner') {
+        if (eventType === 'Delete') {
+          forgetLoginIdentity();
+        } else if (data?.puuid) {
+          const previous = window.poroSession?.snapshot?.();
+          syncLoginIdentity(data);
+          if (data.puuid !== window._myPuuid || previous?.accountVersion !== window.poroSession?.snapshot?.().accountVersion) {
+            // 立即令旧账号请求失效，不等下一轮状态轮询。
+            homeStatsToken++;
+            homeStatsLoading = false;
+            if (!profileOverride) homeStatsLoaded = false;
+            window._homeCacheNeedRefresh = true;
+            window._myPuuid = data.puuid;
+            cachedSummoner = data;
+          }
+        }
       }
     } catch (e) { console.error('lcu event error', e); }
   });
@@ -1023,7 +1035,12 @@ async function pollLoop() {
     // 1.7.35 (内存治理): 对局进行中不再每 12 秒整页重渲染 100 场战绩, 避免内存与 CPU 持续累积
     const inGame = window._gameflowPhase === 'InProgress' || window._gameflowPhase === 'GameStart';
     const wsVersion = _wsStateVersion;
+    const accountVersion = window.poroSession?.snapshot?.().accountVersion;
     const st = await lolAPI.lcuStatus();
+    if (accountVersion !== window.poroSession?.snapshot?.().accountVersion) {
+      setTimeout(pollLoop, 1500);
+      return;
+    }
     if (wsVersion === _wsStateVersion && typeof st.wsConnected === 'boolean') _wsConnected = st.wsConnected;
     lcuConnected = !!st.connected;
     const dot = document.getElementById("lcuDot");
@@ -1035,18 +1052,24 @@ async function pollLoop() {
     // 连续两次失败才判定为断开 (瞬时超时不触发首页重渲染)
     if (!lcuConnected) _lcuFailCount++; else _lcuFailCount = 0;
     if (!lcuConnected && _lcuFailCount >= 2) homeStatsLoaded = false;
-    if(lcuConnected && st.summoner?.puuid && window._myPuuid && st.summoner.puuid!==window._myPuuid) {
+    if (window.poroSession?.snapshot?.().accountPuuid && (_lcuFailCount >= 2 || st.summonerReady === false)) forgetLoginIdentity();
+    if (lcuConnected && st.summoner?.puuid && typeof syncLoginIdentity === 'function') {
+      syncLoginIdentity(st.summoner);
+      if (!window._myPuuid) window._myPuuid = st.summoner.puuid;
+      if (!cachedPlatformId && !homeStatsLoading && Date.now() >= (window._regionRetryAt || 0)) {
+        window._regionRetryAt = Date.now() + 30000;
+        getPlatformId(st.summoner.puuid, st).then(() => {
+          if (cachedPlatformId && window._myPuuid === st.summoner.puuid) window._homeCacheNeedRefresh = true;
+        }).catch(() => {});
+      }
+    }
+    if(lcuConnected && st.summoner?.puuid && window._myPuuid && (st.summoner.puuid!==window._myPuuid || accountVersion !== window.poroSession?.snapshot?.().accountVersion)) {
       homeStatsToken++;
       homeStatsLoading=false;
-      homeStatsLoaded=false;
+      if (!profileOverride) homeStatsLoaded=false;
       cachedSummoner=st.summoner;
       window._myPuuid=st.summoner.puuid;
       window._homeCacheNeedRefresh=true;
-      if(!profileOverride) {
-        homeGamesOwner=null;
-        const accountPanel=document.getElementById('playerPanel');
-        if(accountPanel) accountPanel.innerHTML='<div class="meta-loading">账号已切换，正在加载当前账号...</div>';
-      }
     }
     // 有展开中的对局详情时跳过整页重渲染, 避免"详情自动关闭"
     // 查看他人由用户查询链独占驱动。轮询只负责本人首页，不能在跨区查询或错误页上

@@ -1,0 +1,41 @@
+/* 跟随首页及成长页的主题和密度，在窄窗口内换行。 */
+.hr-acc .pg-summary {display:none}
+.hr-acc:has(.postgame-coach:not([hidden]) .pg-practice:not(:empty)) .pg-summary {
+  display:inline;color:var(--accent);
+}
+.pg-practice {
+  --pg-accent:var(--prx-a,var(--accent));
+  --pg-border:var(--prx-line,var(--border));
+  font-size:var(--fs-sm,13px);
+  font-variant-numeric:tabular-nums;
+  color:var(--prx-text,var(--text-primary));
+  line-height:1.55;
+  min-width:0;
+}
+.postgame-coach > .pg-practice:not(:empty) {margin-top:10px;padding-top:10px;border-top:1px solid var(--pg-border)}
+.pg-practice .pg-line,.pg-practice .pg-picks,.pg-practice .pg-choice {
+  display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;
+}
+.pg-practice .pg-line strong {font-size:1.05em}
+.pg-practice .pg-picks {margin-top:9px}
+.pg-practice .pg-choice {
+  padding:9px 11px;flex:1 1 265px;
+  border-radius:9px;background:color-mix(in srgb,var(--pg-accent) 6%,transparent);
+  border:1px solid var(--pg-border);
+}
+.pg-practice .pg-choice span {font-weight:600}
+.pg-practice .pg-choice small,.pg-practice .pg-sub {font-size:var(--fs-xs,12px);color:var(--text-secondary);overflow-wrap:anywhere}
+.pg-practice .pg-line+.pg-sub,.pg-practice .pg-sub+.pg-line {margin-top:5px}
+.pg-practice .pg-results {margin-top:11px}
+.pg-practice .pg-results summary {color:var(--pg-accent);cursor:pointer;width:fit-content}
+.pg-practice .pg-entry {margin-top:8px;padding-top:8px;border-top:1px solid var(--pg-border)}
+.pg-practice .pg-ok {color:var(--positive,var(--pg-accent))}
+.pg-practice input[type=number],.pg-practice button {
+  font:inherit;color:inherit;min-height:28px;padding:3px 9px;border-radius:7px;
+  border:1px solid var(--pg-border);background:var(--prx-card,var(--bg-card));cursor:pointer;
+  -webkit-app-region:no-drag;
+}
+.pg-practice input[type=number] {width:66px;padding:3px 5px;cursor:text}
+.pg-practice .pg-primary,.pg-practice button:hover {color:var(--pg-accent);border-color:var(--pg-accent)}
+.pg-practice button:hover {background:color-mix(in srgb,var(--pg-accent) 10%,transparent)}
+.pg-practice :is(button,input,summary):focus-visible {outline:2px solid var(--pg-accent);outline-offset:2px}

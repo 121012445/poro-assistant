@@ -95,6 +95,7 @@ function setPickGuardLock(value) {
 
 // 主入口：由 handleChampSelectEvent 每秒调用（已经过 1 秒限流）
 async function pickGuardTick(session) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (!pickGuardOn || complianceOn || !lcuConnected || _pickGuardBusy) return;
   if (window.automationModeAllows && !window.automationModeAllows('pickGuardToggle')) return;
   // 自动 BP 正在写客户端时让路，避免两边对同一个动作各 PATCH 一次、后者覆盖前者。
@@ -131,6 +132,7 @@ async function pickGuardTick(session) {
       _pickGuardWait.delete(aid);
       if (pickGuardLockSec > 0 && hasLeft && left <= pickGuardLockSec * 1000 && !_pickGuardDone.has('lock:' + aid)) {
         _pickGuardDone.set('lock:' + aid, true);
+        if (!validAction() || !pickGuardOn) return;
         const r = await lolAPI.lcuRequest('POST', `/lol-champ-select/v1/session/actions/${action.id}/complete`);
         if (!(r && r.__error)) toolMsg(`<span style="color:var(--positive)">选人保底：剩余 ${Math.ceil(left / 1000)} 秒，已替你锁定</span>`);
       }
@@ -155,6 +157,7 @@ async function pickGuardTick(session) {
     _pickGuardBusy = true;
     try {
       for (const id of cands) {
+        if (!validAction() || !pickGuardOn) return;
         const r = await lolAPI.lcuRequest('PATCH', `/lol-champ-select/v1/session/actions/${action.id}`, { championId: id });
         if (r && r.__error) continue;
         _pickGuardDone.set(aid, id);

@@ -7,7 +7,10 @@
   const time=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(x=>(''+x).padStart(2,'0')).join(':');
   const team=s=>s===100?'蓝方':s===200?'红方':'中立';
   const color=s=>s===100?'blue':s===200?'red':'muted';
-  const stamp=()=>[window.poroSession?.snapshot?.().accountPuuid||window._myPuuid||'',window.poroSession?.snapshot?.().platformId||''].join('/');
+  const stamp=()=>{
+    const s=window.poroSession?.snapshot?.();
+    return [s?.accountPuuid||window._myPuuid||'',s?.platformId||'',s?.accountVersion||0].join('/');
+  };
   const btn=(action,text,cls='',extra='')=>'<button type="button" data-mt="'+esc(action)+'" class="'+cls+'" '+extra+'>'+text+'</button>';
   const tabs=(k,all,key)=>Object.entries(all).map(([id,label])=>btn(k+':'+id,esc(label),key===id?'on':'','aria-pressed="'+(key===id)+'"')).join('');
   const dialog=document.createElement('dialog');
@@ -60,6 +63,12 @@
         const g=resp?.json || resp?.games?.games?.[0] || resp;
         if(g && !g.__error && String(g.gameId)===c.gid && g.participants?.length>norm.participants.length)norm=normalizeGame(g,sgp);
       }catch{}
+    }
+    if (c.practice) {
+      // 老对局可能已经离开首页列表，必须有可信的本人参赛编号才能关联事件。
+      const me=norm.participants.find(p=>p.puuid===c.owner);
+      if (!me || (!me.participantId && !T.unwrap(raw).participants.some(p=>(p?.puuid||p)===c.owner)
+          && norm.participants.length<10)) return null;
     }
     return T.parse(norm,raw);
   }
@@ -235,7 +244,7 @@
     const d=c.data;
     const saved=bookmarks(c),deaths=d.events.filter(e=>e.kind==='kill'&&e.victim===c.pid);
     put('#mt-filters',tabs('filter',{all:'全部',fight:'团战',objective:'资源',focus:'参战',build:'出装加点',
-      death:'阵亡 '+deaths.length,marks:'标记 '+saved.length},c.filter));
+      death:'阵亡 '+deaths.length,marks:'标记 '+saved.length,...(c.practice?{practice:'练习回看'}:{})},c.filter));
     q('#mt-events').classList.toggle('mt-build-list',c.filter==='build');
     q('.mt-stream').classList.toggle('mt-show-build',c.filter==='build');
     if(c.filter==='build'){
@@ -247,7 +256,16 @@
       '<time>'+(approx?'≈':'')+time(t)+'</time><span>'+html+(more?'<small>'+esc(more)+'</small>':'')+'</span>',
       'mt-event '+color(side),'data-start="'+t+'" data-end="'+end+'"');
     let rows=[];
-    if(c.filter==='marks'){
+    if(c.filter==='practice'){
+      rows=c.evidence.map(e=>{
+        if (c.practice==='cs') return press(e.t,'补刀增长最慢的时段',0,
+          time(e.t)+' – '+time(e.end)+' · 新增 '+e.delta+' 刀',e.end);
+        const desc=e.after!=null ? e.after+' 秒后对方拿下'+e.objective : '查看附近事件';
+        if (e.approximate) return btn('jump:'+e.t,'<time>约 '+Math.floor(e.t/60000)+' 分</time><span>本人阵亡<small>时间按采样帧估计</small></span>',
+          'mt-event muted','data-start="'+e.t+'" data-end="'+e.t+'"');
+        return press(e.t,'本人阵亡',0,desc);
+      });
+    }else if(c.filter==='marks'){
       rows=saved.map(m=>press(m.t,esc(m.label),0,m.note));
     }else if(c.filter==='death'){
       rows=deaths.map((e,i)=>press(e.t,'第 '+(i+1)+' 次 · '+label(c,e),e.side,
@@ -261,12 +279,12 @@
         c.filter==='focus' && (e.killer===c.pid || e.victim===c.pid || e.assists.includes(c.pid)));
       rows=stream.map(e=>press(e.t,label(c,e),e.side,detailText(c,e),e.t,e.approximate));
     }
-    const hint=c.filter==='death'?name(d.byId[c.pid])+' · 回看阵亡前 10 秒至后 5 秒':c.filter==='marks'?'点击定位 · 在成长页管理备注':c.filter==='fight'?'按附近连续击杀估算，点击跳到开团前':c.filter==='focus'?'当前英雄 · '+name(d.byId[c.pid]):'点击事件定位时间和地点';
+    const hint=c.filter==='practice'?(c.practice==='cs'?'按约 5 分钟的采样区间比较，点击定位':'点击回看阵亡前 10 秒 · 仅显示事件先后') : c.filter==='death'?name(d.byId[c.pid])+' · 回看阵亡前 10 秒至后 5 秒':c.filter==='marks'?'点击定位 · 在成长页管理备注':c.filter==='fight'?'按附近连续击杀估算，点击跳到开团前':c.filter==='focus'?'当前英雄 · '+name(d.byId[c.pid]):'点击事件定位时间和地点';
     const clips=c.filter==='marks'&&saved.length>0;
     set('[data-mt="prevEvent"]',clips?'再看一次':'上一事件');
     set('[data-mt="nextEvent"]',clips?'下一标记':'下一事件');
     set('#mt-hint',hint+'  ·  '+rows.length+' 条');
-    const empty=c.filter==='marks'?'局内按 '+esc(typeof hkCurrentCombo==='function'?hkCurrentCombo('mark'):'Ctrl+Shift+M')+' 或点下方「标记此刻」':c.filter==='death'?'所选英雄没有阵亡记录':'没有对应记录';
+    const empty=c.filter==='practice'?(c.practice==='cs'?'本局没有足够的补刀采样':'本局没有可定位的本人阵亡记录'):c.filter==='marks'?'局内按 '+esc(typeof hkCurrentCombo==='function'?hkCurrentCombo('mark'):'Ctrl+Shift+M')+' 或点下方「标记此刻」':c.filter==='death'?'所选英雄没有阵亡记录':'没有对应记录';
     put('#mt-events',rows.join('')||'<div class="mt-empty">'+empty+'</div>');
     c.rows=Array.from(dialog.querySelectorAll('[data-start]'));
     c.hot=null;
@@ -423,6 +441,12 @@
     if(!d.events.length && d.builds.length)c.filter='build';
     if(c.start!=null){c.filter='marks';c.t=Math.min(c.start,d.duration);}
     else if(bookmarks(c).some(m=>m.label==='局内标记'))c.filter='marks';
+    if (c.practice) {
+      c.filter='practice';
+      c.evidence=window.PoroPracticeModel.evidence(d,c.owner,c.practice);
+      const first=c.evidence[0];
+      if (first) c.t=Math.max(0,first.t-(c.practice==='d'?10000:0));
+    }
     const highlights=swing?btn('swing','<strong>最大经济转折</strong> '+time(swing.start)+' – '+time(swing.end)+
       ' &nbsp; '+chip(swing.delta>0?100:200,team(swing.delta>0?100:200)+'多赚 '+fmt(Math.abs(swing.delta)))+
       ' &nbsp; · &nbsp; '+swing.events.filter(e=>e.kind==='kill').length+' 次击杀事件 &nbsp; · &nbsp; '+swing.events.filter(e=>e.kind==='objective').length+' 个资源或建筑 &nbsp; ›','mt-turn'):'';
@@ -462,19 +486,28 @@
         (marks?'<p>用当前录像定位已保存的标记</p><div class="mt-flex mt-fallback">'+marks+'</div>':'')+'</div>');
     }
   }
-  function open(card,start=null,autoplay=false){
+  function open(card,start=null,autoplay=false,practice=null){
     const gid=String(card.dataset.gid),region=String(card.dataset.platform||'').toUpperCase();
-    const game=homeGamesData.find(g=>String(g.gid)===gid && String(g.platformId||'').toUpperCase()===region);
+    const game=homeGamesData.find(g=>String(g.gid)===gid && String(g.platformId||'').toUpperCase()===region) || practice?.fallback;
     if(!game || !/^[1-9]\d{0,18}$/.test(gid) || game.pendingSettlement)return showToast('这局仍在同步，请稍后重试');
     ensureChampMap();
     if(ctx)forget();
-    const c=ctx={gid,region,game,start,autoplay,account:stamp(),owner:homeGamesOwner || reviewOwnerPuuid(),metric:'gold',filter:'all',trail:true};
+    const c=ctx={gid,region,game,start,autoplay,account:stamp(),owner:practice?.owner || homeGamesOwner || reviewOwnerPuuid(),
+      practice:practice?.key,metric:practice?.key==='cs'?'cs':'gold',filter:'all',trail:true};
     dialog.innerHTML='<div class="mt-head"><div><h2>对局复盘</h2><span>时间线模拟 · '+esc(game.mode)+' · '+esc(SERVER_NAMES[region] || region)+' · #'+esc(gid)+'</span></div>'+
       '<div id="mt-record"></div>'+btn('close','×','mt-close','aria-label="关闭复盘"')+'</div><div id="mt-body"></div>';
     dialog.showModal();
     watch=setInterval(()=>{if(!valid(c))forget();},550);
     inspect(c);load(c);
   }
+  window.PoroPracticeStudio=(row,key,id)=>{
+    if (!id || id.scope!==growthIdentity()?.scope || !window.PoroPracticeModel.isId(row.gid) ||
+        !['cs','d'].includes(key) || !homeGamesOwnerIsSelf || homeGamesOwner!==id.puuid) return;
+    const fallback={gid:row.gid,platformId:id.platformId,queueId:row.q,dur:row.dur,
+      mode:window.PoroPracticeModel.queues[row.q],participants:[{puuid:id.puuid,participantId:row.pid,
+        teamId:row.team,championId:row.cid,cs:row.cs,d:row.d,position:row.lane}]};
+    open({dataset:{gid:row.gid,platform:id.platformId}},null,false,{key,owner:id.puuid,fallback});
+  };
   window.PoroMomentStudio=(gid,region,sec,autoplay=false)=>{
     const game=homeGamesData.find(g=>String(g.gid)===gid&&String(g.platformId||'').toUpperCase()===region);
     if(!game||game.pendingSettlement)return false;
@@ -514,6 +547,13 @@
     if(a==='jump'){
       if(c.filter==='build'){c.hot=el;seek(c,+k);syncLog(c,true);return;}
       if(c.filter==='marks'){c.lastMark=+k;set('#mt-hint','已定位至 '+time(+k)+' · 点「再看一次」回看前后片段');}
+      if(c.filter==='practice'){
+        c.pid=c.data.people.find(p=>p.player.puuid===c.owner)?.id || c.pid;
+        renderPeople(c);
+        if (c.practice==='d') return playMoment(c,+k);
+        seek(c,+k);
+        return;
+      }
       if(c.filter==='death'){
         seek(c,+k-10000);
         c.clipEnd=Math.min(c.data.duration,+k+5000);

@@ -150,14 +150,67 @@ let cachedPlatformIdPuuid = null;
 function syncPlatformCacheAccount(puuid) {
   const p = String(puuid || '');
   if (!cachedPlatformId) { cachedPlatformIdPuuid = null; return; }
-  if (!cachedPlatformIdPuuid) { cachedPlatformIdPuuid = p || null; return; }
+  if (!cachedPlatformIdPuuid) { cachedPlatformId = null; return; }
   if (p && cachedPlatformIdPuuid !== p) { cachedPlatformId = null; cachedPlatformIdPuuid = null; }
 }
 // 记录平台与其归属账号, 保证后续换号时能被 syncPlatformCacheAccount 判定出来。
 function rememberPlatformId(platformId, puuid) {
-  cachedPlatformId = platformId || null;
   const p = String(puuid || '');
-  if (p) cachedPlatformIdPuuid = p;
+  const session = globalThis.window?.poroSession;
+  const account = session?.snapshot?.().accountPuuid;
+  if (!p || !platformId || (account && account !== p)) return;
+  cachedPlatformId = platformId;
+  cachedPlatformIdPuuid = p;
+  session?.setAccount(p, platformId);
+}
+// 切换登录身份时立即移除旧账号的本人卡片。否则展开中的旧卡会一直挡住新账号的轮询加载。
+function clearPreviousAccountHome(summoner) {
+  cachedSummoner = summoner || null;
+  cachedSummonerName = null;
+  window.__poroReviewCtx = null;
+  window._homeRenderedSignature = '';
+  window._homeRefreshCount = window._homeRefreshCooldownUntil = window._regionRetryAt = 0;
+  if (!profileOverride) {
+    homeStatsLoaded = false;
+    homeGamesOwner = homeGameRemoteState = homeScrollSnapshot = null;
+    homeGamesOwnerLabel = '';
+    homeGamesOwnerIsSelf = true;
+    homeGamesData = [];
+    homeChampCount = {};
+    homeChampMeta = {};
+    window._poroDuoList = [];
+    homeRenderDeferred = false;
+    const panel = document.getElementById('playerPanel');
+    if (panel) {
+      panel.style.minHeight = '';
+      panel.innerHTML = summoner
+        ? '<div class="meta-loading">账号已切换，正在加载当前账号...</div>'
+        : '<div class="meta-loading">等待客户端确认当前账号后显示战绩...</div>';
+    }
+    refreshProfilePageIfMounted();
+  }
+  if (typeof refreshGrowthPageIfMounted === 'function') refreshGrowthPageIfMounted();
+}
+// 仅凭当前客户端的账号和大区建立身份。首页战绩缓存和请求路由兜底不能证明登录大区。
+function syncLoginIdentity(summoner) {
+  const p = summoner?.puuid;
+  if (!p) return;
+  const old = window.poroSession?.snapshot?.();
+  syncPlatformCacheAccount(p);
+  const confirmed = verifiedPlatformId(summoner.platformId) || verifiedPlatformId(summoner.currentPlatformId);
+  window.poroSession?.setAccount(p, confirmed || cachedPlatformId || '');
+  if (confirmed) rememberPlatformId(confirmed, p);
+  if (old?.accountVersion !== window.poroSession?.snapshot?.().accountVersion) {
+    clearPreviousAccountHome(summoner);
+  }
+}
+function forgetLoginIdentity() {
+  cachedPlatformId = cachedPlatformIdPuuid = null;
+  window.poroSession?.clearAccount?.();
+  window._myPuuid = '';
+  homeStatsLoading = false;
+  homeStatsToken++;
+  clearPreviousAccountHome(null);
 }
 let cachedSummonerName = null;
 let cachedSummoner = null;
@@ -1140,7 +1193,7 @@ async function homeAliasResolveMetas(puuids, opts) {
   }
   let current = (needProbe && map[mine]) ? map[mine].platformId : homeCurrentRegion();
   if (!current) current = await getPlatformId().catch(() => '');
-  if (current && current !== cachedPlatformId) rememberPlatformId(current, mine);
+  if (needProbe && map[mine]?.platformId && mine === homeSelfPuuid() && !cachedPlatformId) rememberPlatformId(map[mine].platformId, mine);
   const metas = {};
   const allRegions = (typeof SGP_PLATFORM_IDS !== 'undefined') ? SGP_PLATFORM_IDS.length : 8;
   for (const id of ids) {
@@ -1802,37 +1855,48 @@ function normalizePlatformId(raw) {
   if (PLATFORM_ALIASES[key]) return PLATFORM_ALIASES[key];
   return (RIOT_PLATFORM_IDS.includes(key) || SGP_PLATFORM_IDS.includes(key)) ? key : '';
 }
-async function getPlatformId() {
-  // 1.6.17: 先确认"当前是哪个账号", 再决定能不能复用上次的大区。
-  // lcuStatus 在主进程有 1 秒缓存, 这里是本地 IPC, 不会增加网络开销。
-  const st = await lolAPI.lcuStatus();
+// TENCENT / CN 能决定查询路由，不能证明账号属于哪个合区。
+function verifiedPlatformId(raw) {
+  const value = String(raw || '').trim();
+  return /^(?:TENCENT|CN)$/i.test(value) ? '' : normalizePlatformId(value);
+}
+async function getPlatformId(expectedPuuid, status) {
+  const session = globalThis.window?.poroSession;
+  const before = session?.snapshot?.();
+  const st = status || await lolAPI.lcuStatus();
   const selfPuuid = st?.summoner?.puuid || '';
+  // 异步探测不能把已过期的账号、大区重新写回。未登录时至多复用只读路由。
+  const current = () => {
+    const now = session?.snapshot?.();
+    return (!expectedPuuid || expectedPuuid === selfPuuid) && (!now ||
+      ((!now.accountPuuid || now.accountPuuid === selfPuuid) && before.accountVersion === now.accountVersion));
+  };
+  if (!selfPuuid) return cachedPlatformId || 'HN1';
+  if (!current()) return '';
   syncPlatformCacheAccount(selfPuuid);
+  const direct = verifiedPlatformId(st.summoner.platformId) || verifiedPlatformId(st.summoner.currentPlatformId);
+  if (direct) { rememberPlatformId(direct, selfPuuid); return direct; }
   if (cachedPlatformId) return cachedPlatformId;
-  // 只接受能归一化成已知平台的值。未知值（如国服的 "TENCENT"）不能直接当平台用,
-  // 否则会被 isTencentPlatform 判成外服, 把国服玩家路由到不可用的 LCU 战绩接口。
-  const direct = normalizePlatformId(st?.summoner?.platformId || st?.summoner?.currentPlatformId);
-  if (direct) { rememberPlatformId(direct, selfPuuid); return cachedPlatformId; }
   // 只取 1 场拿 platformId；国服与 Riot 外服的历史对象都带该字段。
   // 日服(Riot 新 ID)下 puuid 路径返回 400, 先试 current-summoner 再回退 puuid。
-  let hist = await lolAPI.lcuRequest("GET", '/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=1');
+  let hist = await lolAPI.lcuRequest("GET", '/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=1').catch(() => null);
   if (!hist || hist.__error || !hist?.games?.games?.length) {
-    hist = await lolAPI.lcuRequest("GET", `/lol-match-history/v1/products/lol/${st.summoner.puuid}/matches?begIndex=0&endIndex=1`);
+    hist = await lolAPI.lcuRequest("GET", `/lol-match-history/v1/products/lol/${st.summoner.puuid}/matches?begIndex=0&endIndex=1`).catch(() => null);
   }
-  const fromHistory = normalizePlatformId(hist?.games?.games?.[0]?.platformId);
-  if (fromHistory) { rememberPlatformId(fromHistory, selfPuuid); return cachedPlatformId; }
+  const fromHistory = verifiedPlatformId(hist?.games?.games?.[0]?.platformId);
+  if (!current()) return '';
+  if (cachedPlatformId) return cachedPlatformId;
+  if (fromHistory) { rememberPlatformId(fromHistory, selfPuuid); return fromHistory; }
   // 新账号没有历史时，从 Riot 客户端区域配置识别。不同版本返回 platformId/region/webRegion 之一。
   const platformCfg = await lolAPI.lcuRequest('GET', '/lol-platform-config/v1/namespaces/PlayerPlatformEdgeService').catch(() => null);
   const regionCfg = await lolAPI.lcuRequest('GET', '/riotclient/region-locale').catch(() => null);
-  const raw = platformCfg?.platformId || platformCfg?.region || regionCfg?.region || regionCfg?.webRegion;
-  // 三条路径都失败时按国服处理（本产品主要面向国服; 外服的 region 一定能被上面的
-  // 映射表命中, 走到这里说明客户端状态异常, 默认国服比默认"外服"安全得多）。
-  const fallbackPlatform = normalizePlatformId(raw) || 'HN1';
-  rememberPlatformId(fallbackPlatform, selfPuuid);
-  if (!normalizePlatformId(raw)) {
-    try { lolAPI.debugLog(`[HOME] 平台识别失败, 按国服处理 raw=${String(raw || '')}`); } catch (e) {}
-  }
-  return cachedPlatformId;
+  if (!current()) return '';
+  if (cachedPlatformId) return cachedPlatformId;
+  const confirmed = [platformCfg?.platformId, platformCfg?.region, regionCfg?.region, regionCfg?.webRegion]
+    .map(verifiedPlatformId).find(Boolean);
+  if (confirmed) rememberPlatformId(confirmed, selfPuuid);
+  // 识别失败只允许按国服发起查询，下次仍可重试。
+  return confirmed || 'HN1';
 }
 function getRememberedPlayerPlatform(puuid) {
   try {
@@ -1998,15 +2062,21 @@ function normalizeGame(g, isSgp) {
   // Preserve missing-value information for comparisons without changing legacy display defaults.
   function compareFields(s) {
     const raw = { k:s?.kills, d:s?.deaths, a:s?.assists, dmg:s?.totalDamageDealtToChampions,
-      dmgTaken:s?.totalDamageTaken, gold:s?.goldEarned, cs:s?.totalMinionsKilled };
-    return { compareMissing: Object.keys(raw).filter(k => raw[k] == null || !Number.isFinite(Number(raw[k]))),
-      wasRemake: !!s?.gameEndedInEarlySurrender };
+      dmgTaken:s?.totalDamageTaken, gold:s?.goldEarned, cs:s?.totalMinionsKilled, visionScore:s?.visionScore };
+    const compareMissing = Object.keys(raw).filter(k => raw[k] == null || !String(raw[k]).trim()
+      || !Number.isFinite(Number(raw[k])) || Number(raw[k]) < 0);
+    const result = String(s?.win ?? s?.wins ?? '').trim().toLowerCase();
+    const winKnown = /^(?:win|fail|loss|lose|true|false|1|0)$/.test(result);
+    if (!winKnown) compareMissing.push('win');
+    return { compareMissing, winKnown, win: /^(?:win|true|1)$/.test(result),
+      wasRemake: !!(s?.gameEndedInEarlySurrender || s?.wasRemake || g.wasRemake || g.remake) };
   }
   if (isSgp) {
     const teamsObj = {};
     for (const t of (g.teams || [])) {
       teamsObj[t.teamId] = {
         win: t.win === true || t.win === "Win",
+        objectivesKnown: [t.objectives?.dragon, t.objectives?.baron, t.objectives?.riftHerald].every(x => x?.kills != null),
         baron: t.objectives?.baron?.kills ?? 0, dragon: t.objectives?.dragon?.kills ?? 0,
         tower: t.objectives?.tower?.kills ?? 0, inhibitor: t.objectives?.inhibitor?.kills ?? 0,
         herald: t.objectives?.riftHerald?.kills ?? 0, horde: t.objectives?.horde?.kills ?? 0
@@ -2025,7 +2095,7 @@ function normalizeGame(g, isSgp) {
         progressDataComplete: [p.deaths, p.totalDamageDealtToChampions, p.goldEarned].every(v => v != null && Number.isFinite(Number(v))),
         championName: p.championName || '',
         k: p.kills || 0, d: p.deaths || 0, a: p.assists || 0,
-        win: p.win === true, teamId: p.teamId,
+        teamId: p.teamId,
         dmg: p.totalDamageDealtToChampions || 0,
         dmgTaken: p.totalDamageTaken || 0,
         healing: p.totalHeal || 0,
@@ -2039,8 +2109,9 @@ function normalizeGame(g, isSgp) {
         magicTaken: p.magicDamageTaken || 0,
         trueTaken: p.trueDamageTaken || 0,
         position: p.teamPosition && p.teamPosition !== 'INVALID' ? p.teamPosition : '',
+        teamPosition: p.teamPosition || '', individualPosition: p.individualPosition || '',
         gold: p.goldEarned || 0,
-        cs: (p.totalMinionsKilled || 0) + (p.neutralMinionsKilled || 0),
+        cs: (+p.totalMinionsKilled || 0) + (+p.neutralMinionsKilled || 0),
         level: p.champLevel || 1,
         visionScore: p.visionScore || 0,
         wardsPlaced: p.wardsPlaced || 0,
@@ -2094,7 +2165,7 @@ function normalizeGame(g, isSgp) {
         participantId: p.participantId, ...compareFields(p.stats),
         progressDataComplete: [p.stats?.deaths, p.stats?.totalDamageDealtToChampions, p.stats?.goldEarned].every(v => v != null && Number.isFinite(Number(v))),
         championId: normalizeChampId(p.championId), championName: p.championName || p.stats?.championName || '', k: p.stats?.kills || 0, d: p.stats?.deaths || 0, a: p.stats?.assists || 0,
-        win: p.stats?.win === true || p.stats?.wins === true, teamId: p.teamId,
+        teamId: p.teamId,
         dmg: p.stats?.totalDamageDealtToChampions || 0, dmgTaken: p.stats?.totalDamageTaken || 0,
         healing: p.stats?.totalHeal || 0,
         allyHeal: p.stats?.totalHealsOnTeammates || 0,
@@ -2104,8 +2175,9 @@ function normalizeGame(g, isSgp) {
         magicDmg: p.stats?.magicDamageDealtToChampions || 0,
         trueDmg: p.stats?.trueDamageDealtToChampions || 0,
         position: p.individualPosition && p.individualPosition !== 'INVALID' ? p.individualPosition : '',
+        teamPosition: p.teamPosition || '', individualPosition: p.individualPosition || '',
         gold: p.stats?.goldEarned || 0,
-        cs: (p.stats?.totalMinionsKilled || 0) + (p.stats?.neutralMinionsKilled || 0),
+        cs: (+p.stats?.totalMinionsKilled || 0) + (+p.stats?.neutralMinionsKilled || 0),
         level: p.stats?.champLevel || 1,
         visionScore: p.stats?.visionScore || 0,
         wardsPlaced: p.stats?.wardsPlaced || 0, wardsKilled: p.stats?.wardsKilled || 0,
@@ -2454,7 +2526,8 @@ function buildHomeMmr(qm,modeStats,wr,s) {
     const soloQf = qm.RANKED_SOLO_5x5;
     const flexQf = qm.RANKED_FLEX_SR;
     // 1.6.30: 每次拿到排位条目就记一个 LP 采样 (成长页的 LP 曲线靠它)
-    if (typeof PoroLp !== 'undefined') {
+    const ownRank = typeof growthIdentity === 'function' && growthIdentity()?.puuid === s?.puuid && !profileOverride;
+    if (ownRank && typeof PoroLp !== 'undefined') {
       try { if (soloQf) PoroLp.record('RANKED_SOLO_5x5', soloQf); if (flexQf) PoroLp.record('RANKED_FLEX_SR', flexQf); } catch (e) {}
     }
     const soloWr = seasonWrOfQ(soloQf) ?? recentWrOf(["单双排", "排位·单双排"]) ?? wr;
@@ -2462,7 +2535,7 @@ function buildHomeMmr(qm,modeStats,wr,s) {
     // 1.6.84: 排位隐藏分优先用 LP 反演 (可从每胜/每负的 LP 增量反推, 见 mmr-model.js),
     // 只有采样不够时才退回旧的段位基准公式。成长页还有同局段位的第二信号, 数字可能略有差异。
     const estimatedMmr = (q, queue, fallbackWr) => {
-      if (typeof PoroMmr !== 'undefined' && typeof PoroLp !== 'undefined') {
+      if (ownRank && typeof PoroMmr !== 'undefined' && typeof PoroLp !== 'undefined') {
         try {
           const sig = PoroMmr.inferFromLp(PoroLp.readList(), q, queue);
           if (sig.ready) return { v: sig.mmr, tip: `LP 反演估算：每胜 +${sig.gainWin} / 每负 ${sig.gainLoss}（非官方，明细见成长页）` };
@@ -3150,7 +3223,7 @@ function buildHomeTemplate(v) {
           <div class="stat-card-label">五杀 / 一血</div>
         </div>
       </div>
-      ${buildPostGameCoach(games)}
+      ${isSelf ? (window.PoroPractice ? window.PoroPractice.home(games, s.puuid, buildPostGameCoach(games)) : buildPostGameCoach(games)) : ''}
       <a href="#" class="home-profile-entry" onclick="switchPage('profile');return false;">
         <span class="hpe-icon">${poroIcon('chart')}</span>
         <span class="hpe-text"><b>我的画像</b><small>擅长与提升 · 玩家趣味档案</small></span>
@@ -3203,6 +3276,7 @@ function buildPostGameCoach(games) {
   const latest = Array.isArray(games) && games[0];
   const me = latest?.participants?.find(p => p && (p.puuid === window._myPuuid || p.isLocalPlayer));
   if (!latest || !me) return '';
+  if (typeof growthValidGame === 'function' && !growthValidGame(latest, me.puuid)) return '';
 
   const mins = Math.max(1, Number(latest.dur || 0) / 60);
   const mates = (Array.isArray(latest.participants) ? latest.participants : [])
@@ -3210,12 +3284,14 @@ function buildPostGameCoach(games) {
   const kills = Number(me.k) || 0, deaths = Number(me.d) || 0, assists = Number(me.a) || 0;
   const teamKills = mates.reduce((s, p) => s + (Number(p.k) || 0), 0);
   const teamDmg = mates.reduce((s, p) => s + (Number(p.dmg) || 0), 0);
-  const share = teamDmg > 0 ? Math.round((Number(me.dmg) || 0) / teamDmg * 100) : null;
-  const kp = teamKills > 0 ? Math.round((kills + assists) / teamKills * 100) : null;
+  const teamKnown = key => !!me.teamId && mates.length >= 5 && mates.every(p => p[key] != null && !p.compareMissing?.includes(key));
+  const share = teamDmg > 0 && teamKnown('dmg') ? Math.round((Number(me.dmg) || 0) / teamDmg * 100) : null;
+  const kp = teamKills > 0 && teamKnown('k') && me.a != null && !me.compareMissing?.includes('a')
+    ? Math.round((kills + assists) / teamKills * 100) : null;
   const cs = Number(me.cs) || 0;
   const csm = cs / mins;
   const vision = Number(me.visionScore) || 0;
-  const isSupport = String(me.position || '').toUpperCase() === 'UTILITY';
+  const isSupport = /^(UTILITY|SUPPORT)$/i.test(me.position || '');
 
   const out = [];
   const push = text => {
@@ -3260,8 +3336,8 @@ function buildPostGameCoach(games) {
   // 已经夸过的指标不再当目标 (否则「分均补刀 6.3 不错」+「分均补刀提到 7.1」读起来像凑数)
   const said = kw => out.some(t => t.includes(kw));
   const goals = [];
-  if (mode === 'rift' && !isSupport && !said('补刀')) goals.push(`下局目标：分均补刀从 ${csm.toFixed(1)} 提到 ${(csm + 0.8).toFixed(1)}。`);
-  if (mode === 'rift' && !said('视野')) goals.push(`下局目标：视野得分从 ${vision} 提到 ${vision + 5}。`);
+  if (mode === 'rift' && !isSupport && !me.compareMissing?.includes('cs') && !said('补刀')) goals.push(`下局目标：分均补刀从 ${csm.toFixed(1)} 提到 ${(csm + 0.8).toFixed(1)}。`);
+  if (mode === 'rift' && !me.compareMissing?.includes('visionScore') && !said('视野')) goals.push(`下局目标：视野得分从 ${vision} 提到 ${vision + 5}。`);
   if (kp != null && !said('参团率')) goals.push(`下局目标：参团率从 ${kp}% 提到 ${Math.min(85, kp + 8)}%。`);
   if (share != null && !said('伤害占比')) goals.push(`下局目标：伤害占比从 ${share}% 提到 ${Math.min(45, share + 3)}%。`);
   if (mode === 'rift' && !said('阵亡')) goals.push(`下局目标：把阵亡压在 ${Math.max(2, deaths)} 次以内。`);
@@ -3293,10 +3369,10 @@ function buildPostGameCoach(games) {
   let habitHtml = '';
   try {
     if (window.PoroMistakes && typeof window.PoroMistakes.summarize === 'function') {
-      const habits = window.PoroMistakes.summarize(window.PoroMistakes.readLedger()) || [];
+      const habits = window.PoroMistakes.summarize(window.PoroMistakes.readLedger(), { mode }) || [];
       const habit = habits.find(r => r && r.status === 'habit');
       if (habit) {
-        habitHtml = `<div class="postgame-habit">重复失误：${escapeHtml(habit.label)} · 近 ${habit.window} 局 ${habit.count} 次</div>`;
+        habitHtml = `<div class="postgame-habit">重复失误：${escapeHtml(habit.modeLabel)} · ${escapeHtml(habit.label)} · 近 ${habit.window} 局 ${habit.count} 次 · 连续 ${habit.clean} 局未出现</div>`;
       }
     }
   } catch (e) { habitHtml = ''; }
@@ -3316,7 +3392,9 @@ async function loadHomeStats(force, opts) {
   if (homeStatsLoaded && !force) return;
   if (homeStatsLoading && !force) return;   // 并发保护: 只有用户主动的 force 请求能打断进行中的加载
   const myToken = ++homeStatsToken;          // 请求代际: 被更新的请求取代后立即放弃渲染
-  const stale = () => myToken !== homeStatsToken || requestedProfile !== (profileOverride?.puuid || '');
+  let loginToken = window.poroSession?.snapshot?.().accountVersion;
+  const stale = () => myToken !== homeStatsToken || requestedProfile !== (profileOverride?.puuid || '')
+    || loginToken !== window.poroSession?.snapshot?.().accountVersion;
   homeStatsLoading = true;
   const panel = document.getElementById("playerPanel");
   if (!panel) { homeStatsLoading = false; return; }
@@ -3334,6 +3412,8 @@ async function loadHomeStats(force, opts) {
       return;
     }
     const selfPuuidSaved = st.summoner.puuid;
+    syncLoginIdentity(st.summoner);
+    loginToken = window.poroSession?.snapshot?.().accountVersion;
     const targetPuuid = profileOverride?.puuid || selfPuuidSaved;
     let cached = null;
     // 强制网络刷新也保留一份只读兜底。它不参与正常请求，只用于阻止瞬时空响应
@@ -3344,7 +3424,9 @@ async function loadHomeStats(force, opts) {
     if (!cached && targetPuuid) {
       try { cached = JSON.parse(localStorage.getItem('poro.homeCache.' + targetPuuid + '.' + (includePractice ? 1 : 0)) || 'null'); } catch (e) {}
     }
+    if (stale()) return;
     if(cached?.s?.puuid!==targetPuuid) cached=null;
+    if (!profileOverride && cachedPlatformId && cached?.platformId && cached.platformId !== cachedPlatformId) cached = null;
     let cacheUsable = !!(cached && Array.isArray(cached.games) && cached.s && cached.s.puuid);
     let cacheFresh = cacheUsable && (Date.now() - cached.ts < (profileOverride ? 60000 : 3 * 60 * 1000));
     let historyFetchedAt=cached?.ts || 0;
@@ -3356,10 +3438,6 @@ async function loadHomeStats(force, opts) {
     cachedSummonerName = (selfSummoner.gameName || selfSummoner.displayName || selfSummoner.name || '') + (selfSummoner.tagLine ? '#' + selfSummoner.tagLine : '');
     cachedSummoner = selfSummoner;
     window._myPuuid = selfSummoner.puuid;
-    // 1.6.17: 账号变了就先作废上一个账号的大区, 否则下面 setAccount 会把旧平台
-    // 又写回 session, 账号作用域键(currentAccountScope)跟着用错平台。
-    syncPlatformCacheAccount(selfSummoner.puuid);
-    window.poroSession?.setAccount(selfSummoner.puuid, cachedPlatformId || '');
     if (st && st.summoner && !profileOverride) { try { localStorage.setItem('poro.selfPuuid', selfSummoner.puuid); } catch (e) {} }
     // 查看其他玩家: profileOverride 指定 puuid
     const cacheKey = 'poro.homeCache.' + ((profileOverride && profileOverride.puuid) || selfSummoner.puuid) + '.' + (includePractice ? 1 : 0);
@@ -3372,7 +3450,12 @@ async function loadHomeStats(force, opts) {
 
     if (cacheUsable && !skipCache && (!profileOverride || cacheFresh)) {
       loadPath = 'cache';
-      // 缓存命中: 不发任何战绩请求, 启动/回看秒出 (与 同类工具 同策略)
+      // 缓存仅用于展示，不用旧战绩推断登录区。后台补齐身份，不阻塞首屏。
+      if (!cachedPlatformId) getPlatformId(selfPuuidSaved, st).then(() => {
+        if (!stale() && !profileOverride && (!cachedPlatformId || cached.platformId !== cachedPlatformId ||
+            (!homeStatsLoading && homeGamesOwner === selfPuuidSaved)))
+          window._homeCacheNeedRefresh = true;
+      }).catch(() => {});
       s = cached.s; isSelf = s.puuid===selfSummoner.puuid;
       if(isSelf) s={...cached.s,...selfSummoner};
       // 查询档案接口返回的信息比旧缓存可靠，覆盖曾误存的“对局内等级”等占位值。
@@ -3387,6 +3470,7 @@ async function loadHomeStats(force, opts) {
       // 1.6.16: 旧缓存里的对局可能只有自己 1 人(列表接口留下的), 这里做一次内存补全,
       // 让缓存命中也能看到队友/真实占比; 不重写缓存, 下次网络刷新会用完整数据落盘。
       try { await hydrateLcuParticipants(games, 3); } catch (e) {}
+      if (stale()) return;
       rawGameCount = cached.rawGameCount || cached.games.length;
       dataSource = cached.dataSource || 'SGP';
       targetPlatformId = cached.platformId || cachedPlatformId || '';
@@ -3422,11 +3506,8 @@ async function loadHomeStats(force, opts) {
       const BATCH = isProfileQuery ? 50 : 100;
       const MAX_FETCH = isProfileQuery ? 150 : 500;
       try {
-        const selfPlatformId = await getPlatformId();
-        // 识别结果回写 session: 上游那次 setAccount 可能发生在识别完成之前(平台还是空的),
-        // 账号作用域键依赖它, 必须补一次正确的值。
-        try { window.poroSession?.setAccount(selfSummoner.puuid, selfPlatformId || ''); } catch (e) {}
-        if (stale()) return;
+        const selfPlatformId = await getPlatformId(selfPuuidSaved, st);
+        if (stale() || !selfPlatformId) return;
         if (!isTencentPlatform(selfPlatformId)) {
           // Riot 外服：名字解析本身由当前 LCU 完成，因此目标必定属于当前登录平台。
           // 直接使用客户端战绩接口，不探测国服 SGP，也不需要 Riot Developer Key。
@@ -3499,6 +3580,12 @@ async function loadHomeStats(force, opts) {
           if (stale()) return;
           if (r1.__error) throw new Error(r1.__error);
           const batch1 = (r1.games || []).map(g => g.json || g);
+          // 默认路由只有在成功收到本账号的战绩后，才可用于成长记录。
+          if (!isProfileQuery && !cachedPlatformId && batch1.some(g =>
+            g?.participants?.some(p => p?.puuid === selfPuuidSaved) &&
+            verifiedPlatformId(g.platformId) === targetPlatformId)) {
+            rememberPlatformId(targetPlatformId, selfPuuidSaved);
+          }
           collectHexAugments(batch1);
           allRaw = allRaw.concat(batch1);
           let r2 = p2 ? await p2 : null;
@@ -3590,6 +3677,7 @@ async function loadHomeStats(force, opts) {
       // 1.6.16: 列表接口每场只带自己 1 人(实测日服), 详情接口才有完整 10 人。
       // 在写缓存之前补齐, 落盘即是完整数据, 不需要额外增加缓存写入点。
       try { await hydrateLcuParticipants(games, 3); } catch (e) {}
+      if (stale()) return;
       const fallbackIsSamePlayer = !!(durableSelfCache?.s?.puuid && s?.puuid && durableSelfCache.s.puuid === s.puuid);
       const fallbackHasGames = fallbackIsSamePlayer && Array.isArray(durableSelfCache.games) && durableSelfCache.games.length > 0;
       if (isSelf && games.length === 0 && fallbackHasGames) {
@@ -3785,7 +3873,14 @@ async function loadHomeStats(force, opts) {
 
     // 1.7.38: 结算页停留期间补刷会反复全量重拉同一批战绩, 每次重建 #playerPanel
     // 都会让挑战称号按钮和首页卡片闪一下。数据签名完全未变时直接跳过 DOM 重建。
-    const renderSig = [s.puuid, dataSource, n, wins, games.map(g => g.gid).join(','),
+    // 同一局从临时结算切到正式战绩时 ID 不变，需按补全后的本人数据刷新。
+    const growthSig = games.map(g => {
+      const p = g.participants?.find(x => x?.puuid === s.puuid);
+      return [g.gid, g.platformId, g.queueId, g.dur, g.time, !!g.pendingSettlement, g.participants?.length,
+        p?.position, p?.teamPosition, p?.individualPosition, p?.championId, p?.win, p?.winKnown, p?.k, p?.d, p?.a, p?.cs, p?.visionScore, p?.dmg,
+        p?.gold, p?.compareMissing, p?.wasRemake];
+    });
+    const renderSig = [s.puuid, targetPlatformId, growthIdentity()?.scope, dataSource, n, wins, JSON.stringify(growthSig),
       JSON.stringify(rankRows), JSON.stringify(mmrChips)].join('|');
     if (isSelf && !profileOverride && window._homeRenderedSignature === renderSig
       && panel.querySelector('.home-layout') && !rankPending) {
@@ -3793,6 +3888,11 @@ async function loadHomeStats(force, opts) {
       return;
     }
     window._homeRenderedSignature = renderSig;
+    if (isSelf && !profileOverride && typeof growthRecordGames === 'function') {
+      if (typeof reloadAccountScopedMemory === 'function') reloadAccountScopedMemory();
+      // 先记账再构建首页，保证简报和成长页看到同一个窗口。
+      growthRecordGames(games, s.puuid);
+    }
     // 模板见前面的 buildHomeTemplate() —— 这里只负责"挂载"
     // 整页重渲染会把搜索框换成新节点: 用户正在输名字时战绩刚好拉回来, 光标就掉了,
     // 候选弹层也跟着消失 —— 之后他会以为"搜索框坏了", 而自动查询 (要求输入框仍在
@@ -3845,15 +3945,7 @@ async function loadHomeStats(force, opts) {
     if (homeGamesOwnerIsSelf && typeof recordEncounterResults === 'function') {
       try { recordEncounterResults(games, s.puuid); } catch (e) {}
     }
-    // 成长页的长期趋势全靠这里逐局累积 —— SGP 一次只给最近 50 局，
-    // 不落本地账本的话，"90 天胜率"永远只能算出这 50 局覆盖的那几天。
-    if (homeGamesOwnerIsSelf && typeof growthRecordGames === 'function') {
-      // 账号作用域此时已就绪(puuid + platform 均已识别): 先按当前账号重载玩家记忆内存,
-      // 再落账, 避免切账号后 playerMarks/encounterMap 还是上一个账号的数据。
-      if (typeof reloadAccountScopedMemory === 'function') reloadAccountScopedMemory();
-      growthRecordGames(games, s.puuid);
-      if (typeof refreshGrowthPageIfMounted === 'function') refreshGrowthPageIfMounted();
-    }
+    if (typeof refreshGrowthPageIfMounted === 'function') refreshGrowthPageIfMounted();
     // 同一玩家重新载入(新对局落账/返回档案/缓存刷新)时保留已展开条数 ——
     // 用户往下刷到 60 条, 任何一次后台刷新都不该把它打回 20 条;
     // 换人查看(含搜索其他玩家)才收回一页。
@@ -3974,7 +4066,8 @@ async function expandOpggGame(el, gameId) {
   detail.style.display = 'block';
   el.classList.add('expanded');
   // 每次切局都使用独立的详情节点，迟到的网络结果不能写入新侧栏。
-  const current = () => detail.isConnected && el.isConnected && el.classList.contains('expanded');
+  const sameView = reviewViewCurrent();
+  const current = () => sameView() && detail.isConnected && el.isConnected && el.classList.contains('expanded');
   detail.innerHTML = '<div class="meta-loading">加载中...</div>';
   ensureChampMap();
   let norm = null;
@@ -4029,7 +4122,7 @@ async function expandOpggGame(el, gameId) {
     detail.innerHTML = `<div class="msg-error">详情渲染失败: ${escapeHtml(e.message)}</div>`;
     return;
   }
-  renderGameReview(norm, gameId, detail, el.dataset.platform || '');
+  renderGameReview(norm, gameId, detail, platformId);
   // 组队推断不阻塞详情首屏。近期战绩查询完成后仅更新徽标，不重绘详情，
   // 因此不会把已经展开的复盘内容合上或造成页面跳动。
   void (async () => {

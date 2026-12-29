@@ -112,7 +112,24 @@
     return (rule.tip && (rule.tip[mode] || rule.tip.rift)) || '';
   }
 
-  // 找出"我"这一局的关键失误 (最多 3 条), 全部带数字; 只报该模式成立的判定
+  function checkable(game, me, mode) {
+    const known = (p, k) => p?.[k] != null && String(p[k]).trim() && Number.isFinite(+p[k])
+      && +p[k] >= 0 && !p.compareMissing?.includes(k);
+    const mates = game.participants.filter(p => me.teamId && p?.teamId === me.teamId);
+    const teams = Object.values(game.teamsObj || {});
+    const enabled = {
+      deaths: known(me, 'd'),
+      vision: known(me, 'visionScore'),
+      kp: mates.length >= 5 && known(me, 'a') && mates.every(p => known(p, 'k')),
+      dmg: mates.length >= 5 && mates.every(p => known(p, 'dmg')) && known(me, 'dmgTaken'),
+      cs: known(me, 'cs') && +game.dur >= 900 && !/^(UTILITY|SUPPORT)$/i.test(me.position || ''),
+      objectives: teams.length === 2 && !!game.teamsObj[me.teamId] &&
+        teams.every(t => t?.objectivesKnown !== false && ['dragon', 'baron', 'herald'].every(k => known(t, k)))
+    };
+    return rulesOf(mode).filter(k => enabled[k]);
+  }
+
+  // 卡片只展示最严重的 3 条，台账保存全部可核实的命中。
   function detect(game, puuid, opts) {
     const out = [];
     if (!game || !puuid) return out;
@@ -121,10 +138,10 @@
     if (!me) return out;
     const dur = Number(game.dur) || 0;
     const needDur = !(opts && opts.requireDuration === false);
-    if (needDur && dur > 0 && dur < MIN_DURATION) return out;   // 重开/挂机局不判定
+    if ((needDur && dur < MIN_DURATION) || game.pendingSettlement || game.remake || game.wasRemake || me.wasRemake) return out;
 
     const mode = classifyMode(game);
-    const allowed = rulesOf(mode);
+    const allowed = checkable(game, me, mode);
     const mates = list.filter(p => p && p.teamId === me.teamId);
     const teamKills = mates.reduce((s, p) => s + (Number(p.k) || 0), 0);
     const kp = teamKills ? (Number(me.k) + Number(me.a)) / teamKills : null;
@@ -184,122 +201,102 @@
     }
 
     out.sort((a, b) => b.severity - a.severity);
-    return out.slice(0, 3);
+    return opts?.all ? out : out.slice(0, 3);
   }
 
-  // 一局记录一条: { gid, at, m, keys }。按时间倒序存放 —— 调用方 (首页) 是按新→旧遍历的,
-  // 不能依赖插入顺序, 否则"近 10 局"会变成"最早 10 局"。
-  function mergeLedger(ledger, gid, keys, at, max, mode) {
-    const list = Array.isArray(ledger) ? ledger.filter(e => e && e.gid) : [];
-    const id = String(gid || '');
-    if (!id) return list;
-    const rest = list.filter(e => String(e.gid) !== id);
-    rest.push({
-      gid: id,
-      at: Number(at) || Date.now(),
-      m: mode || 'unknown',
-      keys: Array.isArray(keys) ? [...new Set(keys)] : []
+  // 每个模式保留独立窗口。checked 区分「已检查但未命中」和「数据不支持判定」。
+  function ordered(rows, max) {
+    const seen = new Set(), n = new Map();
+    return rows.filter(e => e?.gid).sort((a, b) => b.at - a.at).filter(e => {
+      const id = String(e.gid);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const count = (n.get(e.m) || 0) + 1;
+      n.set(e.m, count);
+      return count <= max;
     });
-    rest.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
-    return rest.slice(0, Math.max(1, Number(max) || MAX_GAMES));
   }
 
-  // 跨局汇总。opts.mode 给定时只统计同一模式 (赛后"第 N 次"必须同模式才算数:
-  // 峡谷死 8 次和海斗死 12 次不是同一件事)。
+  function mergeLedger(ledger, gid, keys, at, max, mode, checked) {
+    const list = Array.isArray(ledger) ? ledger.filter(e => e?.gid) : [];
+    if (!gid) return list;
+    const id = String(gid);
+    const row = { gid: id, at: Number(at) || Date.now(), m: mode || 'unknown',
+      keys: [...new Set(keys || [])], checked: checked || rulesOf(mode) };
+    return ordered([row, ...list.filter(e => String(e.gid) !== id)], Math.max(1, Number(max) || MAX_GAMES));
+  }
+
   function summarize(ledger, opts) {
-    const only = opts && opts.mode ? String(opts.mode) : '';
-    const list = (Array.isArray(ledger) ? ledger : [])
-      .filter(e => e && e.gid)
-      .filter(e => !only || String(e.m || 'unknown') === only)
-      .slice(0, MAX_GAMES);
-    const recent = list.slice(0, WINDOW);
-    const older = list.slice(WINDOW);
-
-    const count = arr => {
-      const map = new Map();       // `${mode}:${key}` -> n
-      for (const e of arr) {
-        const mode = String(e.m || 'unknown');
-        for (const k of (e.keys || [])) {
-          const id = mode + ':' + k;
-          map.set(id, (map.get(id) || 0) + 1);
-        }
-      }
-      return map;
-    };
-    const recentCount = count(recent);
-    const olderCount = count(older);
-
     const rows = [];
-    for (const [id, n] of recentCount) {
-      const [mode, key] = id.split(':');
-      if (!RULES[key]) continue;
-      const past = olderCount.get(id) || 0;
-      const status = n >= HABIT_AT ? 'habit' : 'watch';
-      rows.push({
-        key, mode, modeLabel: modeLabelOf(mode), label: RULES[key].label, tip: tipOf(key, mode),
-        count: n, window: recent.length, past, status,
-        lastAt: (list.find(e => String(e.m || 'unknown') === mode && (e.keys || []).includes(key)) || {}).at || 0
-      });
+    const all = ordered(Array.isArray(ledger) ? ledger : [], MAX_GAMES);
+    for (const mode of Object.keys(MODES)) {
+      if (opts?.mode && opts.mode !== mode) continue;
+      const games = all.filter(e => (e.m || 'unknown') === mode);
+      for (const key of rulesOf(mode)) {
+        // 只统计有该项指标的有效局，未知不能算作已改善。
+        const list = games.filter(e => !e.checked || e.checked.includes(key));
+        const hit = e => Array.isArray(e.keys) && e.keys.includes(key);
+        const recent = list.slice(0, WINDOW);
+        const count = recent.filter(hit).length;
+        const past = list.slice(WINDOW).filter(hit).length;
+        if (!count && past < HABIT_AT) continue;
+        const clean = list.findIndex(hit);
+        rows.push({
+          key, mode, modeLabel: modeLabelOf(mode), label: RULES[key].label, tip: tipOf(key, mode),
+          count, window: recent.length, past, clean, lastAt: list[clean]?.at || 0,
+          status: count >= HABIT_AT ? 'habit' : count === 0 ? 'clear' : 'watch'
+        });
+      }
     }
-    // 曾经是习惯、最近窗口里没再出现 -> 已改掉
-    for (const [id, past] of olderCount) {
-      if (recentCount.has(id) || past < HABIT_AT) continue;
-      const [mode, key] = id.split(':');
-      if (!RULES[key]) continue;
-      rows.push({
-        key, mode, modeLabel: modeLabelOf(mode), label: RULES[key].label, tip: tipOf(key, mode),
-        count: 0, window: recent.length, past, status: 'fixed',
-        lastAt: (list.find(e => String(e.m || 'unknown') === mode && (e.keys || []).includes(key)) || {}).at || 0
-      });
-    }
-    const order = { habit: 0, watch: 1, fixed: 2 };
-    rows.sort((a, b) => (order[a.status] - order[b.status]) || (b.count - a.count) || a.mode.localeCompare(b.mode));
-    return rows;
+    const order = { habit: 0, watch: 1, clear: 2 };
+    return rows.sort((a, b) => order[a.status] - order[b.status] || b.count - a.count || b.lastAt - a.lastAt);
   }
 
   function primaryOf(mistakes) {
     return Array.isArray(mistakes) && mistakes.length ? mistakes[0] : null;
   }
 
-  // 本机台账 (storeGet/storeSet 来自 persist.js; Node 单测里不存在则退化为内存)
-  // 键按当前账号作用域: 国服走原键(保留历史), 外服各账号独立。
-  function scopedKey() {
-    return (typeof accountStoreKey === 'function') ? accountStoreKey(STORE_KEY) : STORE_KEY;
-  }
+  // 浏览器必须已确认账号和大区；纯函数测试用进程内台账。
   let memoryLedger = [];
   function readLedger() {
+    if (typeof storeGet !== 'function') return memoryLedger;
     try {
-      if (typeof storeGet === 'function') {
-        const raw = storeGet(scopedKey());
-        const arr = raw ? JSON.parse(raw) : [];
-        return Array.isArray(arr) ? arr : [];
-      }
-    } catch (e) { /* 坏数据当空 */ }
-    return memoryLedger;
+      const key = accountStoreKey(STORE_KEY);
+      const arr = key && JSON.parse(storeGet(key) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
   }
   function writeLedger(rows) {
-    memoryLedger = rows;
-    try { if (typeof storeSet === 'function') storeSet(scopedKey(), JSON.stringify(rows)); } catch (e) {}
+    if (typeof storeSet !== 'function') { memoryLedger = rows; return; }
+    const key = accountStoreKey(STORE_KEY);
+    if (key) storeSet(key, JSON.stringify(rows));
   }
 
-  // 批量记账 (首页每次加载战绩后调用): 只记自己的局, 已记过的 gid 覆盖但不重复计数
   function recordGames(games, puuid) {
-    if (!puuid || !Array.isArray(games) || !games.length) return { added: 0, rows: readLedger() };
-    let rows = readLedger();
-    let added = 0;
-    for (const g of games) {
-      if (!g) continue;
-      const gid = g.gid || g.gameId || 0;
-      if (!gid) continue;
-      const found = detect(g, puuid);
-      if (!found.length) continue;
-      const next = mergeLedger(rows, gid, found.map(x => x.key), Number(g.time) || Date.now(), MAX_GAMES, found[0].mode);
-      const prevTop = rows[0];
-      if (!prevTop || String(prevTop.gid) !== String(gid) || (prevTop.keys || []).join() !== (next[0].keys || []).join()) added++;
-      rows = next;
+    const prev = readLedger();
+    const map = new Map(prev.map(e => [String(e.gid), e]));
+    const valid = typeof growthValidGame === 'function' ? growthValidGame : require('./growth-model').validGame;
+    for (const g of Array.isArray(games) ? games : []) {
+      if (!valid(g, puuid)) continue;
+      const gid = String(g.gid || g.gameId);
+      const m = classifyMode(g);
+      const checked = checkable(g, g.participants.find(p => p?.puuid === puuid), m);
+      const keys = detect(g, puuid, { all: true }).map(x => x.key);
+      // 详情可补全列表中的缺项。反向刷新时，较稀疏的报文不能抹掉已有证据。
+      const old = map.get(gid);
+      if (old?.m === m) {
+        for (const k of old.checked || []) {
+          if (checked.includes(k)) continue;
+          checked.push(k);
+          if (old.keys?.includes(k)) keys.push(k);
+        }
+      }
+      map.set(gid, { gid, at: Number(g.time), m, keys: keys.sort(), checked: checked.sort() });
     }
-    writeLedger(rows);
-    return { added, rows };
+    const rows = ordered([...map.values()], MAX_GAMES);
+    if (JSON.stringify(prev) !== JSON.stringify(rows)) writeLedger(rows);
+    const known = new Set(prev.map(e => String(e.gid)));
+    return { added: rows.filter(e => !known.has(e.gid)).length, rows };
   }
 
   return {

@@ -69,10 +69,10 @@ assert.ok(mHtml2.indexOf('class="ms-ch"') < 0, '0/0 挑战条应整行隐藏');
 let list = marks.merge([], { gameId: 1001, minute: 12, note: '这波不该打' });
 assert.strictEqual(list.length, 1);
 assert.strictEqual(list[0].minute, 12);
-// 同局同分钟覆盖而不是重复
+// 同局同分钟只定位，已有备注必须显式编辑
 list = marks.merge(list, { gameId: 1001, minute: 12, note: '改过' });
 assert.strictEqual(list.length, 1);
-assert.strictEqual(list[0].note, '改过');
+assert.strictEqual(list[0].note, '这波不该打');
 // 同一局不同分钟是两条
 list = marks.merge(list, { gameId: 1001, minute: 20, note: '' });
 assert.strictEqual(list.length, 2);

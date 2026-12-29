@@ -200,6 +200,7 @@ async function loadRuneMemory() {
 
 // 恢复: 自动符文时优先用记忆, 失败/无记忆返回 false 由原 OP.GG 逻辑兜底
 async function applyRememberedRune(championId, gameMode) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   const key = championId + '|' + (gameMode || 'any');
   const mem = runeMemory[key];
   if (!mem) return false;
@@ -208,6 +209,7 @@ async function applyRememberedRune(championId, gameMode) {
     if (!pages || pages.__error || !Array.isArray(pages)) return false;
     let autoPage = pages.find(p => p.name === 'Auto' && p.isEditable) || pages.find(p => p.isEditable);
     if (!autoPage) return false;
+    if (!validAction()) return false;
     const putRes = await lolAPI.lcuRequest('PUT', `/lol-perks/v1/pages/${autoPage.id}`, {
       name: 'Auto',
       primaryStyleId: mem.p,

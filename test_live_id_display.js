@@ -24,7 +24,7 @@ assert.ok(live.includes('function toggleLiveRecentExpanded('), '展开/收起入
 assert.ok(live.includes("storeSet('liveRecentExpanded'"), '展开档位应记住 (一局内翻几次、下局保持)');
 
 // ---- live.js: 头部重排 ----
-const head = live.slice(live.indexOf('1.5.150: 头部重排'), live.indexOf('lp-profile-line">${pills}'));
+const head = live.slice(live.indexOf('function buildLiveCardHtml('), live.indexOf('lp-profile-line">${pills}'));
 assert.ok(head.includes('<div class="lp-name-line"><span class="lp-name lp-name-link"'), '名字应独占 name-line (不与徽章同排)');
 // 名字行尾部带徽章 (自己/挑战/平衡性/标记), 段位行只放段位与闪现偏好
 assert.ok(head.includes('${tag}${challengeHtml}${balanceHtml}${marksHtml}</div>'), '徽章应跟在名字行尾部');

@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('lolAPI', {
   // 反向: 某个强化在已缓存英雄里的收益排行 (只读本机缓存)
   getHexAugmentFit: (augmentId, scope) => ipcRenderer.invoke('hex:augmentFit', augmentId, scope),
   // LCU (本地客户端)
+  setClientReadOnly: on => ipcRenderer.send('client:read-only', !!on),
   lcuStatus: () => ipcRenderer.invoke('lcu:status'),
   lcuReconnect: () => ipcRenderer.invoke('lcu:reset'),
   lcuRequest: (method, path, body) => ipcRenderer.invoke('lcu:request', method, path, body),

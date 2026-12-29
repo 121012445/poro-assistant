@@ -5,10 +5,9 @@
 // 统计口径见 growth-model.js。
 function growthReadReviews() {
   const out = new Map();     // gameId -> { gameId, text, at }
-  // 只扫当前账号作用域的复盘缓存; 国服走原前缀, 外服走 'aiReview:@平台:puuid:'。
-  // 不能扫全部 aiReview: —— 那会把国服账号的复盘算进日服的训练计划。
-  const prefix = (typeof accountKeyPrefix === 'function') ? accountKeyPrefix('aiReview:') : 'aiReview:';
-  // prefix 形如 'aiReview:' 或 'aiReview:@JP1:xxx:'; rest 为 '<gameId>.t<style>.<ver>'
+  // 没有确认身份时不扫描旧式全局前缀。旧记录原样保留，归属不明的不参与计算。
+  const prefix = accountKeyPrefix('aiReview:');
+  if (!prefix) return [];
   let keys = [];
   try { keys = (typeof storeKeys === 'function') ? storeKeys() : []; } catch (e) { keys = []; }
   for (const k of keys) {
@@ -24,46 +23,43 @@ function growthReadReviews() {
     if (!raw) continue;
     let obj = null;
     try { obj = JSON.parse(raw); } catch (e) { obj = null; }
-    const text = obj && obj.text ? String(obj.text) : '';
-    if (!text.trim()) continue;
+    const text = obj?.text;
+    if (!PoroGrowth.validReview(text)) continue;
     const at = (obj && +obj.generatedAt) || 0;
     const prev = out.get(gameId);
     // 同一局可能有多种风格的复盘：只取最新生成的那份，避免同一局被重复计入
     if (!prev || at >= prev.at) out.set(gameId, { gameId, text, at });
   }
-  return [...out.values()];
+  return [...out.values()].sort((a, b) => b.at - a.at);
 }
 
 function growthLedger() {
   try {
-    const raw = storeGet((typeof accountStoreKey === 'function') ? accountStoreKey('gameLedger') : 'gameLedger');
+    const raw = storeGet(accountStoreKey('gameLedger'));
     const arr = raw ? JSON.parse(raw) : [];
     return Array.isArray(arr) ? arr : [];
   } catch (e) { return []; }
 }
 
-function growthSaveLedger(rows) {
-  try { storeSet((typeof accountStoreKey === 'function') ? accountStoreKey('gameLedger') : 'gameLedger', JSON.stringify(rows)); } catch (e) {}
-}
-
 // 首页每次加载战绩后调用：把新对局增量记进台账（只记自己的）。
 // 这是长期趋势能突破"接口只给最近 50 局"的唯一手段，所以放在数据落地的那一步。
 function growthRecordGames(games, puuid) {
-  if (!puuid || !Array.isArray(games) || !games.length) return;
+  const key = accountStoreKey('gameLedger');
+  if (!key || !puuid || !Array.isArray(games) || !games.length) return;
+  const eligible = games.filter(g => growthValidGame(g, puuid));
+  if (!eligible.length) return;
   const prev = growthLedger();
-  const r = PoroGrowth.mergeLedger(prev, games, puuid, typeof isExcludedGame === 'function' ? isExcludedGame : null, Date.now());
+  const r = PoroGrowth.mergeLedger(prev, eligible, puuid, null, Date.now());
   // filled > 0 也要落盘: 那是给历史记录补上了 dmg/kp (旧台账里是 null),
   // 不存的话补出来的值下次打开就没了。
-  if (r.added > 0 || r.filled > 0 || r.records.length !== prev.length) growthSaveLedger(r.records);
+  if (r.added > 0 || r.filled > 0 || r.records.length !== prev.length) storeSet(key, JSON.stringify(r.records));
   // 重复失误台账: 同一批战绩顺手判一遍 (纯本地计算, 不发请求; 按 gid 去重, 重复调用无害)
   try {
-    if (typeof window !== 'undefined' && window.PoroMistakes) window.PoroMistakes.recordGames(games, puuid);
+    window.PoroMistakes?.recordGames(eligible, puuid);
   } catch (e) {}
 }
 
-// 「重复失误」卡片: 同一类失误在近 10 局出现 >=3 次算习惯; 过去是习惯、最近 3 局没再出现则标「已改掉」。
-// 判定与阈值全在 repeat-mistakes.js (纯函数, 可单测), 这里只渲染。台账只存 {gid, at, m, keys},
-// 不含玩家名/PUUID, 60 局后滚动丢弃。
+// 近 10 局的命中频次与连续未出现次数分别展示。
 // 按模式分组展示: 峡谷的"高阵亡"和海斗的"高阵亡"门槛不同, 不能合成一行。
 function growthMistakesHtml() {
   if (typeof window === 'undefined' || !window.PoroMistakes) return '';
@@ -72,15 +68,16 @@ function growthMistakesHtml() {
   try { rows = M.summarize(M.readLedger()); } catch (e) { return ''; }
   const body = rows.length
     ? rows.map(r => {
-      const cls = r.status === 'habit' ? 'is-habit' : r.status === 'fixed' ? 'is-fixed' : 'is-watch';
-      const badge = r.status === 'fixed' ? '已改掉' : `近 ${r.window} 局 ${r.count} 次`;
-      return `<div class="gw-mistake ${cls}"><b>${escapeHtml(r.modeLabel || '')} · ${escapeHtml(r.label)}</b><span>${escapeHtml(badge)}</span><em>${escapeHtml(r.tip)}</em></div>`;
+      const cls = r.status === 'habit' ? 'is-habit' : r.status === 'clear' ? 'is-fixed' : 'is-watch';
+      const badge = `近 ${r.window} 局 ${r.count} 次`;
+      const streak = r.clean ? `连续 ${r.clean} 局未出现` : '最近一局出现';
+      return `<div class="gw-mistake ${cls}"><b>${escapeHtml(r.modeLabel || '')} · ${escapeHtml(r.label)}</b><span>${escapeHtml(badge)}</span><em>${streak}${r.count ? ' · ' + escapeHtml(r.tip) : ''}</em></div>`;
     }).join('')
     : '<div class="gw-empty">还没有足够的对局记录。打开几局对局详情、或等首页刷新战绩，就会开始统计同一类失误。</div>';
   return `<section class="gw-card">
       <div class="gw-head"><b>重复失误</b><span>近 ${M.WINDOW} 局 · 本机记录 · 按模式分开统计</span></div>
       ${body}
-      <div class="gw-foot">同一模式下、同类失误近 ${M.WINDOW} 局出现 ≥${M.HABIT_AT} 次才升级为习惯；最近 ${M.CLEAN_GAMES} 局没再出现会标「已改掉」。大乱斗/海斗不判视野、补刀与野区资源。</div>
+      <div class="gw-foot">同模式下，每项只统计有相应数据的有效对局。近 ${M.WINDOW} 局出现 ${M.HABIT_AT} 次以上会重点提示。大乱斗和海斗不统计视野、补刀和野区资源。</div>
     </section>`;
 }
 
@@ -97,7 +94,7 @@ function growthChampImg(cid) {
 
 function growthPlanHtml(plan) {
   if (!plan.reviewed) {
-    return `<div class="gw-empty">还没有做过 AI 复盘。在对局详情里点「AI 复盘」生成的结论会存到本机，攒够 ${PoroGrowth.MIN_REVIEWS} 局就能归纳共性问题。</div>`;
+    return `<div class="gw-empty">近期有效对局还没有 AI 复盘。在对局详情里点「AI 复盘」，近 ${PoroGrowth.REVIEW_WINDOW} 局内攒够 ${PoroGrowth.MIN_REVIEWS} 局就能归纳共性问题。</div>`;
   }
   if (plan.targets.length === 0) {
     return `<div class="gw-empty">${escapeHtml(plan.note || '暂时没有可归纳的共性问题。')}</div>`;
@@ -368,6 +365,7 @@ function growthCounterSet(key, value) {
 // 同局段位校准结果 (用户主动点按钮才产生, 重绘时保留)
 let growthPeerSignal = null;
 let growthCalibrating = false;
+let growthPanelScope = '';
 
 // 本机当前排位条目: 只读首页已有的 rankCache, 不发请求 (成长页保持零等待)
 function growthRankEntry(puuid) {
@@ -399,7 +397,9 @@ function growthMmrHtml(puuid, entry) {
 
 /** 主动校准: 读最近对局里其他玩家的段位, 作为独立的第二信号 */
 async function growthMmrCalibrate() {
-  if (growthCalibrating) return;
+  const id = growthIdentity();
+  if (growthCalibrating || !id || homeGamesOwner !== id.puuid || !homeGamesOwnerIsSelf || profileOverride) return;
+  const sameView = reviewViewCurrent();
   const card = document.getElementById('growthMmrCard');
   growthCalibrating = true;
   if (card) {
@@ -408,7 +408,7 @@ async function growthMmrCalibrate() {
   }
   try {
     const puuid = (typeof homeGamesOwner === 'string' && homeGamesOwner) || window._myPuuid || '';
-    const games = (Array.isArray(homeGamesData) ? homeGamesData : []).slice(0, 6);
+    const games = (Array.isArray(homeGamesData) ? homeGamesData : []).filter(g => growthValidGame(g, puuid)).slice(0, 6);
     const ids = [];
     const seen = new Set();
     for (const g of games) {
@@ -429,6 +429,7 @@ async function growthMmrCalibrate() {
             return r && (r.queueMap || r) || null;
           } catch (e) { return null; }
         }));
+        if (!sameView()) return;
         queueMaps.push(...got.filter(Boolean));
       }
       const entry = growthRankEntry(puuid);
@@ -438,7 +439,7 @@ async function growthMmrCalibrate() {
       );
     }
   } catch (e) {
-    growthPeerSignal = { ready: false, reason: '校准失败，请重试' };
+    if (sameView()) growthPeerSignal = { ready: false, reason: '校准失败，请重试' };
   } finally {
     growthCalibrating = false;
     renderGrowthPage();
@@ -495,51 +496,72 @@ function growthPoolHtml(pool) {
     </section>`;
 }
 
+// 归纳只用最近的有效对局。早期有效文本仍可在这里按生成时间回看。
+function growthReviewArchive(reviews) {
+  if (!reviews.length) return '';
+  const rows = reviews.map(r => {
+    const day = r.at ? new Date(r.at).toLocaleDateString() + ' · ' : '';
+    return `<details class="gw-review-item"><summary>${escapeHtml(day)}#${escapeHtml(r.gameId)}</summary><p>${escapeHtml(r.text)}</p></details>`;
+  }).join('');
+  return `<details class="gw-reviews"><summary>历史复盘 · ${reviews.length} 局（每局显示最近一份）</summary>${rows}</details>`;
+}
+
 function renderGrowthPage() {
   const box = document.getElementById('growthPanel');
   if (!box) return;
-  const games = Array.isArray(homeGamesData) ? homeGamesData : [];
-  if (!games.length) {
-    box.innerHTML = '<div class="meta-loading">先到「首页」加载战绩后查看成长数据</div>';
-    return;
+  const id = growthIdentity();
+  if (growthPanelScope !== (id?.scope || '')) {
+    growthPanelScope = id?.scope || '';
+    growthPeerSignal = null;
+    growthCounterState = { myChamp: 0 };
+    growthHistState = { champId: 0, family: '', win: '', days: 0 };
+    growthHistLimit = 40;
   }
-  const isSelf = (typeof homeGamesOwnerIsSelf === 'undefined') || homeGamesOwnerIsSelf !== false;
+  const isSelf = homeGamesOwnerIsSelf && !profileOverride;
   const ownerLabel = (typeof homeGamesOwnerLabel === 'string' && homeGamesOwnerLabel) ? homeGamesOwnerLabel : '';
   if (!isSelf) {
     // 训练计划和台账都只记录本机主人自己的局，看别人档案时不能拿别人的数据凑
-    box.innerHTML = `<div class="meta-loading">成长数据只统计自己的对局；当前查看的是 ${escapeHtml(ownerLabel || '其他玩家')}。</div>`;
+    box.innerHTML = `<div class="meta-loading">成长数据只统计自己的对局。当前查看的是 ${escapeHtml(ownerLabel || '其他玩家')}。</div>`;
     return;
   }
+  if (!id || homeGamesOwner !== id.puuid) {
+    box.innerHTML = '<div class="meta-loading">正在确认账号和大区，确认后显示本人成长数据。</div>';
+    return;
+  }
+  const puuid = id.puuid;
+  const games = (Array.isArray(homeGamesData) ? homeGamesData : []).filter(g => growthOwnGame(g, puuid));
+  const eligible = games.filter(g => growthValidGame(g, puuid));
   try { if (typeof ensureChampMap === 'function') ensureChampMap(); } catch (e) {}
 
-  const puuid = (typeof homeGamesOwner === 'string' && homeGamesOwner) || window._myPuuid || '';
   const reviews = growthReadReviews();
   const ledger = growthLedger();
-  const plan = PoroGrowth.buildTrainingPlan({ reviews, games, puuid, now: Date.now() });
+  const plan = PoroGrowth.buildTrainingPlan({ reviews, games: eligible, puuid, now: Date.now() });
   const trend = PoroGrowth.buildTrend(ledger, Date.now());
   // 固定队友 / 英雄池体检复用首页那份统计（home.js 先加载），不重复扫对局；
   // 单测里只加载 growth.js 时拿不到 deriveHomeFunStats，此时两张卡整块不出。
   let fun = null;
   try {
     if (typeof deriveHomeFunStats === 'function') {
-      fun = deriveHomeFunStats(games, {
+      fun = deriveHomeFunStats(eligible, {
         champions: (typeof allChampions !== 'undefined' ? allChampions : null),
         items: (typeof allItems !== 'undefined' ? allItems : null)
       });
     }
   } catch (e) { fun = null; }
 
-  const reviewHint = plan.reviewed
+  const reviewHint = plan.windowSize
     ? `近 ${plan.windowSize} 局 · ${plan.reviewed} 局已复盘`
-    : '尚无复盘';
+    : '尚无有效对局';
   const planFoot = plan.targets.length
     ? `同一主题至少 ${PoroGrowth.MIN_HIT} 局提到才计入；目标只是提示，是否执行由你判断。`
     : '';
 
   box.innerHTML = `
+    ${window.PoroPractice?.panel(games, puuid, true) || ''}
     <section class="gw-card">
       <div class="gw-head"><b>跨局训练计划</b><span>${escapeHtml(reviewHint)}</span></div>
       ${growthPlanHtml(plan)}
+      ${growthReviewArchive(reviews)}
       ${planFoot ? `<div class="gw-foot">${escapeHtml(planFoot)}</div>` : ''}
     </section>
     <section class="gw-card">
@@ -551,8 +573,8 @@ function renderGrowthPage() {
       ${PoroSeason.panelHtml(PoroSeason.build(ledger, { now: Date.now() }), growthChampName)}
     </section>` : ''}
     ${typeof PoroCounter !== 'undefined' ? `<section class="gw-card">
-      <div class="gw-head"><b>我的反制矩阵</b><span>只统计完整 10 人的对局</span></div>
-      ${PoroCounter.panelHtml(PoroCounter.build(games, puuid), growthCounterState, growthChampName)}
+      <div class="gw-head"><b>我的对位与敌方阵容</b><span>同路只统计完整 10 人且分路明确的对局</span></div>
+      ${PoroCounter.panelHtml(PoroCounter.build(eligible, puuid), growthCounterState, growthChampName)}
     </section>` : ''}
     ${growthMmrHtml(puuid, growthRankEntry(puuid))}
     ${fun ? growthDuoHtml(fun.duoReport) : ''}

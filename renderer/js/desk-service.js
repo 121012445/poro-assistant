@@ -39,7 +39,12 @@
      }
      return out
    }
-   async function friendData(){
+   async function friendData(basic=false){
+     if(basic){
+       const list=array(await get(FRIENDS))
+       await owner()
+       return {list}
+     }
      const [list,groups,dates]=await Promise.all([get(FRIENDS),get('/lol-chat/v1/friend-groups').catch(()=>null),get('/lol-store/v1/giftablefriends').catch(()=>null)])
      await owner()
      return {list:array(list),groups,dates}

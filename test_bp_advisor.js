@@ -321,7 +321,8 @@ const num = (v, d) => Number(v.toFixed(d == null ? 2 : d));
       const phtml = withPersonal.api.buildHtml(baseState(), [], [], {});
       assert(phtml.includes('我的对位'), '敌方已亮且本机有战绩时要出个人对位');
       assert(phtml.includes('1/5 胜'), '对位记录要带胜场/场次');
-      assert(phtml.includes('个人 ban 参考'), '输得多的英雄要给 ban 参考');
+      assert(phtml.includes('同路 0 场') && phtml.includes('5 场阵容不完整'), '不完整阵容只作同场统计');
+      assert(!phtml.includes('个人禁用参考'), '不能用不完整阵容推荐禁用');
       const without = load();
       assert(!without.api.buildHtml(baseState(), [], [], {}).includes('我的对位'), '无本机战绩时整块不渲染');
       // 样式必须两处都有（主窗口 + 浮窗），否则浮窗里是一段裸文本

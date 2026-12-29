@@ -7,7 +7,7 @@
   "license": "ISC",
   "scripts": {
     "start": "electron .",
-    "test": "node --test scripts/stability.test.js scripts/update1740.test.js scripts/slots1740.test.js scripts/density1740.test.js && node test_updater.js && node test_store_recovery.js && node test_account_scope.js && node test_rank_analysis_features.js && node test_duty_board.js && node test_bp_overlay.js && node test_post_game_refresh.js",
+    "test": "node --test scripts/stability.test.js scripts/update1740.test.js scripts/slots1740.test.js scripts/density1740.test.js && node test_updater.js && node test_store_recovery.js && node test_account_scope.js && node test_rank_analysis_features.js && node test_duty_board.js && node test_bp_overlay.js && node test_post_game_refresh.js && node test_personal_records.js && node test_compliance.js && node test_queue_match.js && node test_practice.js && node test_timeline_canvas.js && node test_undef_globals.js",
     "test:stability": "node --test scripts/stability.test.js",
     "dist": "electron-builder --win nsis --x64",
     "build:limited": "electron-builder --config electron-builder.limited.js --win nsis --x64"

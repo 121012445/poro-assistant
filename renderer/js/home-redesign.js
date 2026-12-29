@@ -250,6 +250,10 @@
     const title = document.createElement('span');
     title.className = 'hr-acc-title';
     title.textContent = ACC_LABEL;
+    const practice = document.createElement('span');
+    practice.className = 'pg-summary';
+    practice.textContent = ' · 个人练习';
+    title.appendChild(practice);
     toggle.title = '查看累计数据、常用英雄、常玩好友和模式统计';
     toggle.appendChild(title);
 

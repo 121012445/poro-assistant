@@ -101,6 +101,7 @@ function mergeItemSets(existing, build, championId, championName) {
 }
 
 async function applyOpggRunes(build, championName) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   const r = build.runes;
   const pages = await lolAPI.lcuRequest('GET', '/lol-perks/v1/pages');
   if (!Array.isArray(pages)) throw new Error('获取符文页失败');
@@ -109,6 +110,7 @@ async function applyOpggRunes(build, championName) {
   if (!page) {
     const inv = await lolAPI.lcuRequest('GET', '/lol-perks/v1/inventory');
     if (inv && !inv.__error && inv.canAddCustomPage) {
+      if (!validAction()) throw new Error('操作已取消');
       const created = await lolAPI.lcuRequest('POST', '/lol-perks/v1/pages', body);
       if (created && !created.__error) return true;
     }
@@ -116,25 +118,30 @@ async function applyOpggRunes(build, championName) {
     page = pages.find(p => p && p.name === 'Auto' && p.isEditable) || pages.find(p => p && p.isEditable);
   }
   if (!page) throw new Error('没有可编辑的符文页');
+  if (!validAction()) throw new Error('操作已取消');
   const res = await lolAPI.lcuRequest('PUT', `/lol-perks/v1/pages/${page.id}`, body);
   if (res && res.__error) throw new Error(res.__error);
   return true;
 }
 
 async function applyOpggSpells(build) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   const current = await lolAPI.lcuRequest('GET', '/lol-champ-select/v1/session/my-selection');
   const [spell1Id, spell2Id] = orderSpells(build.spells.ids, current && !current.__error ? current : null);
+  if (!validAction()) throw new Error('操作已取消');
   const res = await lolAPI.lcuRequest('PATCH', '/lol-champ-select/v1/session/my-selection', { spell1Id, spell2Id });
   if (res && res.__error) throw new Error(res.__error);
   return true;
 }
 
 async function applyOpggItemSets(build, championId, championName) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   const me = await lolAPI.lcuRequest('GET', '/lol-summoner/v1/current-summoner');
   const sid = me && !me.__error ? me.summonerId : null;
   if (!sid) throw new Error('读取召唤师信息失败');
   const existing = await lolAPI.lcuRequest('GET', `/lol-item-sets/v1/item-sets/${sid}/sets`);
   if (!existing || existing.__error) throw new Error('读取装备方案失败');
+  if (!validAction()) throw new Error('操作已取消');
   const res = await lolAPI.lcuRequest('PUT', `/lol-item-sets/v1/item-sets/${sid}/sets`, mergeItemSets(existing, build, championId, championName));
   if (res && res.__error) throw new Error(res.__error);
   return true;
@@ -142,6 +149,7 @@ async function applyOpggItemSets(build, championId, championName) {
 
 // 返回 { runesApplied, done: [...], failed: [...] }; 不抛异常
 async function applyOpggLoadout(championId, champSession, opts) {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   const o = Object.assign({ skipRunes: false }, opts || {});
   const result = { runesApplied: false, done: [], failed: [] };
   const options = opggLoadoutOptions();
@@ -165,6 +173,7 @@ async function applyOpggLoadout(championId, champSession, opts) {
     ['items', '装备方案', options.items && build.itemBlocks?.length, () => applyOpggItemSets(build, championId, championName)]
   ];
   for (const [key, label, enabled, run] of steps) {
+    if (!validAction()) return result;
     if (!enabled) continue;
     try {
       await run();

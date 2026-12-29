@@ -33,7 +33,7 @@ const portable = new Set((
   'hotkey_f6 hotkey_f7 hotkey_f8 hotkey_f9 hotkey_f10 hotkey_duty lpHistory gameLedger repeatMistakes replayMarks poro.reviewBpHint accountSnapshots ' +
   'scoutCollapsed liveRecentExpanded splashBg uiStyle homeSearchHistory.v1 hexManualChamp uiMood poroP3SrcBadge poroSkinAvatars locale encounters'
 ).split(' '));
-const portableAccount = /^(?:gameLedger|repeatMistakes|poro\.reviewBpHint|augmentJournal|playerMarks|encounters|lpHistory|replayMarks)@[\w-]{1,24}:[\w-]{1,96}$/;
+const portableAccount = /^(?:gameLedger|practiceGoal|repeatMistakes|poro\.reviewBpHint|augmentJournal|playerMarks|encounters|lpHistory|replayMarks)@[\w-]{1,24}:[\w-]{1,96}$/;
 const portableReview = /^aiReview:(?:@[\w-]{1,24}:[\w-]{1,96}:)?[\w.:-]{1,100}$/;
 function check(ok, message) { if (!ok) throw new Error(message); }
 function checkHistory(value) {

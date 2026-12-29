@@ -8,7 +8,7 @@ const vm = require('vm');
 const assert = require('assert');
 
 const live = fs.readFileSync('renderer/js/live.js', 'utf8');
-const css = fs.readFileSync('renderer/css/v4.css', 'utf8');
+const css = fs.readFileSync('renderer/css/v4.css', 'utf8').replace(/\r\n/g, '\n');
 
 // 静态断言: 新字段与新样式都落位
 assert.ok(live.includes('challenges?.soloKills'), 'SGP 路径应读取 challenges.soloKills');

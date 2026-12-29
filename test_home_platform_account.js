@@ -42,6 +42,7 @@ const lolAPI = {
 };
 ${aliasesMatch[0]}
 ${extractFn(src, 'normalizePlatformId')}
+${extractFn(src, 'verifiedPlatformId')}
 ${extractFn(src, 'syncPlatformCacheAccount')}
 ${extractFn(src, 'rememberPlatformId')}
 ${extractFn(src, 'getPlatformId')}
@@ -96,10 +97,12 @@ const api = ctx.__api;
 
   // ---- 用例 5: 国服 TENCENT 别名归一化仍然正确 ----
   api.setCache(null, null);
+  api.setHistory(null);
   api.reset();
   api.setStatus({ connected: true, summoner: { puuid: 'puuid-CN2', platformId: 'TENCENT' } });
   const p5 = await api.getPlatformId();
   assert.strictEqual(p5, 'HN1', 'TENCENT 必须归一化成 HN1');
+  assert.strictEqual(api.getCache().platformId, null, '默认查询路由不是已确认的具体大区');
 
   // ---- 用例 6: PoroSessionState 换账号时必须丢掉上一个大区 ----
   const sessionSrc = fs.readFileSync(path.join(__dirname, 'renderer', 'js', 'session-state.js'), 'utf8');

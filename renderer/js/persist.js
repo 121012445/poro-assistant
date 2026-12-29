@@ -19,11 +19,7 @@ function parseStoreContent(content) {
   } catch (e) { return null; }
 }
 
-// ---- 按账号隔离成长类数据的存储键 ----
-// 背景: gameLedger / aiReview / 玩家记忆等原本是全局单键, 切到日服账号后仍读到国服积累的
-// 历史数据。这里给"外服账号"的数据键加一个作用域后缀, 各账号互不干扰。
-// 国服(HN1)和"账号信息未知"时返回空后缀 —— 沿用原键, 让已有的国服历史(台账/标记/遭遇)
-// 原封不动保留在原键下, 无需迁移、零丢失风险。外服账号用 '@<平台>:<puuid前缀>' 隔离。
+// 旧版玩家标记、相遇与书签沿用原键，保留玩家手动编辑的内容。
 function currentAccountScope() {
   let puuid = '';
   try { const s = (window.poroSession && window.poroSession.snapshot) ? window.poroSession.snapshot() : null; puuid = s && s.accountPuuid ? s.accountPuuid : ''; } catch (e) {}
@@ -39,10 +35,36 @@ function currentAccountScope() {
   if (!platform || platform === 'HN1') return '';
   return '@' + platform + ':' + String(puuid).slice(0, 16);
 }
-function accountStoreKey(base) { return base + currentAccountScope(); }
-// 供成长页扫描 aiReview 前缀: 返回当前账号应扫描的键前缀。
-// base 自带结尾冒号(如 'aiReview:'); 国服无作用域时原样返回, 外服在作用域后补 ':' 分隔 gameId。
+// 成长和复盘使用会话已确认的大区及完整账号 ID。旧版键可能包含他人数据，
+// 保留原件，不直接认领；可证实归属的对局由首页重新计算。
+function growthIdentity() {
+  const s = window.poroSession?.snapshot?.();
+  const puuid = String(s?.accountPuuid || '').trim();
+  const platformId = String(s?.platformId || '').trim().toUpperCase();
+  if (!puuid || !platformId || (window._myPuuid && window._myPuuid !== puuid)) return null;
+  return { puuid, platformId, scope: '@v2-' + platformId + ':' + puuid };
+}
+function growthOwnGame(game, puuid) {
+  const id = growthIdentity();
+  return !!(id && id.puuid === puuid && game && (game.gid || game.gameId)
+    && String(game.platformId || '').toUpperCase() === id.platformId
+    && Array.isArray(game.participants) && game.participants.some(p => p?.puuid === puuid));
+}
+function growthValidGame(game, puuid) {
+  return growthOwnGame(game, puuid) && PoroGrowth.validGame(game, puuid)
+    && !(typeof isExcludedGame === 'function' && isExcludedGame(game));
+}
+const GROWTH_KEYS = new Set(['gameLedger', 'repeatMistakes', 'lpHistory', 'poro.reviewBpHint']);
+function accountStoreKey(base) {
+  if (!GROWTH_KEYS.has(base)) return base + currentAccountScope();
+  const id = growthIdentity();
+  return id ? base + id.scope : null;
+}
 function accountKeyPrefix(base) {
+  if (base === 'aiReview:') {
+    const id = growthIdentity();
+    return id ? base + id.scope + ':' : null;
+  }
   const scope = currentAccountScope();
   return scope ? base + scope + ':' : base;
 }
@@ -116,7 +138,7 @@ function migrateLocalSettings() {
     scheduleStoreSave();
   } catch (e) {}
 }
-function storeGet(k) { return _store[k] !== undefined ? _store[k] : null; }
+function storeGet(k) { return k && _store[k] !== undefined ? _store[k] : null; }
 // 键名枚举：成长页要扫 aiReview:* 前缀的缓存，不能再靠固定 key 列表
 function storeKeys() { return Object.keys(_store); }
 let _storeNeedsMigration = false;

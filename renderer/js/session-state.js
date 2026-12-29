@@ -6,7 +6,7 @@ class PoroSessionState {
   constructor() {
     this.activePhases = new Set(['ChampSelect', 'GameStart', 'InProgress']);
     this.state = {
-      generation: 0, phase: '', accountPuuid: '', platformId: '',
+      generation: 0, accountVersion: 0, phase: '', accountPuuid: '', platformId: '',
       gameId: '', rosterKey: '', championId: 0, updatedAt: Date.now()
     };
   }
@@ -14,7 +14,9 @@ class PoroSessionState {
   setAccount(puuid, platformId) {
     const nextPuuid = String(puuid || '');
     const nextPlatform = String(platformId || '').toUpperCase();
-    if (nextPuuid && this.state.accountPuuid && nextPuuid !== this.state.accountPuuid) {
+    const changedRegion = nextPlatform && this.state.platformId && nextPlatform !== this.state.platformId;
+    if (nextPuuid && this.state.accountPuuid && (nextPuuid !== this.state.accountPuuid || changedRegion)) {
+      this.state.accountVersion++;
       this._bump();
       this.state.gameId = ''; this.state.rosterKey = ''; this.state.championId = 0;
       // 换账号可能同时换了客户端/区服(国服↔外服), 上一个账号的大区必须丢掉,
@@ -24,6 +26,12 @@ class PoroSessionState {
     if (nextPuuid) this.state.accountPuuid = nextPuuid;
     if (nextPlatform) this.state.platformId = nextPlatform;
     this.state.updatedAt = Date.now();
+  }
+  clearAccount() {
+    if (!this.state.accountPuuid) return;
+    this._bump();
+    this.state.accountVersion++;
+    Object.assign(this.state, { accountPuuid: '', platformId: '', gameId: '', rosterKey: '', championId: 0 });
   }
   transition(phase) {
     const next = String(phase || ''), previous = this.state.phase;

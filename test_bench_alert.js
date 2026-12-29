@@ -25,7 +25,13 @@ FakeDate.prototype = RealDate.prototype;
 
 // ---- 最小 DOM 桩 ----
 const elements = {};
-const elStub = () => ({ innerHTML: '', className: '', textContent: '', style: {}, checked: false, disabled: false, value: '' });
+const elStub = () => ({
+  dataset: {}, classList: { contains() { return false; }, toggle() {}, add() {}, remove() {} },
+  append() {}, appendChild() {}, insertBefore() {}, insertAdjacentHTML() {}, prepend() {}, remove() {},
+  closest() { return null; }, getAttribute() { return null; }, removeAttribute() {}, setAttribute() {},
+  querySelector() { return elStub(); }, addEventListener() {}, querySelectorAll() { return []; },
+  innerHTML: '', className: '', textContent: '', style: {}, checked: false, disabled: false, value: ''
+});
 const getEl = id => (elements[id] || (elements[id] = elStub()));
 
 // ---- 可编程的 LCU 桩: 记录调用, 并可控制每次返回成功还是失败 ----
@@ -37,6 +43,8 @@ let overlayCalls = [];
 
 const sandbox = {
   console: { log() {}, error() {}, warn() {} },
+  ResizeObserver: class { observe() {} disconnect() {} },
+  MutationObserver: class { observe() {} disconnect() {} },
   Date: FakeDate,
   JSON, Math, Promise, Object, Array, String, Number, Boolean, Set, Map, RegExp, Error,
   setTimeout, clearTimeout, setInterval, clearInterval,
@@ -46,7 +54,7 @@ const sandbox = {
     querySelectorAll: () => [],
     addEventListener: () => {},
     createElement: () => elStub(),
-    body: elStub()
+    readyState: 'loading', documentElement: elStub(), body: elStub()
   },
   // persist.js 在 window 上挂了 beforeunload（关窗前补一次落盘），
   // sandbox.window = sandbox，所以根对象也得有这两个方法，否则整片脚本加载就崩。
@@ -55,6 +63,8 @@ const sandbox = {
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   lolAPI: {
     lcuRequest: (method, path, body) => {
+      // 图鉴预热的独立只读查询不能消耗换英雄的模拟响应。
+      if (method === 'GET' && path === '/lol-game-data/assets/v1/champion-summary.json') return Promise.resolve([]);
       lcuCalls.push({ method, path, body });
       return Promise.resolve(lcuResponder(method, path, body));
     },
@@ -740,6 +750,57 @@ setTimeout(async () => {
   // 收尾: 假时钟在测试里是冻结的, 倒计时 tick 永远等不到过期, 必须显式清掉才能退出
   sandbox._benchAlertReset();
   assert.strictEqual(binding('_benchTick'), null, '收尾后不应残留 tick 定时器');
+
+  // 切账号时即使旧对局展开、刷新次数已耗尽，也要先移除旧练习并允许轮询加载新账号。
+  const panel = getEl('playerPanel');
+  const setOldHome = owner => {
+    panel.innerHTML = '<section class="pg-practice">旧练习</section><div class="ako-card expanded"></div>';
+    binding(`homeGamesOwner='${owner}'; homeGamesOwnerLabel='旧玩家'; homeGamesData=[{gid:12}];
+      homeGamesOwnerIsSelf=true; homeStatsLoaded=true; homeRenderDeferred=true;
+      window._homeRefreshCount=2; window._homeRefreshCooldownUntil=Date.now()+60000`);
+  };
+  const account = puuid => ({puuid, platformId:'HN1'});
+  sandbox._gameflowPhase = 'Lobby';
+  sandbox._myPuuid = 'A';
+  sandbox.syncLoginIdentity(account('A'));
+  setOldHome('A');
+  let emitAccount;
+  sandbox.lolAPI.onLcuEvent = fn => { emitAccount = (eventType, data) => fn({
+    uri: '/lol-summoner/v1/current-summoner', eventType, data
+  }); };
+  sandbox.wireLcuEvents();
+  sandbox.document.querySelector = sel => sel.endsWith('.ako-card.expanded') && panel.innerHTML.includes('expanded') ? panel : null;
+  emitAccount('Update', account('A'));
+  assert.match(panel.innerHTML, /旧练习/, '同账号重复事件不得折叠详情');
+  emitAccount('Update', account('B'));
+  assert.doesNotMatch(panel.innerHTML, /旧练习|expanded/, '换号不应保留前一账号的练习和展开卡');
+  assert.strictEqual(binding('homeGamesData.length'), 0);
+  assert.strictEqual(binding('homeGamesOwner'), null);
+  assert.strictEqual(binding('homeRenderDeferred'), false);
+  assert.strictEqual(sandbox._homeRefreshCooldownUntil, 0);
+  const loads = [];
+  sandbox.lolAPI.lcuStatus = async () => ({connected:true, summoner:account('B')});
+  sandbox.loadHomeStats = () => { loads.push(sandbox._myPuuid); binding('homeStatsLoading=true'); };
+  sandbox.setTimeout = () => 0;
+  await sandbox.pollLoop();
+  assert.deepStrictEqual(loads, ['B'], '旧账号不能阻挡新账号自动加载');
+  setOldHome('B');
+  sandbox.lolAPI.lcuStatus = async () => ({connected:true, summoner:account('C')});
+  await sandbox.pollLoop();
+  assert.deepStrictEqual(loads, ['B','C'], '只靠轮询发现换号时也要清理旧卡');
+  assert.doesNotMatch(panel.innerHTML, /旧练习|expanded/);
+  setOldHome('C');
+  emitAccount('Delete', null);
+  assert.doesNotMatch(panel.innerHTML, /旧练习|expanded/, '退出时立即清理旧卡');
+  assert.strictEqual(binding('cachedSummoner'), null);
+  emitAccount('Update', account('A'));
+  binding("profileOverride={puuid:'guest'}; homeGamesOwner='guest'; homeGamesOwnerIsSelf=false; homeStatsLoaded=true");
+  panel.innerHTML = '正在查看其他玩家';
+  emitAccount('Update', account('B'));
+  assert.strictEqual(panel.innerHTML, '正在查看其他玩家');
+  assert.strictEqual(binding('homeGamesOwner'), 'guest');
+  assert.strictEqual(binding('homeStatsLoaded'), true);
+  console.log('首页账号切换测试通过（重复事件、展开详情、轮询、退出、保留他人档案）');
 
   console.log('备战区抢英雄倒计时测试通过 (13 组断言)');
   console.log('备战区一键换英雄测试通过 (12 组断言: 首次即出手 / 被拒后按保护期排重试 / 空响应判成功 / PATCH 选择分支 / 超限放弃 / 合规拦截 / 按钮渲染 / 白名单 / 离开清理)');

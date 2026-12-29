@@ -372,6 +372,8 @@ async function init() {
     window.__appVersion = appVer;
     setVersionText('');
     await loadStore();
+    complianceOn = storeGet('compliance') === '1';
+    window.lolAPI?.setClientReadOnly?.(complianceOn);
     applyTheme();
     window.reloadAutomationModeMatrix?.();
     // 把用户自定义热键下发给主进程 (主进程默认键位在收到前先用内置值)
@@ -480,6 +482,8 @@ async function init() {
   // 外服聊天翻译 + 好友助手 (需在 loadStore 之后的任意时点初始化)
   initGameTranslate();
   initFriendAssist();
+  // 最后一批模块恢复了自动排队、红蓝方提示和翻译偏好，再统一同步只读状态。
+  applyComplianceState();
   // 严格先完成首页文件缓存渲染，再启动 LCU 探测。两者并发时，国服客户端日志扫描
   // 会占用主进程并让缓存 IPC 排队数秒，造成“缓存命中但首页仍然慢”的假象。
   await loadHomeStats();
@@ -642,8 +646,8 @@ function saveSpellLock() { if (typeof PoroSpellLock !== 'undefined') PoroSpellLo
 
 // 回放书签
 function addReplayMarkManual() { if (typeof PoroReplayMarks !== 'undefined') PoroReplayMarks.addManual(); }
-function editReplayMarkNote(gameId, minute, text) { if (typeof PoroReplayMarks !== 'undefined') { PoroReplayMarks.note(gameId, minute, text); } }
-function dropReplayMark(gameId, minute) { if (typeof PoroReplayMarks !== 'undefined') { PoroReplayMarks.remove(gameId, minute); PoroReplayMarks.render(); } }
+function editReplayMarkNote(gameId, minute, text, platform) { if (typeof PoroReplayMarks !== 'undefined') { PoroReplayMarks.note(gameId, minute, text, platform); } }
+function dropReplayMark(gameId, minute, platform) { if (typeof PoroReplayMarks !== 'undefined') { PoroReplayMarks.remove(gameId, minute, platform); PoroReplayMarks.render(); } }
 function openReplayMark(gameId, platformId) { if (typeof PoroReplayMarks !== 'undefined') PoroReplayMarks.open(gameId, platformId); }
 function markCurrentReview() { if (typeof PoroReplayMarks !== 'undefined') PoroReplayMarks.markCurrent(); }
 

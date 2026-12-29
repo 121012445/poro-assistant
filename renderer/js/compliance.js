@@ -4,29 +4,61 @@
 
 // ========== 合规模式 (一键停用所有自动化, 仅保留只读功能) ==========
 let complianceOn = false;
-function toggleCompliance(on) {
+let clientActionVersion = 0;
+// 每次开启只读，作废所有已进入异步流程的任务。退出后仅允许新任务。
+function clientActionGuard() {
+  if (complianceOn) return () => false;
+  const version = clientActionVersion;
+  return () => !complianceOn && version === clientActionVersion;
+}
+function confirmResume(settings = {}) {
+  const preferences = clientPreferences();
+  const names = Object.keys(preferences)
+    .filter(id => settings[id] ?? preferences[id])
+    .filter(id => id !== 'autoReturnQueueToggle' || preferences.autoReturnLobbyToggle)
+    .filter(id => id !== 'gtAutoMineToggle' || (settings.gameTranslateToggle ?? document.getElementById('gameTranslateToggle')?.checked))
+    .map(id => globalThis.window?.automationLabel?.(id) || ({
+      autoReturnQueueToggle:'自动排队', gtAutoMineToggle:'自动发送译文', spellLockToggle:'技能锁定'
+    })[id] || id);
+  return !!globalThis.window?.confirm?.('退出纯净只读，允许修改游戏客户端？\n' +
+    (names.length ? '将恢复或开启（受模式规则限制）\n' + names.join('、') : '当前没有待恢复的自动操作。'));
+}
+function toggleCompliance(on, preset) {
+  if (!on && complianceOn && !confirmResume(preset)) {
+    const input = document.getElementById('complianceToggle');
+    if (input) input.checked = true;
+    return false;
+  }
   complianceOn = !!on;
-  if (complianceOn && typeof cancelAutoReturn === 'function') cancelAutoReturn();
+  if (complianceOn) {
+    clientActionVersion++;
+    if (typeof cancelAutoReturn === 'function') cancelAutoReturn();
+    if (typeof _benchSwapCancel === 'function') _benchSwapCancel();
+    if (typeof gsVerifyTimers !== 'undefined') { gsVerifyTimers.forEach(clearTimeout); gsVerifyTimers = []; }
+    if (typeof gtEchoQueue !== 'undefined') gtEchoQueue.length = 0;
+    // 只清理等待补发的本人消息，保留队友消息的只读翻译。
+    if (typeof gtQueue !== 'undefined') gtQueue = gtQueue.filter(item => !item.mine);
+  }
   storeSet('compliance', on ? '1' : '');
   applyComplianceState();
-  if (typeof refreshStatusCenter === 'function') refreshStatusCenter();
-  toolMsg(on ? '<span style="color:var(--positive)">合规模式已开启: 自动化功能全部停用, 仅保留只读数据</span>' : '合规模式已关闭');
+  toolMsg(on ? '纯净只读已开启，写入类功能已停用，原偏好已保留。' : '已退出纯净只读。');
+  return true;
 }
 function applyComplianceState() {
-  const preferences = {
-    autoAcceptToggle: !!autoAcceptOn,
-    autoBPToggle: typeof autoBPEnabled !== 'undefined' && !!autoBPEnabled,
-    autoRuneToggle: typeof autoRuneEnabled !== 'undefined' && !!autoRuneEnabled,
-    gsLockToggle: typeof storeGet === 'function' && storeGet('gsLockOn') === '1',
-    autoHonorToggle: typeof autoflow !== 'undefined' && !!autoflow.honor,
-    autoReconnectToggle: typeof autoflow !== 'undefined' && !!autoflow.reconnect,
-    autoReturnLobbyToggle: typeof _autoReturn !== 'undefined' && !!_autoReturn.enabled,
-    pickGuardToggle: typeof pickGuardOn !== 'undefined' && !!pickGuardOn
-  };
+  globalThis.window?.lolAPI?.setClientReadOnly?.(complianceOn);
+  const master = document.getElementById('complianceToggle');
+  if (master) master.checked = complianceOn;
+  const preferences = clientPreferences();
   for (const [id, preferred] of Object.entries(preferences)) {
     const el = document.getElementById(id);
-    if (el) { el.disabled = complianceOn; el.checked = complianceOn ? false : preferred; }
+    if (!el) continue;
+    el.disabled = complianceOn;
+    el.checked = !complianceOn && preferred;
+    if (el.dataset) el.dataset.preferred = preferred ? '1' : '0';
   }
+  const camera = document.getElementById('gsCameraMode');
+  if (camera) camera.disabled = complianceOn;
+  globalThis.window?.PoroSpellLock?.restoreUi();
   const setState = (id, text, color = '') => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -44,8 +76,31 @@ function applyComplianceState() {
     setState('gsLockStatus', preferences.gsLockToggle ? '完整锁定 · 等待触发' : '未锁定');
     updateReadyCheck();
   }
+  setState('benchAutoGrabState', complianceOn ? '只读停用' : preferences.benchAutoGrabToggle ? '已开启' : '已关闭');
+  setState('pickGuardState', complianceOn ? '只读停用' : preferences.pickGuardToggle ? '已开启' : '已关闭');
+  globalThis.window?.refreshToolsOverview?.();
+  globalThis.window?.refreshStatusCenter?.();
+  globalThis.window?.refreshAutomationMatrix?.();
   const st = document.getElementById('complianceState');
   if (st) { st.textContent = complianceOn ? '已开启' : '未开启'; st.style.color = complianceOn ? 'var(--positive)' : ''; }
+}
+function clientPreferences() {
+  return {
+    autoAcceptToggle: typeof autoAcceptOn !== 'undefined' && !!autoAcceptOn,
+    autoBPToggle: typeof autoBPEnabled !== 'undefined' && !!autoBPEnabled,
+    autoRuneToggle: typeof autoRuneEnabled !== 'undefined' && !!autoRuneEnabled,
+    gsLockToggle: typeof storeGet === 'function' && storeGet('gsLockOn') === '1',
+    autoHonorToggle: typeof autoflow !== 'undefined' && !!autoflow.honor,
+    autoReconnectToggle: typeof autoflow !== 'undefined' && !!autoflow.reconnect,
+    autoReturnLobbyToggle: typeof _autoReturn !== 'undefined' && !!_autoReturn.enabled,
+    autoReturnQueueToggle: typeof _autoReturn !== 'undefined' && !!_autoReturn.autoQueue,
+    pickGuardToggle: typeof pickGuardOn !== 'undefined' && !!pickGuardOn,
+    spellLockToggle: !!globalThis.window?.PoroSpellLock?.preferred(),
+    benchAutoGrabToggle: typeof benchAutoGrabOn !== 'undefined' && !!benchAutoGrabOn,
+    chatLockToggle: typeof _chatLock !== 'undefined' && !!_chatLock.on,
+    sideAnnounceToggle: typeof storeGet === 'function' && storeGet('sideAnnounce') === '1',
+    gtAutoMineToggle: typeof gtAutoMine !== 'undefined' && !!gtAutoMine
+  };
 }
 function guardAutomation(name) {
   if (!complianceOn) return true;
@@ -88,11 +143,13 @@ function setReadyState(text, colorKey) {
   el.style.color = READY_STATE_COLORS[colorKey] || '';
 }
 async function updateReadyCheck() {
+  const current = clientActionGuard();
   if (complianceOn) { setReadyState("合规模式", 'muted'); return; }
   if (!autoAcceptOn) { setReadyState("已关闭", 'off'); return; }
   let rc = null;
   try { rc = await lolAPI.lcuRequest("GET", "/lol-matchmaking/v1/ready-check"); }
   catch (e) { setReadyState("客户端未连接", 'unavail'); return; }
+  if (!current() || !autoAcceptOn) return;
   // 404 = 当前没有确认弹窗(正常空闲态), 不应误报"客户端未连接"; 仅连接性错误才提示
   if (!rc) { setReadyState("监听中...", 'listening'); return; }
   if (rc.__error) {
@@ -129,6 +186,7 @@ async function acceptReadyCheckNow() {
   if (!autoAcceptOn || complianceOn) return;
   if (window.automationModeAllows && !window.automationModeAllows('autoAcceptToggle')) return;
   if (_readyCheckAccepting) return;
+  const current = clientActionGuard();
   _readyCheckAccepting = true;
   try {
     // 延迟等待 (0 秒时跳过, 保持原有立即接受行为)
@@ -151,6 +209,7 @@ async function acceptReadyCheckNow() {
         return;
       }
     }
+    if (!current() || !autoAcceptOn || window.automationModeAllows?.('autoAcceptToggle') === false) return;
     logDebug('[auto-accept] POST accept (send)');
     const r = await lolAPI.lcuRequest('POST', '/lol-matchmaking/v1/ready-check/accept');
     logDebug('[auto-accept] POST result:', JSON.stringify(r).substring(0, 160));
@@ -172,6 +231,7 @@ function _fixDetail(text) {
   return `<div style="font-size:11px;line-height:1.5;opacity:.72;margin-top:3px;word-break:break-all">${_fixEsc(text)}</div>`;
 }
 async function fixWindow() {
+  if (!guardWrite('恢复客户端窗口')) return;
   let r = null;
   try { r = await lolAPI.fixWindow(); } catch (e) { r = null; }
   const ok = r === true || !!(r && r.ok);

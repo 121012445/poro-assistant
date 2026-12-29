@@ -72,7 +72,7 @@ const body = makeEl('liveGameArea');
   assert.strictEqual((out.match(/class="lp-overview"/g) || []).length, 0, '概览摘要不应再单独占一行');
   assert.strictEqual((out.match(/class="lp-profile-line"/g) || []).length, 10, '系统画像应保留');
   assert.strictEqual((out.match(/class="ri-card /g) || []).length, 90, '9 个有战绩的玩家各 10 场 (玩家10 尚无战绩)');
-  assert.ok(out.includes('title="近10场 6胜4负"'), '统计栏提示应保留「近10场 6胜4负」');
+  assert.ok(out.includes('title="全部模式 · 近10场 6胜4负"'), '队列不明时统计栏提示要标注全部模式及近 10 场的整局胜负');
   // 1.5.61 起作战计划条并进页头: 它不再出现在实时区 (否则白占 54px), 但必须仍然渲染
   assert.ok(!out.includes('class="live-decision"'), '作战计划不应再占实时区一整行');
   assert.ok(liveSrc.includes('setLiveHeadPanel(buildLiveDecisionPanel'), '作战计划应渲染进页头槽位');
@@ -91,7 +91,7 @@ const body = makeEl('liveGameArea');
   assert.ok(!/recordEl\.textContent = liveRecordText\(/.test(liveSrc), '局部刷新不应再更新已移除的摘要行');
   // KDA 是「大数字 + 小标签」两段结构, 首次渲染与局部刷新必须共用 liveKdaHtml, 否则刷新会把排版冲掉
   assert.ok(/<span class="lp-kda"><b( class="[^"]*")?>[^<]*<\/b><em>KDA<\/em><\/span>/.test(out), '概览行的 KDA 应为 数字+标签 结构');
-  assert.ok(/const kdaHtml = liveKdaHtml\(kda\); if \(kdaEl\.innerHTML !== kdaHtml\) kdaEl\.innerHTML = kdaHtml/.test(liveSrc), '局部刷新应复用 liveKdaHtml (1.5.144 起带差异守卫)');
+  assert.ok(/const kdaHtml = liveKdaHtml\(kda, p\.recent\.length\) \+ liveFormBadgeHtml\(p\);\s*if \(kdaEl\.innerHTML !== kdaHtml\) kdaEl\.innerHTML = kdaHtml/.test(liveSrc), '局部刷新应复用 liveKdaHtml (1.5.144 起带差异守卫)');
   assert.strictEqual((liveSrc.match(/liveKdaHtml\(/g) || []).length, 3, 'liveKdaHtml 应只有 1 处定义 + 2 处调用');
   assert.ok(!/row\.querySelector\('\.lp-stats'\)/.test(liveSrc), '局部刷新不应再查找已删除的 .lp-stats');
 

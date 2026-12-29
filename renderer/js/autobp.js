@@ -103,6 +103,7 @@ function renderAutoBPHeroList() {
   });
 }
 async function doAutoBP() {
+  const validAction = typeof clientActionGuard === 'function' ? clientActionGuard() : () => !complianceOn;
   if (!autoBPEnabled || !lcuConnected || complianceOn) return;
   // 选人保底要知道 BP 是不是正在写客户端，避免两边同时 PATCH 同一动作互相覆盖。
   if (_autoBPBusy) return;
@@ -128,13 +129,14 @@ async function doAutoBP() {
     for (const action of myActions) {
       if (action.type === 'ban' && autoBPHeroes.ban.length > 0) {
         for (const heroId of autoBPHeroes.ban) {
+          if (!validAction() || !autoBPEnabled) return;
           try {
             // LCU 对 4xx/5xx 不抛异常而是返回带 __error 的对象(与 bench.js/home.js
             // 的约定一致), 必须显式检查, 否则第一个被拒的英雄会 break 掉整个备选列表。
             const r = await lolAPI.lcuRequest('PATCH', `/lol-champ-select/v1/session/actions/${action.id}`, { championId: heroId });
             if (r && r.__error) continue;
             // ban 与 pick 一样: PATCH 只是"悬停", 轮到我们时必须 POST complete 才算锁定。
-            if (action.isInProgress) {
+            if (action.isInProgress && validAction() && autoBPEnabled) {
               await lolAPI.lcuRequest('POST', `/lol-champ-select/v1/session/actions/${action.id}/complete`);
             }
             break;
@@ -143,10 +145,11 @@ async function doAutoBP() {
       } else if (action.type === 'pick' && autoBPHeroes.pick.length > 0) {
         // 预选→锁定: PATCH 设英雄后, 轮到我们(isInProgress)时 POST complete 完成选择
         for (const heroId of autoBPHeroes.pick) {
+          if (!validAction() || !autoBPEnabled) return;
           try {
             const r = await lolAPI.lcuRequest('PATCH', `/lol-champ-select/v1/session/actions/${action.id}`, { championId: heroId });
             if (r && r.__error) continue;
-            if (action.isInProgress) {
+            if (action.isInProgress && validAction() && autoBPEnabled) {
               await lolAPI.lcuRequest('POST', `/lol-champ-select/v1/session/actions/${action.id}/complete`);
             }
             break;

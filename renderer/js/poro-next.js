@@ -447,10 +447,8 @@
     return null; // 46~54% 不作分档，避免噪音
   }
   function computeWr(p) {
-    const recent = (p && Array.isArray(p.recent)) ? p.recent : [];
-    let wins = 0;
-    for (const r of recent) if (r && (r.win === true || r.win === 'Win')) wins++;
-    return { wins, games: recent.length, tier: wrTierOf(wins, recent.length) };
+    const m = liveQueueMetrics(p);
+    return { label: m.label, wins: m.wins, games: m.n, tier: wrTierOf(m.wins, m.n) };
   }
   function clearWrBadges() {
     $$('.poro-wr-badge-wrap').forEach(wrap => {
@@ -484,7 +482,7 @@
         if (badge) badge.remove();
         continue;
       }
-      const title = '近 ' + info.games + ' 场胜率 ' + info.tier.text + '（' + info.wins + ' 胜）· ' + info.tier.hint + ' · 点击查看详细战绩';
+      const title = info.label + ' · 近 ' + info.games + ' 场胜率 ' + info.tier.text + '（' + info.wins + ' 胜）· ' + info.tier.hint + ' · 点击查看详细战绩';
       if (!badge) {
         badge = document.createElement('span');
         badge.className = 'poro-wr-badge';

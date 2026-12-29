@@ -2794,6 +2794,10 @@ body.dark .rv-mistake { background: rgba(88,196,207,.10); border-left-color:#58c
 /* 成长页「重复失误」列表: habit 红 / watch 黄 / fixed 绿 */
 .gw-mistake { display:flex; align-items:baseline; gap:8px; padding:5px 2px; border-bottom:1px dashed color-mix(in srgb, currentColor 12%, transparent); font-size: var(--fs-xs, 12px); }
 .gw-mistake:last-child { border-bottom:0; }
+.gw-reviews { margin-top:10px; font-size:var(--fs-xs, 12px); }
+.gw-reviews summary { cursor:pointer; padding:5px 0; overflow-wrap:anywhere; }
+.gw-review-item { padding-left:12px; border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.gw-review-item p { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; line-height:1.6; margin:4px 0 10px; }
 .gw-mistake b { min-width:76px; font-weight:700; }
 .gw-mistake span { flex:0 0 auto; padding:0 6px; border-radius:999px; font-size: var(--fs-2xs, 11px); background: color-mix(in srgb, currentColor 10%, transparent); }
 .gw-mistake em { flex:1; min-width:0; font-style:normal; color: var(--text-muted); font-size: var(--fs-2xs, 11px); }
