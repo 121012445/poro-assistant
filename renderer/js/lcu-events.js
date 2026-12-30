@@ -91,6 +91,17 @@ function handleGameflowPhase(phase) {
     lolAPI.reportPhase && lolAPI.reportPhase(phase);
     if (!leavingGame) syncAugmentRecognitionForPhase(phase);
     window.refreshStatusCenter?.();
+    window.PoroBPReview?.capture(phase, previousPhase);
+  }
+  if (phase === 'ChampSelect' && window.PoroBPReview) {
+    let ticks = 0;
+    const rememberTick = setInterval(async () => {
+      if (window._gameflowPhase !== 'ChampSelect' || ++ticks > 180) { clearInterval(rememberTick); return; }
+      try {
+        const s = await lolAPI.lcuRequest('GET', '/lol-champ-select/v1/session');
+        if (s && s.myTeam) window.PoroBPReview.remember(s);
+      } catch (e) {}
+    }, 2000);
   }
   // 对局结束自动化挂接 (EndOfGame 触发, None 重置); None 时同步重置战力分析标记
   if (typeof autoReturnMaybeTrigger === 'function') autoReturnMaybeTrigger(phase);

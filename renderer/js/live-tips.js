@@ -470,6 +470,7 @@ function liveTipsAnyOn() {
 // 对局提示通道: 只要有一项提示开着就出声
 function liveTipsSpeak(text, key, cooldownMs) {
   if (!text || !liveTipsAnyOn()) return;
+  if (window.PoroOverlayScheduler && !window.PoroOverlayScheduler.shouldSpeak(key)) return;
   cmtSpeakRaw(text, key, cooldownMs);
 }
 

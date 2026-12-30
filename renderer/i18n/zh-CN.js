@@ -1,6 +1,6 @@
-// 界面文案词典 (骨架)。键是中文原文, 值是目标语言 —— 这样现有代码不用改调用点,
-// 只在需要翻译的地方传原文即可。
-// 目前只覆盖导航与页面标题; 新增文案往这里加, 没收录的自动回落中文。
+// 界面文案词典 (中文原文即键，en 为英译；未收录的自动回落中文)。
+// v1.8.0 补齐安全状态、场景入口、播报等级与数据口径等核心界面词条，
+// 外服用户首次打开会自动切换英文；工具箱可手动切换并重载生效。
 (function (root) {
   if (!root) return;
   root.PORO_I18N = {
@@ -17,7 +17,50 @@
       '玩家记忆': 'Player memory',
       '车队': 'Team',
       '收起': 'Collapse',
-      '展开': 'Expand'
+      '展开': 'Expand',
+      '纯净只读 · 已开启': 'Read-only mode enabled',
+      '写入已解锁 · 客户端操作可用': 'Client writes unlocked',
+      '查看写入能力': 'Inspect write capabilities',
+      '开启纯净只读': 'Enable read-only mode',
+      'L2 已锁定': 'L2 locked',
+      '展开 L2': 'Show L2',
+      '收起 L2': 'Hide L2',
+      'L0 只读': 'L0 Read-only',
+      'L1 客户端便利': 'L1 Client convenience',
+      'L2 高风险': 'L2 High risk',
+      '全部设置': 'All settings',
+      '排位上分': 'Ranked climb',
+      '大乱斗 / 海斗': 'ARAM / Arena',
+      '外服开黑': 'Other regions',
+      '账号与数据': 'Account & data',
+      '数据口径': 'Data methodology',
+      '查看完整口径': 'Full methodology',
+      '导出写入清单': 'Export write audit',
+      '导出脱敏诊断包': 'Export redacted diagnostics',
+      '探测接口': 'Probe client APIs',
+      '匿名崩溃采集（默认关闭）': 'Anonymous crash collection (off by default)',
+      '导出配置包': 'Export preset pack',
+      '导入配置包': 'Import preset pack',
+      '当前浮窗': 'Active overlay',
+      '播报等级': 'Announcement level',
+      '安静': 'Quiet',
+      '关键': 'Key events',
+      '详细': 'Detailed',
+      '本周练习循环': 'Weekly practice loop',
+      '近 7 天达成率': '7-day completion rate',
+      '下一局建议': 'Next game goal',
+      '推荐 Pick': 'Recommended picks',
+      '推荐 Ban': 'Recommended bans',
+      'BP 建议': 'BP advice',
+      '选人助手浮窗': 'Champ select advisor',
+      '合规模式': 'Compliance mode',
+      '场景预设': 'Scenario presets',
+      '已开启': 'Enabled',
+      '已关闭': 'Disabled',
+      '开始使用': 'Get started',
+      '下一步': 'Next',
+      '跳过': 'Skip',
+      '纯净只读（推荐）': 'Read-only (recommended)'
     }
   };
 })(typeof window !== 'undefined' ? window : this);

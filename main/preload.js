@@ -168,5 +168,13 @@ contextBridge.exposeInMainWorld('lolAPI', {
   onBpOverlayData: (cb) => { ipcRenderer.on('bp-overlay:data', (e, d) => cb(d)); },
   // 1.6.72 筛选条：浮窗提交 → 主进程落盘；主窗口收到变更 → 重算并推回
   bpOverlayFilter: (filters) => ipcRenderer.invoke('bp-overlay:filter', filters),
-  onBpFilterChanged: (cb) => { ipcRenderer.on('bp-overlay:filter-changed', (e, d) => cb(d)); }
+  onBpFilterChanged: (cb) => { ipcRenderer.on('bp-overlay:filter-changed', (e, d) => cb(d)); },
+  // v1.8.0 可审计 / 兼容性哨兵 / 隐私偏好
+  auditList: () => ipcRenderer.invoke('audit:list'),
+  auditExport: () => ipcRenderer.invoke('audit:export'),
+  contractProbe: () => ipcRenderer.invoke('contract:probe'),
+  contractStatus: () => ipcRenderer.invoke('contract:status'),
+  privacyPrefs: () => ipcRenderer.invoke('privacy:prefs'),
+  privacySet: (patch) => ipcRenderer.invoke('privacy:set', patch),
+  diagnosticBundle: () => ipcRenderer.invoke('diag:bundle')
 });

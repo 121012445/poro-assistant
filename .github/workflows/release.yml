@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Full test suite
+        run: npm test
+      - name: Build full edition
+        run: npm run dist
+      - name: Build limited edition
+        run: npm run build:limited
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        shell: pwsh
+        run: |
+          $full = "dist/Poro-Setup-$TAG.exe"
+          $limited = "dist-limited/Poro-Setup-$TAG-limited.exe"
+          if (-not (Test-Path $full)) { throw "Missing $full" }
+          if (-not (Test-Path $limited)) { throw "Missing $limited" }
+          gh release view $TAG 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $TAG $full $limited --clobber
+          } else {
+            gh release create $TAG $full $limited --title "Poro $TAG" --generate-notes
+          }

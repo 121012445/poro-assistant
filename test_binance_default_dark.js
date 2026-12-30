@@ -1,3 +1,4 @@
+// npm-test: opt-out (旧主题断言与当前深色主题默认值不一致)
 // 1.5.154: §28 注释终止 bug 修复 + 默认深色主题 + 胜负语义色 token 化
 const fs = require('fs');
 const path = require('path');

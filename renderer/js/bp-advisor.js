@@ -869,7 +869,8 @@
         + (team ? ' + 补位分（我方缺口按英雄标签匹配，单条 0.8–1.5）' : '')
         + ' · 数据 OP.GG 韩服排位 · 只做建议，不替你点</div>'
       : '<div class="bp-foot">数据 OP.GG 韩服排位 · 只做建议，不替你点</div>';
-    return '<div class="bp-head"><b>BP 建议</b><span>' + esc(head.join(' · ')) + '</span></div>'
+    return (root.PoroDataHealth?.noteHtml?.() || '')
+      + '<div class="bp-head"><b>BP 建议</b><span>' + esc(head.join(' · ')) + '</span></div>'
       + briefHtml
       + personalBlock(state, picks, team)
       + posPicksHtml
@@ -1026,15 +1027,23 @@
       if (!api || typeof api.getOpggCounters !== 'function') return;
       try {
         const r = await api.getOpggCounters(en.id, en.pos, filterOpts());
-        if (!r || r.__error || !Array.isArray(r.rows)) { _failed.set(cacheKey, Date.now()); return; }
+        if (!r || r.__error || !Array.isArray(r.rows)) {
+          _failed.set(cacheKey, Date.now());
+          root.PoroDataHealth?.report('opgg:counters', false, r?.__error || '空对位表');
+          return;
+        }
         const map = {};
         for (const row of r.rows) {
           if (row && row.play > 0) map[String(row.championId)] = { play: row.play, wr: row.win / row.play };
         }
         _tables.set(cacheKey, map);
         _failed.delete(cacheKey);
+        root.PoroDataHealth?.report('opgg:counters', true);
         out[key] = map;
-      } catch (e) { _failed.set(cacheKey, Date.now()); }
+      } catch (e) {
+        _failed.set(cacheKey, Date.now());
+        root.PoroDataHealth?.report('opgg:counters', false, e?.message);
+      }
     }));
     // 已缓存的也要补进 out（上面命中缓存时并没有把整张表写进去的场景由这里兜住）
     for (const en of need) {

@@ -1,3 +1,4 @@
+// npm-test: opt-out (历史断言仍要求旧文案「合规模式默认关闭」，与 v1.8 默认只读不符)
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');

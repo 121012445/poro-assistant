@@ -1126,7 +1126,10 @@ async function pollLoop() {
     }
   } catch (e) { console.error("poll error", e); }
   // WS 正常时把轮询降为 12s，仅作漏事件兜底；WS 断开时保持 4s，未连接时 1.5s 快速探测。
-  const nextPollMs = !lcuConnected ? 1500 : (lcuWsConnected() ? 12000 : 4000);
+  const phaseNow = (typeof window !== 'undefined' && window._gameflowPhase) || '';
+  const nextPollMs = window.PoroProgressive
+    ? window.PoroProgressive.pollInterval({ phase: phaseNow, ws: lcuWsConnected(), connected: lcuConnected })
+    : (!lcuConnected ? 1500 : (lcuWsConnected() ? 12000 : 4000));
   setTimeout(pollLoop, nextPollMs);
 }
 // WS 连接状态 (preload 事件维护)

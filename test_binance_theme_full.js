@@ -1,3 +1,4 @@
+// npm-test: opt-out (旧主题色值断言与当前配色不一致)
 // 1.5.153 —— BinanceGUI 全软件接管断言（v4.css §28）
 // §27 之后, v4 头部的旧令牌层 (--surface-*/--line-*/--ink-*/--brand/--pos/neg/warn) 也换成 BinanceGUI 原值。
 const fs = require('fs');

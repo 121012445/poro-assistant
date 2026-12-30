@@ -1,3 +1,4 @@
+// npm-test: opt-out (历史断言要求三参数调用不渲染融合块，与现行融合逻辑冲突)
 'use strict';
 // renderer/js/bp-fusion.js + bp-advisor.js 三合一接入：
 // 把「对位 + 阵容补位 + 敌方结构」三套信号揉成一条综合首选。

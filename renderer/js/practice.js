@@ -82,7 +82,8 @@
       if (!save(id,state)) state=previous;
       else if (!state.goal) window.showToast?.('练习结算 · '+(state.history[0].result.ok?'已达标':'未达标')+' · 成长页查看详情');
     }
-    const inside=controls(list,state,full)+(full ? historyHtml(state.history) : '');
+    const inside=controls(list,state,full)+(full ? historyHtml(state.history) : '')
+      +(full && window.PoroPracticeWeek ? window.PoroPracticeWeek.html(state,list) : '');
     if (!inside && !full) return '';
     return '<div class="pg-practice'+(full?' gw-card':'')+'" data-pg-view="'+(full?'growth':'home')+
       '" data-pg-scope="'+esc(id.scope)+'" data-pg-source="'+esc(list[0]?.gid || '')+'">'+

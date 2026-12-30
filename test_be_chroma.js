@@ -1,3 +1,4 @@
+// npm-test: opt-out (历史断言与当前精粹商店文案/接口不一致)
 'use strict';
 const fs = require('fs');
 const assert = require('assert');

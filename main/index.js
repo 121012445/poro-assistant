@@ -2501,7 +2501,10 @@ function isSafeLcuPath(p) {
 }
 
 ipcMain.handle('lcu:request', async (e, method, urlPath, body) => {
-  if (clientReadOnly && method !== 'GET') return { __error: readOnlyMessage, httpStatus: 403 };
+  if (clientReadOnly && method !== 'GET') {
+    try { recordLcuAudit({ method, path: urlPath, status: 403, blocked: true, reason: readOnlyMessage }); } catch (err) {}
+    return { __error: readOnlyMessage, httpStatus: 403 };
+  }
   // The main window uses just two grant operations. Keep the rest of this service unavailable.
   const deskGrant = e.sender === mainWindow?.webContents && typeof urlPath === 'string' && (
     (method === 'GET' && urlPath === '/lol-rewards/v1/grants?status=PENDING_SELECTION') ||
@@ -2515,6 +2518,13 @@ ipcMain.handle('lcu:request', async (e, method, urlPath, body) => {
   try {
     if (LCU_DEBUG) console.log('[LCU-IPC]', method, urlPath, body ? JSON.stringify(body).substring(0, 300) : '(no body)');
     const result = await lcu.lcuRequest(method, urlPath, body);
+    try {
+      if (method !== 'GET') recordLcuAudit({
+        method, path: urlPath,
+        status: result && result.httpStatus != null ? result.httpStatus : (result && result.__error ? 400 : 200),
+        blocked: false
+      });
+    } catch (auditErr) {}
     lcuWs.connect();
     return result;
   } catch (err) { return { __error: err.message }; }
@@ -4177,3 +4187,53 @@ app.on('will-quit', () => {
   try { dropShareCardWin(); } catch (e) {}
 });
 app.on('activate', () => { if (mainWindow) mainWindow.show(); });
+
+// ---------- v1.8.0 可审计 / 兼容性哨兵 / opt-in 崩溃采集 ----------
+const { WriteAudit, ContractProbe, buildDiagnosticBundle, redactText } = require('./audit');
+const { CrashCollector } = require('./crash-report');
+const sessionAudit = new WriteAudit(400);
+const PRIVACY_PREFS = path.join(USER_DATA, 'privacy-prefs.json');
+let lastContractProbe = null;
+function readPrivacyPrefs() {
+  try { return JSON.parse(fs.readFileSync(PRIVACY_PREFS, 'utf8')) || {}; } catch (e) { return {}; }
+}
+function writePrivacyPrefs(patch) {
+  const next = { crashOptIn: false, ...readPrivacyPrefs(), ...patch };
+  try { fs.mkdirSync(USER_DATA, { recursive: true }); fs.writeFileSync(PRIVACY_PREFS, JSON.stringify(next, null, 2), 'utf8'); } catch (e) {}
+  return next;
+}
+function recordLcuAudit(entry) {
+  sessionAudit.record({ ...entry, source: entry.source || 'lcu' });
+}
+const crashCollector = new CrashCollector({
+  userData: USER_DATA,
+  version: (() => { try { return require('./package.json').version; } catch (e) { return ''; } })(),
+  isEnabled: () => !!readPrivacyPrefs().crashOptIn,
+  getPhase: () => { try { return lastReportedPhase || ''; } catch (e) { return ''; } }
+});
+crashCollector.install();
+
+ipcMain.handle('audit:list', async () => sessionAudit.list(100));
+ipcMain.handle('audit:export', async () => sessionAudit.export());
+ipcMain.handle('contract:probe', async () => {
+  try {
+    lastContractProbe = await ContractProbe.probe((m, p) => lcu.lcuRequest(m, p));
+    return lastContractProbe;
+  } catch (e) { return { checkedAt: new Date().toISOString(), passed: 0, total: 0, results: [], __error: e.message }; }
+});
+ipcMain.handle('contract:status', async () => lastContractProbe);
+ipcMain.handle('privacy:prefs', async () => readPrivacyPrefs());
+ipcMain.handle('privacy:set', async (e, patch) => writePrivacyPrefs(patch || {}));
+ipcMain.handle('diag:bundle', async () => {
+  try {
+    const logs = fs.existsSync(LOG_FILE) ? fs.readFileSync(LOG_FILE, 'utf8').split('\n').filter(Boolean).slice(-80) : [];
+    return buildDiagnosticBundle({
+      version: crashCollector.version,
+      audit: sessionAudit,
+      contract: lastContractProbe,
+      crashes: crashCollector.recent(30),
+      logs,
+      phase: (() => { try { return lastReportedPhase || ''; } catch (er) { return ''; } })()
+    });
+  } catch (e) { return { __error: e.message }; }
+});

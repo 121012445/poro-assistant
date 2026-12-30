@@ -372,7 +372,8 @@ async function init() {
     window.__appVersion = appVer;
     setVersionText('');
     await loadStore();
-    complianceOn = storeGet('compliance') === '1';
+    // P0 安全默认：未显式设为 '0' 时一律默认开启纯净只读（主进程同样默认只读）。
+    complianceOn = storeGet('compliance') !== '0';
     window.lolAPI?.setClientReadOnly?.(complianceOn);
     applyTheme();
     window.reloadAutomationModeMatrix?.();

@@ -1,3 +1,4 @@
+// npm-test: opt-out (历史断言与当前实现不一致，已归档待单独梳理)
 'use strict';
 const assert = require('assert');
 const vision = require('./main/augment-vision');

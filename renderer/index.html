@@ -69,6 +69,7 @@
 <link rel="stylesheet" href="css/glacier-live.css?v=2026122901">
 <link rel="stylesheet" href="css/glacier-players.css?v=2026122901">
 <link rel="stylesheet" href="css/glacier-heroes.css?v=2026122901">
+<link rel="stylesheet" href="css/safety-center.css?v=p0preview1">
 </head>
 <body>
 
@@ -307,6 +308,9 @@
       <div class="tools-presets-list" id="toolsPresetsList"></div>
       <span class="tools-preset-hint" id="toolsPresetHint">一键切换常用组合</span>
     </div>
+    <div id="safetyGuard" aria-live="polite"></div>
+    <div id="writeAuditBox" aria-live="polite"></div>
+    <div id="overlayCheatSheet" aria-live="polite"></div>
     <div class="tools-overview" id="toolsOverview" aria-live="polite">
       <div class="tools-overview-main"><span class="tools-overview-dot" id="toolsOverviewDot"></span><b id="toolsOverviewTitle">运行状态</b><span id="toolsOverviewSummary">正在读取设置…</span></div>
       <div class="tools-overview-chips" id="toolsOverviewChips"></div>
@@ -757,8 +761,8 @@
         <div id="updateBody" class="update-body"></div>
       </div>
       <div class="tool-card">
-        <h3>合规模式（默认关闭）</h3>
-        <p>开启只读模式，停用自动化和客户端写入操作。关闭前请确认所在服务器规则。</p>
+        <h3>纯净只读（默认开启）</h3>
+        <p>主进程统一拦截所有客户端写入；退出只读前会二次确认，并列出将恢复的自动操作。请确认所在服务器规则。</p>
         <div class="tool-row">
           <span id="complianceState" class="tool-state">未开启</span>
           <label class="switch"><input type="checkbox" id="complianceToggle" onchange="toggleCompliance(this.checked)"><span class="slider"></span></label>
@@ -1059,6 +1063,7 @@
 <script src="js/balance.js?v=202612260358"></script>
 <script src="js/behavior-tags.js?v=202612260358"></script>
 <script src="js/smurf-tags.js?v=202612260358"></script>
+<script src="js/progressive-home.js?v=v180"></script>
 <script src="js/bench.js?v=202612260358"></script>
 <script src="js/champions.js?v=202612260358"></script>
 <script src="js/progress-report.js?v=202612260358"></script>
@@ -1082,6 +1087,7 @@
 <script src="js/live-insights.js?v=202612260358"></script>
 <script src="js/draft-coach.js?v=202612260358"></script>
 <script src="js/bp-fusion.js?v=202612260358"></script>
+<script src="js/data-health.js?v=v180"></script>
 <script src="js/bp-advisor.js?v=202612260358"></script>
 <script src="js/growth-model.js?v=202612260358"></script>
 <script src="js/mmr-model.js?v=202612260358"></script>
@@ -1115,6 +1121,7 @@
 <script src="js/persist.js?v=1740"></script>
 <script src="js/practice-model.js?v=1"></script>
 <script src="js/practice.js?v=1"></script>
+<script src="js/practice-week.js?v=v180"></script>
 <script src="js/hotkeys.js?v=1740tools1"></script>
 <script src="js/live-metrics.js?v=202612260358"></script>
 <script src="js/live-tips.js?v=202612260358"></script>
@@ -1177,6 +1184,14 @@
 <script src="js/glacier-live.js?v=2"></script>
 <script src="js/glacier-players.js?v=2"></script>
 <script src="js/glacier-heroes.js?v=2"></script>
+<script src="js/safety-center.js?v=p0preview1"></script>
+<script src="js/write-audit.js?v=v180"></script>
+<script src="js/share-preset.js?v=v180"></script>
+<script src="js/scene-nav.js?v=v180"></script>
+<script src="js/autobp-smart.js?v=v180"></script>
+<script src="js/bp-explain.js?v=v180"></script>
+<script src="js/bp-review.js?v=v180"></script>
+<script src="js/overlay-scheduler.js?v=v180"></script>
 </body>
 </html>
 

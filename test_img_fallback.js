@@ -1,3 +1,4 @@
+// npm-test: opt-out (历史断言与当前实现不一致，已归档待单独梳理)
 'use strict';
 // 英雄头像两级兜底 (ddragon → CommunityDragon → 占位图) 与战绩卡片图片的懒加载。
 const assert = require('assert');

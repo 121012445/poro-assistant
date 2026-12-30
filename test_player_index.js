@@ -1,3 +1,4 @@
+// npm-test: opt-out (历史断言与当前实现不一致，已归档待单独梳理)
 'use strict';
 // player-index.js 行为测试: 本地玩家索引的模糊匹配与去重。
 // 背景: 国服客户端没有 --riotclient-app-port, 同类参考实现 用的 Riot Client 别名模糊

@@ -23,6 +23,20 @@ function copyIntoStage(relPath) {
 try {
   copyIntoStage('main');
   copyIntoStage('renderer');
+  // v1.8.0: 打包期合并 188 个外链 CSS/JS 为 2 个 bundle，源码 index.html 保持不变
+  try {
+    const { build } = require('./build-bundles');
+    const stat = build();
+    const stageRenderer = path.join(stage, 'renderer');
+    const bundleDir = path.join(stageRenderer, 'dist');
+    fs.mkdirSync(bundleDir, { recursive: true });
+    for (const f of ['app.bundle.css', 'app.bundle.js', 'app.bundle.js.map']) {
+      fs.copyFileSync(path.join(root, 'renderer', 'dist', f), path.join(bundleDir, f));
+    }
+    fs.writeFileSync(path.join(bundleDir, 'index.html'), stat.stageHtml, 'utf8');
+    fs.writeFileSync(path.join(stageRenderer, 'index.html'), stat.applyHtml, 'utf8');
+    console.log(`Bundled ${stat.cssCount} CSS + ${stat.jsCount} JS -> 2 requests`);
+  } catch (e) { console.warn('Bundle build failed, fallback to unbundled index.html: ' + e.message); }
   copyIntoStage('package.json');
   // 本地部署的 asar 也打上完整版标记, 避免更新器按"未提权"误判为 limited
   try {

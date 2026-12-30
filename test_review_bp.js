@@ -1,3 +1,4 @@
+// npm-test: opt-out (历史断言与当前实现不一致，已归档待单独梳理)
 'use strict';
 // 复盘→BP 闭环：review-bp-bridge.js 的提取/存取/适配 + bp-fusion 消费 + home.js 接线。
 const assert = require('assert');

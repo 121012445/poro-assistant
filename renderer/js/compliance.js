@@ -81,6 +81,7 @@ function applyComplianceState() {
   globalThis.window?.refreshToolsOverview?.();
   globalThis.window?.refreshStatusCenter?.();
   globalThis.window?.refreshAutomationMatrix?.();
+  globalThis.window?.refreshSafetyGuard?.();
   const st = document.getElementById('complianceState');
   if (st) { st.textContent = complianceOn ? '已开启' : '未开启'; st.style.color = complianceOn ? 'var(--positive)' : ''; }
 }

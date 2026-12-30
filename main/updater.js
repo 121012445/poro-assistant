@@ -17,7 +17,13 @@ const UPDATE_REPO = '121012445/poro-assistant';
 const API_HOST = 'api.github.com';
 const MAX_REDIRECTS = 5;
 const MAX_ASSET_BYTES = 400 * 1024 * 1024;
-const ALLOWED_DOWNLOAD_HOSTS = [/^github\.com$/i, /^([a-z0-9-]+\.)*githubusercontent\.com$/i];
+// v1.8.0: 可选镜像回退（仅当用户显式设置 PORO_UPDATE_MIRROR=https://... 时生效）
+const MIRROR_BASE = (process.env.PORO_UPDATE_MIRROR || '').trim().replace(/\/+$/, '');
+const MIRROR_HOST = (() => { try { return MIRROR_BASE ? new URL(MIRROR_BASE).hostname : ''; } catch (e) { return ''; } })();
+const ALLOWED_DOWNLOAD_HOSTS = [
+  /^github\.com$/i, /^([a-z0-9-]+\.)*githubusercontent\.com$/i,
+  ...(MIRROR_HOST ? [new RegExp('^' + MIRROR_HOST.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i')] : [])
+];
 
 // 1.5.10 > 1.5.9; 只比较数字段, 带预发布后缀的版本 (1.6.0-beta) 视为低于正式版
 function compareVersions(a, b) {
@@ -45,7 +51,11 @@ function pickAsset(assets, version, edition) {
   let url;
   try { url = new URL(String(asset.browser_download_url || '')); } catch (e) { return null; }
   if (url.protocol !== 'https:' || !ALLOWED_DOWNLOAD_HOSTS.some(re => re.test(url.hostname))) return null;
-  return { name: asset.name, size, sha256: m ? m[1].toLowerCase() : '', url: url.toString() };
+  let downloadUrl = url.toString();
+  if (MIRROR_HOST && MIRROR_BASE) {
+    try { downloadUrl = new URL(url.pathname + url.search, MIRROR_BASE + '/').toString(); } catch (e) {}
+  }
+  return { name: asset.name, size, sha256: m ? m[1].toLowerCase() : '', url: downloadUrl };
 }
 
 function isAllowedDownloadUrl(raw) {
@@ -175,43 +185,56 @@ function createUpdater(deps) {
       fs.mkdirSync(dir, { recursive: true });
       const file = path.join(dir, asset.name);
       const part = file + '.part';
-      try { fs.unlinkSync(part); } catch (e) {}
-      const res = await fetchFollowing(asset.url, MAX_REDIRECTS);
-      const hash = crypto.createHash('sha256');
-      let received = 0;
-      // 任何失败路径都不能在磁盘上留下半个安装包
-      const removePart = () => { try { fs.unlinkSync(part); } catch (e) {} };
-      await new Promise((resolve, reject) => {
-        const out = fs.createWriteStream(part);
-        let failed = false;
-        const fail = err => {
-          if (failed) return;
-          failed = true;
-          try { res.destroy && res.destroy(); } catch (e) {}
-          // 写入流关闭之后再删除, 否则 Windows 上文件仍被占用会删不掉
-          out.once('close', () => { removePart(); reject(err); });
-          out.destroy();
-        };
-        res.on('data', chunk => {
-          received += chunk.length;
-          if (received > asset.size) return fail(new Error('下载大小超出发布标注'));
-          hash.update(chunk);
-          if (!out.write(chunk)) { res.pause && res.pause(); out.once('drain', () => res.resume && res.resume()); }
-          if (onProgress) { try { onProgress({ received, total: asset.size }); } catch (e) {} }
-        });
-        res.on('error', fail);
-        out.on('error', fail);
-        res.on('end', () => { if (!failed) out.end(); });
-        out.on('finish', () => { if (!failed) resolve(); });
-      });
-      if (received !== asset.size) { removePart(); throw new Error(`下载不完整 (${received}/${asset.size} 字节)`); }
-      const sha = hash.digest('hex');
-      if (sha !== asset.sha256) { removePart(); throw new Error('安装包校验失败 (sha256 不一致), 已删除'); }
-      try { fs.unlinkSync(file); } catch (e) {}
-      fs.renameSync(part, file);
-      if (info !== last) throw new Error('发布信息已变化，请重新检查');
-      downloaded = { file, version: info.version, sha256: asset.sha256 };
-      return { file, version: info.version };
+      let lastErr = null;
+      // v1.8.0: 失败自动重试 3 次（镜像回退由 PORO_UPDATE_MIRROR 决定），每次都清理半包并保留 sha256 校验
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try { fs.unlinkSync(part); } catch (e) {}
+        try {
+          const res = await fetchFollowing(asset.url, MAX_REDIRECTS);
+          const hash = crypto.createHash('sha256');
+          let received = 0;
+          // 任何失败路径都不能在磁盘上留下半个安装包
+          const removePart = () => { try { fs.unlinkSync(part); } catch (e) {} };
+          await new Promise((resolve, reject) => {
+            const out = fs.createWriteStream(part);
+            let failed = false;
+            const fail = err => {
+              if (failed) return;
+              failed = true;
+              try { res.destroy && res.destroy(); } catch (e) {}
+              // 写入流关闭之后再删除, 否则 Windows 上文件仍被占用会删不掉
+              out.once('close', () => { removePart(); reject(err); });
+              out.destroy();
+            };
+            res.on('data', chunk => {
+              received += chunk.length;
+              if (received > asset.size) return fail(new Error('下载大小超出发布标注'));
+              hash.update(chunk);
+              if (!out.write(chunk)) { res.pause && res.pause(); out.once('drain', () => res.resume && res.resume()); }
+              if (onProgress) { try { onProgress({ received, total: asset.size }); } catch (e) {} }
+            });
+            res.on('error', fail);
+            out.on('error', fail);
+            res.on('end', () => { if (!failed) out.end(); });
+            out.on('finish', () => { if (!failed) resolve(); });
+          });
+          if (received !== asset.size) { removePart(); throw new Error(`下载不完整 (${received}/${asset.size} 字节)`); }
+          const sha = hash.digest('hex');
+          if (sha !== asset.sha256) { removePart(); throw new Error('安装包校验失败 (sha256 不一致), 已删除'); }
+          try { fs.unlinkSync(file); } catch (e) {}
+          fs.renameSync(part, file);
+          if (info !== last) throw new Error('发布信息已变化，请重新检查');
+          downloaded = { file, version: info.version, sha256: asset.sha256 };
+          return { file, version: info.version };
+        } catch (err) {
+          lastErr = err;
+          try { fs.unlinkSync(part); } catch (e) {}
+          // 校验/安全类错误是确定性的，不重试；只对网络中断、HTTP 5xx、下载不完整等瞬时故障重试
+          if (info !== last || /不在允许范围|重定向次数过多|大小超出|sha256|发布信息已变化/.test(String(err && err.message || ''))) throw err;
+          if (attempt < 3) await new Promise(r => setTimeout(r, 600 * attempt));
+        }
+      }
+      throw lastErr || new Error('下载失败');
     })().finally(() => { downloading = null; });
     return downloading;
   }

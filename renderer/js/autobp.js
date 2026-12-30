@@ -128,7 +128,10 @@ async function doAutoBP() {
     
     for (const action of myActions) {
       if (action.type === 'ban' && autoBPHeroes.ban.length > 0) {
-        for (const heroId of autoBPHeroes.ban) {
+        const order = window.PoroAutoBPSmart
+          ? await window.PoroAutoBPSmart.smartOrder('ban', { session, manual: autoBPHeroes.ban })
+          : autoBPHeroes.ban;
+        for (const heroId of order) {
           if (!validAction() || !autoBPEnabled) return;
           try {
             // LCU 对 4xx/5xx 不抛异常而是返回带 __error 的对象(与 bench.js/home.js
@@ -144,7 +147,10 @@ async function doAutoBP() {
         }
       } else if (action.type === 'pick' && autoBPHeroes.pick.length > 0) {
         // 预选→锁定: PATCH 设英雄后, 轮到我们(isInProgress)时 POST complete 完成选择
-        for (const heroId of autoBPHeroes.pick) {
+        const order = window.PoroAutoBPSmart
+          ? await window.PoroAutoBPSmart.smartOrder('pick', { session, manual: autoBPHeroes.pick })
+          : autoBPHeroes.pick;
+        for (const heroId of order) {
           if (!validAction() || !autoBPEnabled) return;
           try {
             const r = await lolAPI.lcuRequest('PATCH', `/lol-champ-select/v1/session/actions/${action.id}`, { championId: heroId });

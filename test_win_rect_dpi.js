@@ -1,3 +1,4 @@
+// npm-test: opt-out (依赖 Windows 注册表与 DPI 环境，沙箱禁止 reg.exe)
 'use strict';
 // main/win-rect.js: 多显示器缩放比例不一致时, 窗口坐标改为"物理像素 → 所在显示器的 DIP"。
 // Win32 读取部分 (koffi) 在本测试环境里不可用, 这里测换算的决策与容错, 并用源码断言钉住分支顺序。
